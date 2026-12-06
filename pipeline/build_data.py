@@ -1,0 +1,405 @@
+#!/usr/bin/env python3
+"""
+Breadth Pulse data pipeline.
+
+Downloads daily prices for a US stock universe, computes market-breadth
+metrics and per-stock scan fields, and writes one JSON file that the static
+site reads.
+
+Usage
+-----
+  python build_data.py                    # live: free Yahoo Finance data via yfinance
+  python build_data.py --demo             # offline: synthetic prices (no network)
+  python build_data.py --out ../site/data/us.json --universe sp1500
+
+Free data used in live mode
+---------------------------
+  * Universe + sector/industry: Wikipedia S&P 500 / 400 / 600 constituent tables
+    (falls back to pipeline/universe.csv if Wikipedia is unreachable).
+  * Prices: Yahoo Finance through the `yfinance` package (unofficial, delayed
+    ~15 min intraday, may rate-limit). Swap `load_prices_yahoo` for a paid API
+    (Polygon, Tiingo, EODHD, FMP) when you need reliability.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import io
+import json
+import math
+import os
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+HERE = Path(__file__).resolve().parent
+DEFAULT_OUT = HERE.parent / "site" / "data" / "us.json"
+
+WIKI = {
+    "sp500": "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies",
+    "sp400": "https://en.wikipedia.org/wiki/List_of_S%26P_400_companies",
+    "sp600": "https://en.wikipedia.org/wiki/List_of_S%26P_600_companies",
+}
+UNIVERSES = {
+    "sp500": ["sp500"],
+    "sp900": ["sp500", "sp400"],
+    "sp1500": ["sp500", "sp400", "sp600"],
+}
+
+HISTORY_DAYS = 260          # sessions of breadth history to publish
+MIN_DOLLAR_VOL = 20e6       # liquidity filter: median 50-day $ volume
+WIN_1M, WIN_3M, WIN_6M, WIN_52W = 21, 63, 126, 252
+
+
+# --------------------------------------------------------------------------
+# Universe
+# --------------------------------------------------------------------------
+def load_universe(name: str) -> pd.DataFrame:
+    """Return DataFrame[ticker, name, sector, industry]."""
+    frames = []
+    try:
+        import requests
+        headers = {"User-Agent": "breadth-pulse/1.0 (personal dashboard)"}
+        for key in UNIVERSES[name]:
+            html = requests.get(WIKI[key], headers=headers, timeout=30).text
+            tables = pd.read_html(io.StringIO(html))
+            t = next(tb for tb in tables if "Symbol" in tb.columns or "Ticker symbol" in tb.columns)
+            t = t.rename(columns={"Ticker symbol": "Symbol", "Company": "Security"})
+            frames.append(pd.DataFrame({
+                "ticker": t["Symbol"].astype(str).str.strip(),
+                "name": t["Security"].astype(str),
+                "sector": t["GICS Sector"].astype(str),
+                "industry": t.get("GICS Sub-Industry", t["GICS Sector"]).astype(str),
+            }))
+        uni = pd.concat(frames).drop_duplicates("ticker")
+        print(f"[universe] {len(uni)} tickers from Wikipedia ({name})")
+        return uni.reset_index(drop=True)
+    except Exception as exc:  # noqa: BLE001
+        fallback = HERE / "universe.csv"
+        if fallback.exists():
+            print(f"[universe] Wikipedia failed ({exc}); using {fallback.name}")
+            return pd.read_csv(fallback)
+        raise SystemExit(f"Could not load universe: {exc}. Add pipeline/universe.csv "
+                         "with columns ticker,name,sector,industry.")
+
+
+# --------------------------------------------------------------------------
+# Prices
+# --------------------------------------------------------------------------
+def load_prices_yahoo(tickers: list[str], period: str = "2y", batch: int = 150) -> dict[str, pd.DataFrame]:
+    """Return dict of wide DataFrames (date x ticker): open/high/low/close/volume."""
+    import yfinance as yf
+
+    ysym = {t: t.replace(".", "-") for t in tickers}         # BRK.B -> BRK-B
+    back = {v: k for k, v in ysym.items()}
+    parts = {f: [] for f in ("Open", "High", "Low", "Close", "Volume")}
+    syms = list(ysym.values())
+    for i in range(0, len(syms), batch):
+        chunk = syms[i:i + batch]
+        for attempt in range(3):
+            try:
+                df = yf.download(chunk, period=period, interval="1d", auto_adjust=True,
+                                 group_by="column", threads=True, progress=False)
+                break
+            except Exception as exc:  # noqa: BLE001
+                print(f"[prices] batch {i // batch} attempt {attempt + 1} failed: {exc}")
+                time.sleep(5 * (attempt + 1))
+        else:
+            continue
+        for f in parts:
+            if f in df.columns.get_level_values(0):
+                parts[f].append(df[f])
+        print(f"[prices] {min(i + batch, len(syms))}/{len(syms)}")
+        time.sleep(1)
+    out = {}
+    for f, lst in parts.items():
+        wide = pd.concat(lst, axis=1) if lst else pd.DataFrame()
+        wide = wide.loc[:, ~wide.columns.duplicated()].rename(columns=back).sort_index()
+        out[f.lower()] = wide
+    return out
+
+
+def make_demo_prices(n_stocks: int = 600, n_days: int = 520, seed: int = 7):
+    """Synthetic universe + correlated random-walk prices with market regimes."""
+    rng = np.random.default_rng(seed)
+    sectors = {
+        "Information Technology": ["Semiconductors", "Application Software", "IT Services", "Hardware"],
+        "Health Care": ["Biotechnology", "Medical Devices", "Pharmaceuticals", "Health Services"],
+        "Financials": ["Regional Banks", "Asset Management", "Insurance", "Payments"],
+        "Industrials": ["Aerospace & Defense", "Machinery", "Transportation", "Building Products"],
+        "Consumer Discretionary": ["Retail", "Restaurants", "Homebuilders", "Leisure"],
+        "Energy": ["Oil & Gas E&P", "Oilfield Services", "Refining"],
+        "Utilities": ["Electric Utilities", "Gas Utilities"],
+        "Materials": ["Chemicals", "Metals & Mining"],
+        "Communication Services": ["Interactive Media", "Telecom"],
+        "Consumer Staples": ["Food Products", "Household Products"],
+        "Real Estate": ["REITs"],
+    }
+    pairs = [(s, i) for s, inds in sectors.items() for i in inds]
+    syll = ["AR", "BEX", "CO", "DYN", "EL", "FOR", "GRA", "HEL", "ION", "JU", "KYR", "LU",
+            "MER", "NO", "OR", "PAX", "QU", "RHO", "SOL", "TER", "UL", "VAN", "WEX", "ZEN"]
+    seen, rows = set(), []
+    while len(rows) < n_stocks:
+        t = (rng.choice(syll) + "".join(rng.choice(list("ABCDEFGHIKLMNOPRSTUVWXZ"), 2)))[:4]
+        if t in seen:
+            continue
+        seen.add(t)
+        s, ind = pairs[rng.integers(len(pairs))]
+        rows.append({"ticker": t, "name": f"{t.title()} Demo Corp", "sector": s, "industry": ind})
+    uni = pd.DataFrame(rows)
+
+    dates = pd.bdate_range(end=pd.Timestamp.today().normalize(), periods=n_days)
+    # market factor with regime changes
+    regime = np.repeat(rng.choice([0.0010, 0.0002, -0.0016, 0.0006, -0.0006], size=n_days // 60 + 1), 60)[:n_days]
+    mkt = regime + rng.normal(0, 0.009, n_days)
+    ind_idx = {p: k for k, p in enumerate(pairs)}
+    ind_f = rng.normal(0, 0.006, (n_days, len(pairs))) + rng.normal(0, 0.0006, len(pairs))
+    closes, highs, lows, vols = {}, {}, {}, {}
+    for _, r in uni.iterrows():
+        beta = rng.uniform(0.6, 1.6)
+        k = ind_idx[(r.sector, r.industry)]
+        ret = beta * mkt + ind_f[:, k] + rng.normal(rng.normal(0, 0.0005), rng.uniform(0.01, 0.025), n_days)
+        px = rng.uniform(15, 400) * np.exp(np.cumsum(ret))
+        rngd = np.abs(rng.normal(0, 0.012, n_days))
+        closes[r.ticker] = px
+        highs[r.ticker] = px * (1 + rngd)
+        lows[r.ticker] = px * (1 - rngd)
+        vols[r.ticker] = rng.uniform(3e5, 8e6) * np.exp(rng.normal(0, 0.3, n_days))
+    mk = lambda d: pd.DataFrame(d, index=dates)  # noqa: E731
+    return uni, {"close": mk(closes), "high": mk(highs), "low": mk(lows), "volume": mk(vols)}
+
+
+INDEX_SYMBOLS = [  # (yahoo symbol, display name)
+    ("^GSPC", "S&P 500"), ("^IXIC", "Nasdaq Composite"), ("^RUT", "Russell 2000"),
+    ("RSP", "S&P 500 equal weight (RSP)"), ("SPY", "S&P 500 ETF (SPY)"), ("^VIX", "VIX volatility index"),
+]
+
+
+def load_indices_yahoo() -> dict[str, pd.DataFrame]:
+    """Return {symbol: DataFrame[close, volume]}."""
+    import yfinance as yf
+    df = yf.download([s for s, _ in INDEX_SYMBOLS], period="2y", interval="1d",
+                     auto_adjust=True, progress=False)
+    out = {}
+    for s, _ in INDEX_SYMBOLS:
+        if s in df["Close"]:
+            out[s] = pd.DataFrame({"close": df["Close"][s], "volume": df["Volume"][s]}).dropna(subset=["close"])
+    return out
+
+
+def make_demo_indices(px: dict[str, pd.DataFrame], seed: int = 11) -> dict[str, pd.DataFrame]:
+    """Synthetic index series built from the demo stocks (cap-weighted, equal-weighted, etc.)."""
+    rng = np.random.default_rng(seed)
+    ret = px["close"].pct_change(fill_method=None).fillna(0)
+    caps = pd.Series(rng.pareto(1.2, ret.shape[1]) + 0.05, index=ret.columns)
+    small = caps.rank(pct=True) < 0.4
+    def idx(w, base):
+        return base * (1 + (ret * (w / w.sum())).sum(axis=1)).cumprod()
+    spx = idx(caps, 5000.0)
+    out = {"^GSPC": spx, "^IXIC": idx(caps * rng.uniform(0.5, 2.0, len(caps)), 16000.0),
+           "^RUT": idx(small.astype(float) + 1e-9, 2100.0), "RSP": idx(caps * 0 + 1, 160.0),
+           "SPY": spx / 10}
+    vol = spx.pct_change().rolling(20, min_periods=5).std() * np.sqrt(252) * 100
+    out["^VIX"] = (vol * 1.15 + 3).bfill().clip(lower=9)
+    frames = {}
+    for k, c in out.items():
+        r = c.pct_change().fillna(0)
+        # volume: higher on down days, with noise
+        v = 4e9 * (1 + 8 * r.abs() + 0.4 * (r < 0)) * np.exp(rng.normal(0, 0.15, len(c)))
+        frames[k] = pd.DataFrame({"close": c, "volume": v})
+    return frames
+
+
+def index_snapshot(frames: dict[str, pd.DataFrame]) -> list[dict]:
+    rows = []
+    for sym, name in INDEX_SYMBOLS:
+        c = frames[sym]["close"] if sym in frames else None
+        if c is None or len(c) < 30:
+            continue
+        last = float(c.iloc[-1])
+        r = lambda n: round(100 * (last / float(c.iloc[-1 - n]) - 1), 2) if len(c) > n else None  # noqa: E731
+        ma50, ma200 = c.tail(50).mean(), c.tail(200).mean()
+        rows.append({
+            "sym": sym, "name": name, "last": round(last, 2), "c1": r(1), "r20": r(20), "r63": r(63),
+            "d52": round(100 * (1 - last / float(c.tail(252).max())), 2),
+            "a50": bool(last > ma50), "a200": bool(last > ma200),
+            "spark": [round(float(v), 2) for v in c.tail(HISTORY_DAYS)],
+            "dates": [d.strftime("%Y-%m-%d") for d in c.tail(HISTORY_DAYS).index],
+        })
+    return rows
+
+
+# --------------------------------------------------------------------------
+# Metrics
+# --------------------------------------------------------------------------
+def regime_label(score: float) -> str:
+    if score >= 65:
+        return "Broad strength"
+    if score >= 50:
+        return "Constructive"
+    if score >= 35:
+        return "Mixed"
+    return "Broad weakness"
+
+
+def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
+    close, high, low, vol = px["close"], px["high"], px["low"], px["volume"]
+    close = close.dropna(how="all")
+    cols = [c for c in close.columns if c in set(uni.ticker)]
+    close, high, low, vol = (d.reindex(index=close.index, columns=cols) for d in (close, high, low, vol))
+
+    # liquidity filter on latest median dollar volume
+    dvol = (close * vol).rolling(50, min_periods=20).median().iloc[-1]
+    liquid = dvol[dvol >= MIN_DOLLAR_VOL].index
+    if len(liquid) < 50:                       # keep something usable on tiny universes
+        liquid = dvol.dropna().index
+    close, high, low = close[liquid], high[liquid], low[liquid]
+    valid = close.notna()
+
+    chg = close.pct_change(fill_method=None)
+    adv = (chg > 0).sum(axis=1)
+    dec = (chg < 0).sum(axis=1)
+
+    def pct_above(n):
+        ma = close.rolling(n, min_periods=n).mean()
+        has = ma.notna() & valid
+        return 100 * ((close > ma) & has).sum(axis=1) / has.sum(axis=1).replace(0, np.nan)
+
+    p20, p50, p200 = pct_above(20), pct_above(50), pct_above(200)
+
+    def new_hl(n):
+        prior_hi = high.shift(1).rolling(n, min_periods=n).max()
+        prior_lo = low.shift(1).rolling(n, min_periods=n).min()
+        return (high > prior_hi).sum(axis=1), (low < prior_lo).sum(axis=1)
+
+    nh1, nl1 = new_hl(WIN_1M)
+    nh6, nl6 = new_hl(WIN_6M)
+    nh52, nl52 = new_hl(WIN_52W)
+
+    r20 = close / close.shift(20) - 1
+    th_up = (r20 >= 0.25).sum(axis=1)
+    th_dn = (r20 <= -0.25).sum(axis=1)
+
+    ad_share = 100 * (adv / (adv + dec).replace(0, np.nan)).rolling(10, min_periods=1).mean()
+    hl_share = 100 * ((nh1 + 1) / (nh1 + nl1 + 2)).rolling(5, min_periods=1).mean()
+    score = pd.concat([p20, p50, p200, ad_share, hl_share], axis=1).mean(axis=1)
+
+    # cumulative advance/decline line and ratio-adjusted McClellan oscillator
+    ad_line = (adv - dec).cumsum()
+    rana = 1000 * (adv - dec) / (adv + dec).replace(0, np.nan)
+    mcc = rana.ewm(span=19, adjust=False).mean() - rana.ewm(span=39, adjust=False).mean()
+
+    hist = pd.DataFrame({
+        "score": score, "adv": adv, "dec": dec, "p20": p20, "p50": p50, "p200": p200,
+        "nh1m": nh1, "nl1m": nl1, "nh6m": nh6, "nl6m": nl6, "nh52": nh52, "nl52": nl52,
+        "thUp": th_up, "thDn": th_dn, "adl": ad_line, "mcc": mcc,
+    }).dropna(subset=["p200"]).tail(HISTORY_DAYS)
+
+    history = []
+    for d, r in hist.iterrows():
+        row = {"d": d.strftime("%Y-%m-%d")}
+        for k, v in r.items():
+            row[k] = round(float(v), 1) if k in ("score", "p20", "p50", "p200", "mcc") else int(v)
+        row["thrust"] = row["thUp"] - row["thDn"]
+        row["regime"] = regime_label(row["score"])
+        history.append(row)
+
+    # ---- per-stock snapshot (latest session) ----
+    last = close.iloc[-1]
+
+    def ret(n):
+        return (last / close.iloc[-1 - n] - 1) if len(close) > n else pd.Series(np.nan, index=close.columns)
+
+    rets = {n: ret(n) for n in (1, 5, 10, 20, 63, 126, 189, 252)}
+    rs_raw = 0.4 * rets[63] + 0.2 * rets[126] + 0.2 * rets[189] + 0.2 * rets[252]
+    rs = (rs_raw.rank(pct=True) * 98 + 1).round()
+
+    def hi_n(n):
+        return high.iloc[-n:].max()
+
+    def prior_hi(n):
+        return high.iloc[-n - 1:-1].max()
+
+    hi1, hi3, hi6, hi52 = hi_n(WIN_1M), hi_n(WIN_3M), hi_n(WIN_6M), hi_n(WIN_52W)
+    today_hi = high.iloc[-1]
+    ph1, ph3, ph6, ph52 = (prior_hi(n) for n in (WIN_1M, WIN_3M, WIN_6M, WIN_52W))
+    ma50 = close.iloc[-50:].mean()
+    ma200 = close.iloc[-200:].mean()
+    meta = uni.set_index("ticker")
+
+    stocks = []
+    for t in close.columns:
+        if pd.isna(last[t]):
+            continue
+        m = meta.loc[t]
+        f = lambda s: None if pd.isna(s[t]) else round(float(s[t]) * 100, 2)  # noqa: E731  (s = Series)
+        stocks.append({
+            "t": t, "n": str(m["name"])[:40], "sec": m["sector"], "ind": m["industry"],
+            "px": round(float(last[t]), 2), "c1": f(rets[1]),
+            "r5": f(rets[5]), "r10": f(rets[10]), "r20": f(rets[20]), "r63": f(rets[63]),
+            "r126": f(rets[126]), "r252": f(rets[252]),
+            "d1m": round(float(100 * (1 - last[t] / hi1[t])), 2),
+            "d3m": round(float(100 * (1 - last[t] / hi3[t])), 2),
+            "d6m": round(float(100 * (1 - last[t] / hi6[t])), 2),
+            "d52": round(float(100 * (1 - last[t] / hi52[t])), 2),
+            "h1m": bool(today_hi[t] > ph1[t]),
+            "h3m": bool(today_hi[t] > ph3[t]),
+            "h6m": bool(today_hi[t] > ph6[t]),
+            "h52": bool(today_hi[t] > ph52[t]),
+            "rs": None if pd.isna(rs[t]) else int(rs[t]),
+            "a50": bool(last[t] > ma50[t]), "a200": bool(last[t] > ma200[t]),
+        })
+
+    return {
+        "asOf": close.index[-1].strftime("%Y-%m-%d"),
+        "universe": len(stocks),
+        "history": history,
+        "stocks": stocks,
+    }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--demo", action="store_true", help="synthetic data, no network")
+    ap.add_argument("--universe", default="sp1500", choices=list(UNIVERSES))
+    ap.add_argument("--out", default=str(DEFAULT_OUT))
+    a = ap.parse_args()
+
+    if a.demo:
+        uni, px = make_demo_prices()
+        idx = make_demo_indices(px)
+        source = "Demo data (synthetic prices, not real stocks)"
+    else:
+        uni = load_universe(a.universe)
+        px = load_prices_yahoo(uni.ticker.tolist())
+        try:
+            idx = load_indices_yahoo()
+        except Exception as exc:  # noqa: BLE001
+            print(f"[indices] failed: {exc}")
+            idx = {}
+        source = "Yahoo Finance via yfinance (delayed, unofficial)"
+
+    data = compute(uni, px)
+    data["indices"] = index_snapshot(idx)
+    import extras
+    data["extras"] = (extras.load_demo([s["t"] for s in data["stocks"]], idx) if a.demo
+                      else extras.load_live({s["t"] for s in data["stocks"]}, idx))
+    data.update({
+        "market": "US",
+        "mode": "demo" if a.demo else "live",
+        "source": source,
+        "generatedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    })
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(data, separators=(",", ":"), allow_nan=False,
+                              default=lambda o: None))
+    print(f"[done] {out}  stocks={data['universe']} history={len(data['history'])} "
+          f"asOf={data['asOf']} size={out.stat().st_size / 1024:.0f} KB")
+
+
+if __name__ == "__main__":
+    main()

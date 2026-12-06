@@ -1,1 +1,114 @@
-# us-market-breadth
+# Breadth Pulse: a US market breadth dashboard
+
+A free, static website that tracks how many US stocks are joining the market's move. Sections are ordered by importance, starting with a plain-English verdict, and each one has a "How to read this" guide. It shows a daily breadth score, new highs vs new lows, a 60-session heatmap, how many stocks sit above their moving averages, which industries cluster at new highs, a momentum scanner, a near-highs list, a relative-strength (RS) rating and a position sizer.
+
+## How it is built
+
+```
+            ┌───────────────── GitHub Actions (cron) ─────────────────┐
+ Wikipedia  │  pipeline/build_data.py                                 │
+ S&P 1500 ──┼─▶ universe + sectors ─┐                                 │
+ Yahoo      │                       ├─▶ metrics ─▶ site/data/us.json  │──▶ GitHub Pages
+ (yfinance)─┼─▶ 2y daily OHLCV ─────┘                                 │     (static site)
+            └─────────────────────────────────────────────────────────┘
+                                         browser: index.html + app.js read the JSON,
+                                         draw SVG charts, filter/sort tables, copy CSV
+```
+
+* **Data job** (`pipeline/build_data.py`, Python + pandas): downloads ~2 years of daily prices, drops illiquid names (median 50-day dollar volume < $20M) and computes everything once. The output is a single JSON file (~200–500 KB).
+* **Front end** (`site/`): plain HTML, CSS and JavaScript, no framework and no build step. Charts are hand-drawn SVG. All filters run in the browser, so the site needs no server.
+* **Schedule and hosting** (`.github/workflows/update-data.yml`): runs every 30 minutes during market hours plus once after the close, commits the new JSON, and deploys to GitHub Pages. If the free data source fails, the last good file stays live.
+
+## Extra data: earnings, economic calendar, news, put/call, distribution days
+
+`pipeline/extras.py` adds these. Each one is optional and fails soft: if a source is down or has no key, its panel says so and the rest of the site still works.
+
+| Data | Source | Key needed? | How to turn it on |
+|---|---|---|---|
+| Distribution days (S&P 500, Nasdaq) | Computed from index price + volume (Yahoo) | No | Always on |
+| Earnings dates | Finnhub earnings calendar; falls back to Nasdaq's public calendar | Free Finnhub key recommended | Sign up at finnhub.io, add secret `FINNHUB_KEY` |
+| Market news | Finnhub general news | Free Finnhub key | Same `FINNHUB_KEY` |
+| Economic calendar (CPI, jobs, GDP, PCE, PPI, retail sales, JOLTS, FOMC) | FRED release dates (St. Louis Fed) | Free FRED key | Request a key at fredaccount.stlouisfed.org, add secret `FRED_KEY` |
+| Put/call ratios | Cboe daily market statistics page | No (unofficial, may break) | Always on |
+
+Add keys under **Settings > Secrets and variables > Actions > New repository secret**. Locally, run `export FINNHUB_KEY=... FRED_KEY=...` before `build_data.py`. Keys stay in the data job and never reach the browser.
+
+## Run it locally
+
+```bash
+pip install -r pipeline/requirements.txt
+
+# Offline demo with synthetic prices (no network needed)
+python pipeline/build_data.py --demo
+
+# Real data, free sources (S&P 500 / 900 / 1500)
+python pipeline/build_data.py --universe sp1500
+
+# Serve the site
+cd site && python -m http.server 8000   # open http://localhost:8000
+```
+
+Opening `index.html` straight from disk won't work, because browsers block `fetch()` on `file://`. Use the small server above.
+
+## Deploy for free (GitHub Pages)
+
+1. Create a GitHub repository and push this folder to `main`.
+2. In the repository, go to **Settings > Pages** and set **Source** to **GitHub Actions**.
+3. Go to **Actions > Update data and deploy** and click **Run workflow**. The site is published at `https://<you>.github.io/<repo>/`.
+
+Cloudflare Pages or Netlify work the same way: point them at `site/` and run the Python job with their scheduled builds or a GitHub Action.
+
+## What each number means
+
+| Metric | Definition |
+|---|---|
+| Breadth score (0–100) | Average of: % above 20-day MA, % above 50-day MA, % above 200-day MA, 10-day average share of advancers, 5-day average share of 1-month new highs among highs+lows |
+| Regime | 65+ broad strength · 50–64 constructive · 35–49 mixed · below 35 broad weakness |
+| New high / low (1M, 6M, 52W) | Today's intraday high (low) is above (below) the highest high (lowest low) of the prior 21 / 126 / 252 sessions |
+| Verdict | Seven rule-based checks (score, % above 200d, McClellan, 52w highs vs lows, S&P 500 trend, equal-weight vs cap-weight, VIX) scored green/amber/red and averaged into Favourable / Selective / Defensive |
+| A/D line | Cumulative sum of advancers minus decliners |
+| McClellan oscillator | 19-day EMA minus 39-day EMA of ratio-adjusted net advances (1000 × (adv−dec)/(adv+dec)) |
+| Indexes | S&P 500, Nasdaq, Russell 2000, RSP, SPY, VIX from Yahoo: last, returns, % off 52w high, above 50d/200d |
+| Sector scoreboard | Per GICS sector: % above 50d/200d, median 1M and 3M return, % at 3M high, median RS |
+| Industry groups | Stocks grouped by GICS sub-industry or sector; bar = share at fresh 3M highs (dark) and 1M highs (light); each ticker chip coloured by the freshest high it made today (52W > 6M > 3M > 1M > none) |
+| Distribution day | Index closes down ≥0.2% on higher volume than the prior session; counted over 25 sessions, removed once the index closes 5% above that day |
+| Monthly thrust | Stocks up 25%+ over 20 sessions minus stocks down 25%+ |
+| Industry clusters | Share of each GICS sub-industry (or sector) at a 3-month high today; groups need 3+ stocks |
+| RS rating (1–99) | Percentile rank of 0.4×3-month + 0.2×6-month + 0.2×9-month + 0.2×12-month return. In the spirit of IBD's rating; not their proprietary number |
+| Position sizer | Shares = min(account × risk% ÷ per-share risk, account × max-capital% ÷ entry) |
+
+All thresholds are constants at the top of `build_data.py` and in `app.js` (`REG`).
+
+## Data sources: free vs paid
+
+| Need | Free (used here) | Paid / keyed upgrade |
+|---|---|---|
+| Daily prices, 1,500 stocks | Yahoo Finance via `yfinance`: unofficial, ~15 min delayed, may rate-limit from cloud IPs | Polygon.io (grouped daily bars: whole market in one call), Tiingo, EODHD, Financial Modeling Prep, Alpaca |
+| Constituents + sectors | Wikipedia S&P 500/400/600 tables | FMP / EODHD index constituents, Norgate Data |
+| Intraday or real-time | None reliable for free | Polygon, Alpaca (SIP feed), IEX Cloud alternatives |
+| Survivorship-free history | Not available free | Norgate Data, Sharadar (Nasdaq Data Link) |
+
+To switch providers, replace `load_prices_yahoo()` so it returns the same wide DataFrames (`open/high/low/close/volume`, dates × tickers). Store the API key as a GitHub Actions secret and read it from an environment variable. Never put a key in the front end.
+
+Yahoo's terms restrict data to personal use. If you publish the site publicly or commercially, use a licensed provider.
+
+## Files
+
+```
+pipeline/build_data.py      data job (live + --demo)
+pipeline/extras.py          earnings, economic calendar, news, put/call, distribution days
+pipeline/requirements.txt
+site/index.html             page structure
+site/styles.css             design (light and dark follow the system setting)
+site/app.js                 charts, tables, filters, exports, position sizer
+site/data/us.json           generated data (demo data until the job runs)
+.github/workflows/update-data.yml
+```
+
+## Ideas for the next version
+
+* An India or other-market page: add a universe loader (for example, NSE indices) and write `data/in.json`.
+* A breadth history archive (one JSON per day) for backtesting the regime signal.
+* Email or Telegram alerts when the regime changes, sent from the same GitHub Action.
+
+*Market information only, not investment advice.*
