@@ -41,7 +41,8 @@ pip install -r pipeline/requirements.txt
 # Offline demo with synthetic prices (no network needed)
 python pipeline/build_data.py --demo
 
-# Real data, free sources (S&P 500 / 900 / 1500)
+# Real data, free sources: all US stocks over $1B (default), or S&P 500 / 900 / 1500
+python pipeline/build_data.py --universe us_all --min-cap 1000000000
 python pipeline/build_data.py --universe sp1500
 
 # Serve the site
@@ -70,6 +71,8 @@ Cloudflare Pages or Netlify work the same way: point them at `site/` and run the
 | McClellan oscillator | 19-day EMA minus 39-day EMA of ratio-adjusted net advances (1000 × (adv−dec)/(adv+dec)) |
 | Indexes | S&P 500, Nasdaq, Russell 2000, RSP, SPY, VIX from Yahoo: last, returns, % off 52w high, above 50d/200d |
 | Sector scoreboard | Per GICS sector: % above 50d/200d, median 1M and 3M return, % at 3M high, median RS |
+| Universe | `--universe us_all` (default): every US-listed common stock with market cap ≥ `--min-cap` ($1B), plus recent IPOs whose market cap isn't published yet, from Nasdaq's public screener, using Nasdaq's sector/industry names; falls back to the S&P 1500 (Wikipedia, GICS) if the screener fails. Then stocks trading under $20M a day are dropped |
+| ETFs | `pipeline/etfs.py`: 49 broad, sector, industry, commodity, bond and crypto ETFs (SPY, QQQ, SMH, IGV, XBI, KRE, ITA, XHB, IYT, XRT, XOP, GDX, IBIT…): returns 1D to YTD, 3M return vs SPY, % off high, trend vs 20/50/200d, RS rank among the ETFs. Edit `ETF_GROUPS` to change the list |
 | Industry groups | Stocks grouped by GICS sub-industry or sector; bar = share at fresh 3M highs (dark) and 1M highs (light); each ticker chip coloured by the freshest high it made today (52W > 6M > 3M > 1M > none) |
 | Distribution day | Index closes down ≥0.2% on higher volume than the prior session; counted over 25 sessions, removed once the index closes 5% above that day |
 | Monthly thrust | Stocks up 25%+ over 20 sessions minus stocks down 25%+ |
@@ -96,6 +99,7 @@ Yahoo's terms restrict data to personal use. If you publish the site publicly or
 
 ```
 pipeline/build_data.py      data job (live + --demo)
+pipeline/etfs.py            industry-group ETF list and performance
 pipeline/extras.py          earnings, economic calendar, news, put/call, distribution days
 pipeline/requirements.txt
 site/index.html             page structure

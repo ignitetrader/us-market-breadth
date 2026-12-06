@@ -281,7 +281,7 @@ document.addEventListener('click', e => {
 let leadGroup = 'ind', leadRows = [], groupsAll = false;
 const fresh = s => s.h52 ? 4 : s.h6m ? 3 : s.h3m ? 2 : s.h1m ? 1 : 0;
 const FRESH_CLS = ['', 'h1', 'h3', 'h6', 'h52'], FRESH_TXT = ['no fresh high', '1-month high', '3-month high', '6-month high', '52-week high'];
-const chip = (s, find) => `<a class="chip ${FRESH_CLS[fresh(s)]}${find && s.t === find ? ' find' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.t)} · ${esc(s.n)}&#10;${FRESH_TXT[fresh(s)]} today · RS ${s.rs ?? '–'}&#10;Price ${fmt(s.px, 2)} · 1M ${sgn(s.r20)}% · ${fmt(s.d52)}% off 52w high${s.e ? `&#10;Earnings ${esc(dShort(s.e))}` : ''}">${esc(s.t)}${s.ed != null && s.ed <= 14 ? '<span class="e"></span>' : ''}</a>`;
+const chip = (s, find) => `<a class="chip ${FRESH_CLS[fresh(s)]}${find && s.t === find ? ' find' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.t)} · ${esc(s.n)}&#10;${FRESH_TXT[fresh(s)]} today · RS ${s.rs ?? '–'}&#10;Price ${fmt(s.px, 2)} · 1M ${sgn(s.r20)}% · ${fmt(s.d52)}% off 52w high${s.e ? `&#10;Earnings ${esc(dShort(s.e))}` : ''}${s.age < 63 ? `&#10;Listed ${s.age} sessions ago` : ''}">${esc(s.t)}${s.age < 63 ? '<sup>IPO</sup>' : ''}${s.ed != null && s.ed <= 14 ? '<span class="e"></span>' : ''}</a>`;
 function leaders() {
   const g = {};
   for (const s of S) (g[s[leadGroup]] ??= []).push(s);
@@ -309,6 +309,40 @@ function leaders() {
     </summary><div class="chips">${r.a.map(s => chip(s, find)).join('')}</div></details>`).join('') || '<div class="empty">No groups with 3 or more stocks.</div>';
   if (find && hit < 0 && find.length >= 1) $('#groups').insertAdjacentHTML('afterbegin', `<div class="empty">${esc(find)} isn't in this dashboard's universe.</div>`);
   if (find && hit >= 0) document.getElementById('grp-hit')?.scrollIntoView({block: 'nearest'});
+}
+
+/* ---------- ETFs ---------- */
+let etfView = 'grp';
+const PER = {c1: '1 day', r5: '1 week', r20: '1 month', r63: '3 months', r126: '6 months', ytd: 'year to date', rs: 'RS rating'};
+function etfs() {
+  const E = D.etfs ?? [], per = $('#etf-per').value;
+  if (!E.length) { $('#etf-body').innerHTML = '<div class="empty">ETF data was not available in this build.</div>'; return; }
+  const spy = E.find(e => e.sym === 'SPY'), ind = E.filter(e => !['Broad market', 'Sectors'].includes(e.grp));
+  const best = [...ind].sort((a, b) => (b[per] ?? -1e9) - (a[per] ?? -1e9))[0];
+  const beat = E.filter(e => e.vs != null && e.vs > 0 && e.sym !== 'SPY').length;
+  $('#etf-title').textContent = best ? `${best.sym} (${best.name}) leads industry ETFs ${per === 'rs' ? 'on RS rating' : `over ${PER[per]}, ${sgn(best[per])}%`}; ${beat} of ${E.length - 1} funds beat SPY over 3 months` : 'Industry group ETFs';
+  const dots = e => `<span class="tdots" title="Above 20d / 50d / 200d">${[e.a20, e.a50, e.a200].map(b => `<i style="background:${b == null ? 'var(--g0)' : b ? 'var(--up)' : 'var(--dn)'}"></i>`).join('')}</span>`;
+  const pc = v => v == null ? '–' : `<span class="${pctCls(v)}">${sgn(v)}%</span>`;
+  if (etfView === 'rank') {
+    const rows = [...E].filter(e => e[per] != null).sort((a, b) => b[per] - a[per]);
+    if (per === 'rs') {
+      $('#etf-body').innerHTML = rows.map(e => `<div class="ebar"><span class="n"><a href="${tv(e.sym)}" target="_blank" rel="noopener"><b>${esc(e.sym)}</b></a> <small>${esc(e.name)}</small></span><div class="t"><i style="left:0;width:${e.rs}%;background:${e.rs >= 80 ? 'var(--up)' : e.rs >= 50 ? 'var(--up2)' : e.rs >= 30 ? 'var(--mid)' : 'var(--dn)'}"></i></div><span class="v">${e.rs}</span></div>`).join('');
+      return;
+    }
+    const mx = Math.max(1, ...rows.map(e => Math.abs(e[per]))), z = rows.some(e => e[per] < 0) ? 50 : 0, sc = z ? 50 : 100;
+    const sp = spy?.[per];
+    $('#etf-body').innerHTML = rows.map(e => { const w = sc * Math.abs(e[per]) / mx; return `<div class="ebar"><span class="n"><a href="${tv(e.sym)}" target="_blank" rel="noopener"><b>${esc(e.sym)}</b></a> <small>${esc(e.name)}</small></span><div class="t">${z ? `<b style="left:50%"></b>` : ''}${sp != null && e.sym !== 'SPY' ? `<b style="left:${z + sc * sp / mx}%;background:var(--acc)" title="SPY"></b>` : ''}<i style="${e[per] >= 0 ? `left:${z}%` : `left:${z - w}%`};width:${w}%;background:${e.sym === 'SPY' || e.sym === 'QQQ' ? 'var(--acc)' : e[per] >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></div><span class="v ${pctCls(e[per])}">${sgn(e[per])}%</span></div>`; }).join('') +
+      `<p class="note" style="margin-top:8px">Orange tick = SPY's return over the same period. SPY and QQQ bars are orange.</p>`;
+    return;
+  }
+  const groups = [...new Set(E.map(e => e.grp))];
+  const H2 = ['ETF', 'Last', 'Day', '1W', '1M', '3M', '6M', 'YTD', 'vs SPY 3M', 'Off high', 'Trend', 'RS', '6 months'];
+  $('#etf-body').innerHTML = `<div class="scroll"><table class="etf"><thead><tr>${H2.map((h, i) => `<th class="${i && i < 10 || i === 11 ? 'num' : ''}" style="cursor:default">${h}</th>`).join('')}</tr></thead><tbody>` +
+    groups.map(g => `<tr class="gh"><td colspan="13">${esc(g)}</td></tr>` + E.filter(e => e.grp === g).sort((a, b) => g === 'Broad market' ? 0 : (b[per] ?? -1e9) - (a[per] ?? -1e9)).map(e =>
+      `<tr class="${e.sym === 'SPY' || e.sym === 'QQQ' ? 'spy' : ''}"><td class="nm"><a href="${tv(e.sym)}" target="_blank" rel="noopener">${esc(e.sym)}</a><small>${esc(e.name)}</small></td><td class="num">${fmt(e.last, 2)}</td>` +
+      ['c1', 'r5', 'r20', 'r63', 'r126', 'ytd'].map(k => `<td class="num">${pc(e[k])}</td>`).join('') +
+      `<td class="num">${pc(e.vs)}</td><td class="num">${fmt(e.d52)}%</td><td>${dots(e)}</td><td class="num">${rsBadge(e.rs)}</td><td>${spark(e.spark, e.spark.at(-1) >= e.spark[0])}</td></tr>`).join('')).join('') + '</tbody></table></div>' +
+    `<p class="note" style="margin-top:8px">Within each group, funds are sorted by the selected period.</p>`;
 }
 
 /* ---------- events, extras, news ---------- */
@@ -401,6 +435,8 @@ const EXPORTS = {
   'mom-csv': () => csv(tables['mom-tbl']?.sorted ?? [], STOCK_KEYS), 'mom-tv': () => (tables['mom-tbl']?.sorted ?? []).map(s => s.t).join(','),
   'nh-csv': () => csv(tables['nh-tbl']?.sorted ?? [], STOCK_KEYS), 'nh-tv': () => (tables['nh-tbl']?.sorted ?? []).map(s => s.t).join(','),
   'rs-csv': () => csv(tables['rs-tbl']?.sorted ?? [], STOCK_KEYS), 'rs-tv': () => (tables['rs-tbl']?.sorted ?? []).map(s => s.t).join(','),
+  'etf-csv': () => csv(D.etfs ?? [], ['grp', 'sym', 'name', 'last', 'c1', 'r5', 'r20', 'r63', 'r126', 'ytd', 'vs', 'd52', 'rs']),
+  'etf-tv': () => [...new Set((D.etfs ?? []).map(e => e.grp))].map(g => `###${g.replace(/,/g, ' ')},` + D.etfs.filter(e => e.grp === g).map(e => e.sym).join(',')).join(','),
   'log-csv': () => csv(H.slice(-10).reverse(), LOGC.map(c => c[0])),
 };
 const toast = m => { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2200); };
@@ -439,6 +475,8 @@ function sizer(from) {
 function bind() {
   $$('#range button').forEach(b => b.onclick = () => setRange(+b.dataset.n));
   $$('#lead-group button').forEach(b => b.onclick = () => { leadGroup = b.dataset.g; $$('#lead-group button').forEach(x => x.setAttribute('aria-pressed', x === b)); leaders(); });
+  $$('#etf-view button').forEach(b => b.onclick = () => { etfView = b.dataset.v; $$('#etf-view button').forEach(x => x.setAttribute('aria-pressed', x === b)); etfs(); });
+  $('#etf-per').addEventListener('input', etfs);
   ['#lead-sort', '#lead-find', '#lead-open'].forEach(q => $(q).addEventListener('input', leaders));
   $('#groups-btn').onclick = () => { groupsAll = true; leaders(); };
   ['#mom-lb', '#mom-th', '#mom-sec'].forEach(s => $(s).addEventListener('input', momentum));
@@ -459,7 +497,7 @@ load().then(data => {
   $('#loading').remove(); $$('main section').forEach(s => s.hidden = false);
   $$('.secsel').forEach(s => s.innerHTML = secOpts());
   restore(); bind(); hero(); buildCharts(); setRange([63, 126, 260].includes(range) ? range : 126);
-  attachEarnings(); signals(); indexes(); idxExtras(); events(); news(); sectors(); todayHL(); leaders(); momentum(); nearHighs(); rsList(); sessionLog(); sizer();
+  attachEarnings(); signals(); indexes(); idxExtras(); events(); news(); sectors(); etfs(); todayHL(); leaders(); momentum(); nearHighs(); rsList(); sessionLog(); sizer();
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }).catch(err => {
   $('#loading').textContent = `Could not load data/us.json (${err.message}). Run "python pipeline/build_data.py --demo" to create it.`;

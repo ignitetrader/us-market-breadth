@@ -44,6 +44,7 @@ WIKI = {
     "sp600": "https://en.wikipedia.org/wiki/List_of_S%26P_600_companies",
 }
 UNIVERSES = {
+    "us_all": [],            # every US-listed common stock above --min-cap (Nasdaq screener)
     "sp500": ["sp500"],
     "sp900": ["sp500", "sp400"],
     "sp1500": ["sp500", "sp400", "sp600"],
@@ -57,7 +58,46 @@ WIN_1M, WIN_3M, WIN_6M, WIN_52W = 21, 63, 126, 252
 # --------------------------------------------------------------------------
 # Universe
 # --------------------------------------------------------------------------
-def load_universe(name: str) -> pd.DataFrame:
+BAD_NAME = r"Warrant|Preferred|Depositary Shares? Representing|\bUnits?\b|\bRights?\b|\bNotes? due\b|Debentures|Acquisition Corp"
+
+
+def load_universe_nasdaq(min_cap: float) -> pd.DataFrame:
+    """All US-listed stocks (NYSE, Nasdaq, NYSE American) from Nasdaq's public screener.
+    One request, no key; unofficial. Sector/industry use Nasdaq's classification."""
+    import requests
+    js = requests.get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true",
+                      headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json",
+                               "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"},
+                      timeout=60).json()
+    df = pd.DataFrame(js["data"]["rows"])
+    df["cap"] = pd.to_numeric(df["marketCap"].astype(str).str.replace(",", ""), errors="coerce").fillna(0)
+    df["px"] = pd.to_numeric(df["lastsale"].astype(str).str.replace("$", "").str.replace(",", ""), errors="coerce")
+    yr = pd.to_numeric(df.get("ipoyear", pd.Series(index=df.index, dtype=str)), errors="coerce")
+    recent_ipo = (df["cap"] == 0) & (yr >= dt.date.today().year - 1)   # new listings often have no market cap yet
+    df = df[((df["cap"] >= min_cap) | recent_ipo) & (df["px"] >= 3)
+            & ~df["symbol"].astype(str).str.contains(r"[\^ ]")
+            & ~df["name"].astype(str).str.contains(BAD_NAME, case=False, regex=True)]
+    uni = pd.DataFrame({
+        "ticker": df["symbol"].astype(str).str.strip().str.replace("/", "."),
+        "name": df["name"].astype(str).str.replace(r"\s+(Common Stock|Class [A-C] Common Stock|Ordinary Shares).*$", "", regex=True),
+        "sector": df["sector"].replace("", "Other").fillna("Other").astype(str),
+        "industry": df["industry"].replace("", "Other").fillna("Other").astype(str),
+    }).drop_duplicates("ticker")
+    print(f"[universe] {len(uni)} US stocks >= ${min_cap / 1e9:.1f}B market cap (plus recent IPOs) from Nasdaq screener")
+    return uni.reset_index(drop=True)
+
+
+def load_universe(name: str, min_cap: float = 1e9) -> pd.DataFrame:
+    if name == "us_all":
+        try:
+            return load_universe_nasdaq(min_cap)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[universe] Nasdaq screener failed ({exc}); falling back to S&P 1500")
+            name = "sp1500"
+    return load_universe_wiki(name)
+
+
+def load_universe_wiki(name: str) -> pd.DataFrame:
     """Return DataFrame[ticker, name, sector, industry]."""
     frames = []
     try:
@@ -252,7 +292,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     close, high, low, vol = (d.reindex(index=close.index, columns=cols) for d in (close, high, low, vol))
 
     # liquidity filter on latest median dollar volume
-    dvol = (close * vol).rolling(50, min_periods=20).median().iloc[-1]
+    dvol = (close * vol).rolling(50, min_periods=3).median().iloc[-1]   # min 3 days so new IPOs count
     liquid = dvol[dvol >= MIN_DOLLAR_VOL].index
     if len(liquid) < 50:                       # keep something usable on tiny universes
         liquid = dvol.dropna().index
@@ -328,7 +368,8 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     ph1, ph3, ph6, ph52 = (prior_hi(n) for n in (WIN_1M, WIN_3M, WIN_6M, WIN_52W))
     ma50 = close.iloc[-50:].mean()
     ma200 = close.iloc[-200:].mean()
-    meta = uni.set_index("ticker")
+    meta = uni.drop_duplicates("ticker").set_index("ticker")
+    nobs = valid.sum()
 
     stocks = []
     for t in close.columns:
@@ -345,10 +386,12 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             "d3m": round(float(100 * (1 - last[t] / hi3[t])), 2),
             "d6m": round(float(100 * (1 - last[t] / hi6[t])), 2),
             "d52": round(float(100 * (1 - last[t] / hi52[t])), 2),
-            "h1m": bool(today_hi[t] > ph1[t]),
-            "h3m": bool(today_hi[t] > ph3[t]),
-            "h6m": bool(today_hi[t] > ph6[t]),
-            "h52": bool(today_hi[t] > ph52[t]),
+            # a "fresh N-period high" needs (almost) N sessions of history, so new IPOs don't qualify early
+            "h1m": bool(nobs[t] > WIN_1M * 0.9 and today_hi[t] > ph1[t]),
+            "h3m": bool(nobs[t] > WIN_3M * 0.9 and today_hi[t] > ph3[t]),
+            "h6m": bool(nobs[t] > WIN_6M * 0.9 and today_hi[t] > ph6[t]),
+            "h52": bool(nobs[t] > WIN_52W * 0.9 and today_hi[t] > ph52[t]),
+            "age": int(nobs[t]),
             "rs": None if pd.isna(rs[t]) else int(rs[t]),
             "a50": bool(last[t] > ma50[t]), "a200": bool(last[t] > ma200[t]),
         })
@@ -364,7 +407,8 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--demo", action="store_true", help="synthetic data, no network")
-    ap.add_argument("--universe", default="sp1500", choices=list(UNIVERSES))
+    ap.add_argument("--universe", default="us_all", choices=list(UNIVERSES))
+    ap.add_argument("--min-cap", type=float, default=1e9, help="us_all: minimum market cap in $")
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     a = ap.parse_args()
 
@@ -373,7 +417,7 @@ def main() -> None:
         idx = make_demo_indices(px)
         source = "Demo data (synthetic prices, not real stocks)"
     else:
-        uni = load_universe(a.universe)
+        uni = load_universe(a.universe, a.min_cap)
         px = load_prices_yahoo(uni.ticker.tolist())
         try:
             idx = load_indices_yahoo()
@@ -384,6 +428,12 @@ def main() -> None:
 
     data = compute(uni, px)
     data["indices"] = index_snapshot(idx)
+    import etfs
+    try:
+        data["etfs"] = etfs.etf_snapshot(etfs.make_demo_etfs(px) if a.demo else etfs.load_etfs_yahoo())
+    except Exception as exc:  # noqa: BLE001
+        print(f"[etfs] failed: {exc}")
+        data["etfs"] = []
     import extras
     data["extras"] = (extras.load_demo([s["t"] for s in data["stocks"]], idx) if a.demo
                       else extras.load_live({s["t"] for s in data["stocks"]}, idx))

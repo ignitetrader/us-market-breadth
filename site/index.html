@@ -15,7 +15,7 @@
     <div class="brand"><i></i>Breadth Pulse <span style="color:var(--mute);font-weight:400">US</span></div>
     <nav class="nav" aria-label="Sections">
       <a href="#start">Verdict</a><a href="#trend">Breadth score</a><a href="#indexes">Indexes</a><a href="#events">Events ahead</a><a href="#participation">Participation</a>
-      <a href="#highs-lows">Highs vs lows</a><a href="#ad">A/D line</a><a href="#sectors">Sectors</a><a href="#leaders">Industry groups</a>
+      <a href="#highs-lows">Highs vs lows</a><a href="#ad">A/D line</a><a href="#sectors">Sectors</a><a href="#etfs">ETFs</a><a href="#leaders">Industry groups</a>
       <a href="#rs">RS rating</a><a href="#near-highs">Near highs</a><a href="#momentum">Momentum</a><a href="#sessions">60 sessions</a>
       <a href="#news">News</a><a href="#log">Log</a><a href="#sizer">Position sizer</a><a href="#glossary">Glossary</a>
     </nav>
@@ -52,7 +52,7 @@
           <li><a href="#events">Events ahead</a>: Fed, inflation, jobs and earnings dates that can move prices.</li>
           <li><a href="#participation">Participation</a>: how many stocks are in uptrends.</li>
           <li><a href="#highs-lows">Highs vs lows</a> and <a href="#ad">A/D line</a>: confirmation.</li>
-          <li><a href="#sectors">Sectors</a> and <a href="#leaders">industries</a>: where the money is going.</li>
+          <li><a href="#sectors">Sectors</a>, <a href="#etfs">ETFs</a> and <a href="#leaders">industry groups</a>: where the money is going.</li>
           <li><a href="#rs">RS rating</a>, <a href="#near-highs">near highs</a>, <a href="#momentum">momentum</a>: stock ideas.</li>
           <li><a href="#sizer">Position sizer</a>: how much to buy.</li>
         </ol>
@@ -187,6 +187,28 @@
   </div>
 </section>
 
+<!-- 7b. ETFS -->
+<section class="band" id="etfs" hidden>
+  <div class="wrap panel">
+    <div class="phead"><div><h2 id="etf-title">Industry group ETFs</h2>
+      <p>Performance of the main market, sector and industry ETFs. One fund per theme gives a fast read on which corners of the market are winning.</p></div>
+      <div class="btns"><button class="btn" data-copy="etf-csv">Copy CSV</button><button class="btn" data-copy="etf-tv">Copy for TradingView</button></div>
+    </div>
+    <div class="ctrls">
+      <div class="seg" id="etf-view" role="group" aria-label="View"><button data-v="grp" aria-pressed="true">By group</button><button data-v="rank" aria-pressed="false">Ranked</button></div>
+      <label class="f">Period<select id="etf-per"><option value="c1">1 day</option><option value="r5">1 week</option><option value="r20" selected>1 month</option><option value="r63">3 months</option><option value="r126">6 months</option><option value="ytd">Year to date</option><option value="rs">RS rating</option></select></label>
+    </div>
+    <div id="etf-body"></div>
+    <textarea class="copybox" readonly aria-label="Copied text"></textarea>
+    <div class="how"><b>How to read this</b><ul>
+      <li><b>Start with SPY and QQQ:</b> they are the market. An ETF doing better than SPY ("vs SPY" above zero) is a leader; below zero is a laggard.</li>
+      <li><b>Trend dots:</b> the three dots show whether the ETF is above its 20, 50 and 200-day averages. Three green is a strong uptrend; three red is a downtrend.</li>
+      <li><b>Find the theme, then the stock:</b> when an industry ETF (for example SMH for chips) leads over 1 and 3 months, open that industry in the groups below and look for its stocks with RS 80+.</li>
+      <li><b>Defensive tell:</b> gold, Treasuries (TLT), utilities and staples leading together often means investors are nervous.</li>
+    </ul></div>
+  </div>
+</section>
+
 <!-- 8. INDUSTRY GROUPS -->
 <section class="band" id="leaders" hidden>
   <div class="wrap panel">
@@ -200,7 +222,7 @@
       <label class="f">Find a ticker<input type="text" id="lead-find" placeholder="NVDA" autocomplete="off" style="width:9em;text-transform:uppercase"></label>
       <label class="chk"><input type="checkbox" id="lead-open"> Open all groups</label>
     </div>
-    <div class="legend" style="margin:0 0 10px"><span><i style="background:var(--g52)"></i>52-week high</span><span><i style="background:var(--g6)"></i>6-month high</span><span><i style="background:var(--g3)"></i>3-month high</span><span><i style="background:var(--g1)"></i>1-month high</span><span><i style="background:var(--g0)"></i>No fresh high</span><span><b style="color:var(--acc)">●</b> Earnings within 2 weeks</span></div>
+    <div class="legend" style="margin:0 0 10px"><span><i style="background:var(--g52)"></i>52-week high</span><span><i style="background:var(--g6)"></i>6-month high</span><span><i style="background:var(--g3)"></i>3-month high</span><span><i style="background:var(--g1)"></i>1-month high</span><span><i style="background:var(--g0)"></i>No fresh high</span><span><b style="color:var(--acc)">●</b> Earnings within 2 weeks</span><span>IPO = under 3 months of trading</span></div>
     <div id="groups"></div>
     <div class="empty more" id="groups-more" hidden><button class="btn" id="groups-btn">Show all groups</button></div>
     <textarea class="copybox" readonly aria-label="Copied text"></textarea>
