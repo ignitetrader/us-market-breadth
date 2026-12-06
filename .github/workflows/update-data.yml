@@ -41,7 +41,7 @@ jobs:
         # If the free source fails (e.g. Yahoo rate limit), keep the last good file.
         # Only if no file exists at all, publish demo data so the site still renders.
         run: |
-          python pipeline/build_data.py --universe sp1500 --out site/data/us.json.new \
+          python pipeline/build_data.py --universe us_all --min-cap 1000000000 --out site/data/us.json.new \
             && mv site/data/us.json.new site/data/us.json \
             || { echo "::warning::Live data build failed, keeping previous data"; \
                  test -f site/data/us.json || python pipeline/build_data.py --demo --out site/data/us.json; }
