@@ -1,0 +1,66 @@
+# Rebuilds site/data/us.json on a schedule, commits it, and deploys the site to GitHub Pages.
+# One-time setup: Settings > Pages > Source = "GitHub Actions".
+name: Update data and deploy
+
+on:
+  schedule:
+    # Every 30 min during US market hours (13:30-21:00 UTC covers 9:30-16:00 ET all year), Mon-Fri
+    - cron: "*/30 13-20 * * 1-5"
+    # Final end-of-day build after the close
+    - cron: "45 21 * * 1-5"
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths-ignore: ["site/data/**"]
+
+permissions:
+  contents: write     # commit refreshed data
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
+      - name: Build data
+        env:
+          # Optional free keys: add them in Settings > Secrets and variables > Actions
+          FINNHUB_KEY: ${{ secrets.FINNHUB_KEY }}
+          FRED_KEY: ${{ secrets.FRED_KEY }}
+        # If the free source fails (e.g. Yahoo rate limit), keep the last good file.
+        # Only if no file exists at all, publish demo data so the site still renders.
+        run: |
+          python pipeline/build_data.py --universe sp1500 --out site/data/us.json.new \
+            && mv site/data/us.json.new site/data/us.json \
+            || { echo "::warning::Live data build failed, keeping previous data"; \
+                 test -f site/data/us.json || python pipeline/build_data.py --demo --out site/data/us.json; }
+      - name: Commit data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/us.json
+          git diff --cached --quiet || git commit -m "data: refresh $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push || true
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
