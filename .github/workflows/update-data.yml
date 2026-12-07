@@ -45,7 +45,8 @@ jobs:
             && mv site/data/us.json.new site/data/us.json \
             || { echo "::warning::Live data build failed, keeping previous data"; \
                  test -f site/data/us.json || python pipeline/build_data.py --demo --out site/data/us.json; }
-      - name: Commit data
+      - name: Commit data (end-of-day and manual runs only, to keep the repo small)
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '45 21 * * 1-5'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
