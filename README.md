@@ -82,6 +82,18 @@ Opening `index.html` straight from disk won't work, because browsers block `fetc
 
 Cloudflare Pages or Netlify work the same way: point them at `site/` and run the Python job with their scheduled builds or a GitHub Action.
 
+## Reliable 30-minute updates (cron-job.org)
+
+GitHub's own schedule is best-effort and on some repos never fires. A free outside timer can start the workflow instead:
+
+1. **Make a token.** GitHub > Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token. Repository access: only this repo. Permissions: Actions = Read and write. Copy the token.
+2. **Create the timer.** Sign up at cron-job.org, then Create cronjob:
+   * URL: `https://api.github.com/repos/OWNER/REPO/actions/workflows/update-data.yml/dispatches`
+   * Schedule: Custom, time zone America/New_York, days Mon-Fri, hours 9-15, minutes 7 and 37 (plus 16:07 for the close).
+   * Advanced: method POST, headers `Accept: application/vnd.github+json`, `Authorization: Bearer YOUR_TOKEN`, `X-GitHub-Api-Version: 2022-11-28`, request body `{"ref":"main","inputs":{"intraday":"true"}}`.
+3. **Add the end-of-day job.** Same settings, at 16:50 Mon-Fri, with body `{"ref":"main"}` so the day's final data is committed.
+4. **Test it.** Use "Test run" in cron-job.org. A 204 response means GitHub accepted it, and a new run appears in the Actions tab.
+
 ## What each number means
 
 | Metric | Definition |
