@@ -4,8 +4,9 @@ name: Update data and deploy
 
 on:
   schedule:
-    # Every 30 min during US market hours (13:30-21:00 UTC covers 9:30-16:00 ET all year), Mon-Fri
-    - cron: "*/30 13-20 * * 1-5"
+    # Every 30 min during US market hours (13:00-21:00 UTC covers 9:30-16:00 ET all year), Mon-Fri.
+    # Odd minutes (7 and 37) on purpose: GitHub delays or drops many runs scheduled at :00 and :30.
+    - cron: "7,37 13-20 * * 1-5"
     # Final end-of-day build after the close
     - cron: "45 21 * * 1-5"
   workflow_dispatch: {}
