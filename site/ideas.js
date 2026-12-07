@@ -35,6 +35,7 @@ function plan(s) {
   return {type, entry, stop, risk, t1: entry + 2 * R, t2: entry + 3 * R, why};
 }
 
+window.BPPlan = plan;
 window.BPIdeas = () => {
   const {D, S, esc, fmt, tv, sig, upcoming, whenTxt, dWk, rsBadge} = B(), G = sig();
   const box = $('#ideas-list'); if (!box || !G) return;
@@ -90,6 +91,41 @@ window.BPIdeas = () => {
   $('#ideas-next').innerHTML = next.length ? next.slice(0, 8).map(c => `<a class="chip" href="${tv(c.s.t)}" target="_blank" rel="noopener" title="${esc(c.pl.type)} · buy above ${$$m(c.pl.entry)}, stop ${$$m(c.pl.stop)}">${esc(c.s.t)}</a>`).join('') : '<span class="note">None.</span>';
   $('#ideas-earn').innerHTML = soonEarn.length ? soonEarn.slice(0, 12).map(s => `<a class="chip" href="${tv(s.t)}" target="_blank" rel="noopener" title="Earnings ${esc(dWk(s.e))}">${esc(s.t)} <small>${esc(dWk(s.e))}</small></a>`).join('') : '<span class="note">None.</span>';
   window.BPIdeasSummary = {n: picks.length, max: play.n, top: picks.slice(0, 3).map(c => c.s.t), env: G.env[0]};
+};
+
+/* ---------- liquid mega caps + industry strength ---------- */
+window.BPMega = () => {
+  const {D, S, esc, fmt, tv, store} = B();
+  const g = D.rotation?.groups ?? [], byG = new Map(g.map(x => [x.g, x])), n = g.length;
+  if (!window.__megaInit) {
+    window.__megaInit = true;
+    $('#mega-cap').value = store.get('mega.cap', '200');
+    $('#mega-dv').value = store.get('mega.dv', D.mode === 'demo' ? '250' : '1000');
+    ['#mega-cap', '#mega-dv'].forEach(q => $(q).addEventListener('input', () => {
+      store.set('mega.cap', $('#mega-cap').value); store.set('mega.dv', $('#mega-dv').value); window.BPMega(); }));
+  }
+  const cap = +$('#mega-cap').value, dv = +$('#mega-dv').value;
+  const rows = S.filter(s => (s.cap ?? 0) >= cap && (s.dv ?? 0) >= dv).map(s => {
+    const x = byG.get(s.ind);
+    return {...s, gr: x?.rank ?? null, gn: n, gs: x?.score ?? null, gmv: x?.prev != null ? x.prev - x.rank : 0, gh: x?.hist ?? []};
+  });
+  const dvTxt = dv >= 1000 ? `$${dv / 1000}B` : `$${dv}M`;
+  $('#mega-count').innerHTML = `<b>${rows.length}</b> stocks worth $${cap}B+ trading ${dvTxt}+ a day.${rows.length < 10 && dv > 250 ? ' Loosen the daily-volume filter to see more.' : ''}`;
+  B().table('mega-tbl', rows, ['t', 'ind', 'grp', 'gs', 'gtr', 'px', 'c1', 'r20', 'r63', 'rs', 'vars', 'trd', 'x50', 'adr', 'rv', 'd52', 'ed'], 'gs');
+  const inds = {};
+  for (const r of rows) (inds[r.ind] ??= {g: byG.get(r.ind), a: []}).a.push(r);
+  const list = Object.entries(inds).sort((a, b) => (a[1].g?.rank ?? 1e9) - (b[1].g?.rank ?? 1e9));
+  const lv = r => r == null ? 'neu' : r <= n / 4 ? 'good' : r > n * 3 / 4 ? 'bad' : 'neu';
+  $('#mega-ind').innerHTML = list.length ? list.map(([k, v]) =>
+    `<div class="mi"><span class="lg ${lv(v.g?.rank)}"></span><b>${esc(k)}</b><small class="note">${v.g ? `#${v.g.rank} of ${n} · score ${fmt(v.g.score, 0)}` : 'unranked'}</small>` +
+    `<span class="chips">${v.a.sort((a, b) => (b.rs ?? 0) - (a.rs ?? 0)).map(s => `<a class="chip ${s.rs >= 80 ? 'h6' : s.rs >= 50 ? 'h3' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'}">${esc(s.t)}</a>`).join('')}</span></div>`).join('')
+    : '<div class="empty">None match.</div>';
+  const top = list.filter(([, v]) => v.g && v.g.rank <= n / 4).map(([k]) => k);
+  $('#mega-title').textContent = rows.length ? `${rows.length} liquid mega caps${top.length ? `; strongest groups: ${top.slice(0, 3).join(', ')}` : ''}` : 'Liquid mega caps';
+  $('#mega-tv').onclick = () => {
+    const t = [...rows].sort((a, b) => (b.gs ?? 0) - (a.gs ?? 0)).map(s => s.t).join(',');
+    navigator.clipboard?.writeText(t).then(() => B().toast(`Copied ${rows.length} tickers`), () => B().toast(t));
+  };
 };
 
 document.addEventListener('click', e => {

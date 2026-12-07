@@ -375,6 +375,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     meta = uni.drop_duplicates("ticker").set_index("ticker")
     nobs = valid.sum()
     dv20 = (close * vol).iloc[-20:].mean()
+    dv10 = (close * vol).iloc[-10:].mean()
     a20s = last > close.iloc[-20:].mean()
     import views
     setup = views.setups(close, high, low)
@@ -420,6 +421,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             "age": int(nobs[t]),
             "cap": round(float(m["cap"]) / 1e9, 2) if "cap" in m and pd.notna(m["cap"]) and m["cap"] > 0 else None,
             "dv": round(float(dv20[t]) / 1e6, 1) if pd.notna(dv20[t]) else None,
+            "dv10": round(float(dv10[t]) / 1e6, 1) if pd.notna(dv10[t]) else None,
             "a20": bool(a20s[t]),
             "sd": setup.get(t, {}).get("sd"), "sw": setup.get(t, {}).get("sw", False),
             "rs": None if pd.isna(rs[t]) else int(rs[t]),

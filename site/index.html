@@ -50,6 +50,7 @@
 <!-- 1. VERDICT -->
 <section class="band" id="start" hidden>
   <div class="wrap hero">
+    <div class="dk-row">
     <div class="panel decide" id="decide">
       <div class="dk-head"><div><span class="dk-lbl">Today's decision</span><h2 id="dk-title">Reading the market…</h2></div><div class="dk-exp"><span>Suggested exposure</span><b id="dk-exp">–</b></div></div>
       <div class="dk-grid">
@@ -58,6 +59,12 @@
       </div>
       <p class="dk-event" id="dk-event" hidden></p>
       <p class="note dk-legend"><span><i class="lg good"></i> supportive</span><span><i class="lg neu"></i> neutral or mixed</span><span><i class="lg bad"></i> caution</span><span>Exposure is a rule-based guide from these eight checks, not advice.</span></p>
+    </div>
+    <aside class="panel heavy" id="heavy">
+      <div class="hv-head"><h2>Heavyweights</h2><p class="note" id="hv-sub">Stocks averaging $5B+ traded a day over the last 10 sessions: where the big money is.</p></div>
+      <ol class="hv" id="hv-list"></ol>
+      <p class="note hv-key"><span class="vt good">Buy setup</span> passes the trade-idea rules · <span class="vt neu">Wait</span> strong but extended, no setup, or earnings soon · <span class="vt bad">Avoid</span> downtrend or weak RS.</p>
+    </aside>
     </div>
     <div class="reads" id="reads"></div>
     <div hidden><h1 id="title"></h1><p id="lede"></p>
@@ -293,7 +300,7 @@
 <section class="band" id="screener" hidden>
   <div class="wrap">
     <div class="scr-head"><div><h2>Stock screener</h2><p class="note">One list, three presets. Trade ideas above already applies the strictest version of these filters; use this to explore.</p></div>
-      <div class="seg" id="scr-tabs" role="group" aria-label="Preset"><button data-p="rs" aria-pressed="true">RS leaders</button><button data-p="nh" aria-pressed="false">Near highs</button><button data-p="mom" aria-pressed="false">Momentum</button></div></div>
+      <div class="seg" id="scr-tabs" role="group" aria-label="Preset"><button data-p="rs" aria-pressed="true">RS leaders</button><button data-p="nh" aria-pressed="false">Near highs</button><button data-p="mom" aria-pressed="false">Momentum</button><button data-p="mega" aria-pressed="false">Liquid mega caps</button></div></div>
     <div class="scr-pane" data-p="rs" id="rs"><div class="panel">
     <div class="phead"><div><h2>Relative strength rating</h2>
       <p>1 to 99: how a stock's last 12 months compare with every other stock here (latest quarter counts double). 90 means it beat 90% of them.</p></div>
@@ -330,6 +337,23 @@
     </ul></details>
   </div>
     </div>
+    <div class="scr-pane" data-p="mega" id="mega" hidden><div class="panel">
+      <div class="phead"><div><h2 id="mega-title">Liquid mega caps</h2><p>The biggest, most traded US stocks, with the strength of the industry group each belongs to. A strong stock in a strong group is the best combination.</p></div>
+        <div class="btns"><button class="btn" id="mega-tv">Copy for TradingView</button></div></div>
+      <div class="ctrls">
+        <label class="f">Market cap at least<select id="mega-cap"><option value="200">$200B</option><option value="100">$100B</option><option value="50">$50B</option></select></label>
+        <label class="f">Traded a day at least<select id="mega-dv"><option value="1000">$1B</option><option value="500">$500M</option><option value="250">$250M</option></select></label>
+      </div>
+      <h3 class="mega-h">Their industries, strongest first</h3>
+      <div class="mega-ind" id="mega-ind"></div>
+      <p class="count" id="mega-count"></p>
+      <div class="tbl" id="mega-tbl"></div>
+      <details class="how"><summary>How to read this</summary><ul>
+        <li><b>Group rank:</b> where the stock's industry ranks among all industry groups this week (#1 is strongest), from the same 0-100 score as Sector rotation. The arrow shows the move since last week; the small line is the group's score over 13 weeks.</li>
+        <li><b>Best longs:</b> RS 80+, group in the top quarter, trend dots all green, and not more than 4 ATR above the 50-day. Big names in weak groups tend to lag even when the index rises.</li>
+        <li><b>Why liquid megas:</b> tight spreads, easy to get in and out, and they move the indexes. Many swing traders keep a fixed list of these and trade them only when they set up.</li>
+      </ul></details>
+    </div></div>
     <div class="scr-pane" data-p="mom" id="momentum" hidden><div class="grid3">
     <div class="panel">
       <div class="phead"><div><h2>Momentum scanner</h2><p>Stocks up at least the threshold over the lookback.</p></div>

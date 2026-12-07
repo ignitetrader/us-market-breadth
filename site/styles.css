@@ -349,3 +349,31 @@ body:not(.adv-on) #idx-extra{grid-template-columns:repeat(2,minmax(0,1fr))}
 #jr-stats{margin-top:4px}
 .jr-n{max-width:28ch;white-space:normal;color:var(--mute);font-size:13px}
 @media(max-width:600px){.jr-notes{grid-column:auto}}
+
+/* ---- liquid mega caps ---- */
+.mega-h{font-size:15px;font-weight:600;margin:6px 0 8px}
+.mega-ind{display:grid;margin-bottom:16px}
+.mi{display:grid;grid-template-columns:12px minmax(0,14em) minmax(0,11em) minmax(0,1fr);gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--rule);font-size:14px}
+.mi .chips{padding:0}
+.gsb{display:inline-block;width:46px;height:7px;border-radius:2px;background:color-mix(in srgb,var(--rule) 60%,transparent);margin-right:6px;vertical-align:1px;position:relative}
+.gsb i{position:absolute;left:0;top:0;bottom:0;border-radius:2px}
+@media(max-width:700px){.mi{grid-template-columns:12px minmax(0,1fr)}.mi small,.mi .chips{grid-column:2}}
+
+/* ---- heavyweights card ---- */
+.dk-row{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:20px;align-items:start}
+@media(max-width:1100px){.dk-row{grid-template-columns:minmax(0,1fr)}}
+.heavy{display:grid;gap:8px}
+.hv-head h2{font-size:clamp(20px,2vw,24px)}
+.hv-head .note{margin:4px 0 0}
+.hv{list-style:none;margin:0;padding:0;max-height:640px;overflow-y:auto}
+.hv li{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--rule)}
+.hv-t{font-weight:600;text-decoration:none}
+.hv-m{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--mute)}
+.hv-why{grid-column:1/-1;font-size:12.5px;color:var(--mute);line-height:1.35}
+.vt{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap;color:#fff}
+.vt.good{background:var(--up)}.vt.neu{background:var(--neu-d)}.vt.bad{background:var(--dn)}
+.hv-key{display:block;line-height:1.9;font-size:12.5px}
+.hv-key .vt{font-size:11px}
+.dk-row .dk-grid{grid-template-columns:minmax(0,1fr);gap:16px}
+.dk-row .dk-exp{text-align:left}
+.dk-row .dk-head{align-items:flex-start}

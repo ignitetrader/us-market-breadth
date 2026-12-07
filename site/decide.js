@@ -24,6 +24,37 @@ const stamp = kind => {
 };
 const esc = v => B().esc(v);
 
+
+/* ---------- heavyweights: $5B+ a day over 10 sessions, with a verdict each ---------- */
+window.BPHeavy = () => {
+  const {D, S, esc, fmt, tv, rsBadge, sig, dWk} = B(), G = sig(), env = G?.env?.[0] ?? 'Selective';
+  const g = D.rotation?.groups ?? [], byG = new Map(g.map(x => [x.g, x])), n = g.length || 1;
+  const vol = s => s.dv10 ?? s.dv ?? 0;
+  let rows = S.filter(s => vol(s) >= 5000), demo = false;
+  if (rows.length < 5 && D.mode === 'demo') { rows = [...S].sort((a, b) => vol(b) - vol(a)).slice(0, 12); demo = true; }
+  rows = rows.sort((a, b) => vol(b) - vol(a)).slice(0, 20);
+  const verdict = s => {
+    const gr = byG.get(s.ind)?.rank ?? n, pl = s.pl ? window.BPPlan?.(s) : null, earn = s.ed != null && s.ed >= 0 && s.ed <= 7;
+    if (!s.a200 || s.u200 === false || (s.rs ?? 0) < 40) return ['bad', 'Avoid', !s.a200 ? 'below its 200-day' : (s.rs ?? 0) < 40 ? `weak RS ${s.rs}` : '200-day falling'];
+    if (earn) return ['neu', 'Wait', `earnings ${dWk(s.e)}`];
+    if (s.x50 != null && s.x50 > 4) return ['neu', 'Wait', `stretched ${fmt(s.x50, 1)} ATR above 50-day`];
+    if (!s.a50) return ['neu', 'Wait', 'pulling back below its 50-day'];
+    if ((s.rs ?? 0) >= 70 && pl && gr <= n / 2) return ['good', env === 'Defensive' ? 'Buy setup, small' : 'Buy setup', `${pl.type.toLowerCase()} above $${fmt(pl.entry, 2)}, stop $${fmt(pl.stop, 2)}`];
+    if ((s.rs ?? 0) >= 70) return ['neu', 'Wait', pl ? 'setup, but its group is weak' : 'strong, no setup yet'];
+    return ['neu', 'Wait', `middling RS ${s.rs}`];
+  };
+  const bn = v => v >= 1000 ? `$${fmt(v / 1000, 1)}B` : `$${fmt(v, 0)}M`;
+  $('#hv-sub').textContent = demo ? 'Demo data has no $5B-a-day stocks, so this shows the 12 most traded. On your live site: stocks averaging $5B+ a day over the last 10 sessions.'
+    : `${rows.length} stocks averaging $5B+ traded a day over the last 10 sessions: where the big money is.`;
+  $('#hv-list').innerHTML = rows.length ? rows.map(s => {
+    const [lv, v, why] = verdict(s), gq = byG.get(s.ind);
+    return `<li><a class="hv-t" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)}">${esc(s.t)}</a>` +
+      `<span class="hv-m">${rsBadge(s.rs)}<span class="tdots" title="Above 20 / 50 / 200-day">${[s.a20, s.a50, s.a200].map(b => `<i style="background:${b ? 'var(--up)' : 'var(--dn)'}"></i>`).join('')}</span><small>${bn(vol(s))}/day</small></span>` +
+      `<span class="vt ${lv}">${esc(v)}</span>` +
+      `<small class="hv-why">${esc(s.ind ?? '')}${gq ? ` (group #${gq.rank})` : ''} · <span class="${s.r20 >= 0 ? 'pos' : 'neg'}">${s.r20 >= 0 ? '+' : ''}${fmt(s.r20, 1)}% 1M</span> · ${esc(why)}</small></li>`;
+  }).join('') : '<li class="empty">No stock averaged $5B a day over the last 10 sessions.</li>';
+};
+
 /* ---------- decision box ---------- */
 window.BPDecide = () => {
   const {H, fmt, sgn, X, sig, upcoming, dWk, whenTxt, D} = B(), G = sig(); if (!G) return;
