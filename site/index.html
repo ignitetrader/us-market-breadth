@@ -18,23 +18,30 @@
     </div>
     <span class="meta" id="meta"></span>
   </div>
-  <div class="wrap row2">
-    <nav class="nav" aria-label="Sections" data-for="main">
+</header>
+
+<div class="layout">
+<aside class="side" id="side">
+  <div class="side-h">Sections</div>
+  <nav class="snav" aria-label="Sections" data-for="main">
       <a href="#start">Verdict</a><a href="#trend">Breadth score</a><a href="#indexes">Indexes</a><a href="#events">Events ahead</a><a href="#participation">Participation</a>
       <a href="#highs-lows">Highs vs lows</a><a href="#ad">A/D line</a><a href="#sectors">Sectors</a><a href="#etfs">ETFs</a><a href="#leaders">Industry groups</a>
       <a href="#rs">RS rating</a><a href="#near-highs">Near highs</a><a href="#momentum">Momentum</a><a href="#sessions">60 sessions</a>
       <a href="#news">News</a><a href="#log">Log</a><a href="#sizer">Position sizer</a><a href="#glossary">Glossary</a>
+      <a href="#all" class="all">All sections</a>
     </nav>
-    <nav class="nav" aria-label="Sections" data-for="rot" hidden>
+  <nav class="snav" aria-label="Sections" data-for="rot" hidden>
       <a href="#r-read">The read</a><a href="#r-top">Top 7 groups</a><a href="#r-hl">Highs vs lows</a><a href="#r-sessions">Sessions</a><a href="#r-flow">Money flow</a>
       <a href="#r-strong">Strongest stocks</a><a href="#r-daily">Daily setups</a><a href="#r-weekly">Weekly setups</a><a href="#r-rank">All groups</a><a href="#sizer" data-goto="main">Position sizer</a>
+      <a href="#all" class="all">All sections</a>
     </nav>
-    <nav class="nav" aria-label="Sections" data-for="hist" hidden>
+  <nav class="snav" aria-label="Sections" data-for="hist" hidden>
       <a href="#h-now">Today vs history</a><a href="#h-changed">What changed</a><a href="#h-charts">Charts</a><a href="#h-sectors">Sectors</a><a href="#h-30">Last 30 days</a>
       <a href="#h-commod">Commodities</a><a href="#h-how">How it works</a><a href="#h-data">Data</a>
+      <a href="#all" class="all">All sections</a>
     </nav>
-  </div>
-</header>
+</aside>
+<div class="content">
 
 <main id="v-main">
 <div id="loading">Loading market data…</div>
@@ -564,6 +571,7 @@
 </main>
 
 
+<div class="band"><div class="wrap secnav" id="secnav"></div></div>
 <footer class="band">
   <div class="wrap cols">
     <div>
@@ -575,6 +583,8 @@
     </div>
   </div>
 </footer>
+</div>
+</div>
 <div class="toast" id="toast"></div>
 <script src="app.js"></script>
 <script src="views.js"></script>

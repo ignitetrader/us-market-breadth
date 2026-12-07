@@ -526,24 +526,51 @@ load().then(data => {
   attachEarnings(); signals(); indexes(); idxExtras(); events(); news(); sectors(); etfs(); todayHL(); leaders(); momentum(); nearHighs(); rsList(); sessionLog(); sizer();
   window.BP = {D, S, H, $, $$, esc, fmt, sgn, pctCls, tv, chip, fresh, rsBadge, med, spark, dShort, dLong, parseD, regColor, REG, niceStep, csv, toast, daysTo, todayStr, X};
   const views = {main: '#v-main', rot: '#v-rot', hist: '#v-hist'}, built = {main: true};
-  const setView = (v, keep) => {
-    if (!views[v]) v = 'main';
-    if (!built[v]) { built[v] = true; try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } }
-    for (const [k, sel] of Object.entries(views)) $(sel).hidden = k !== v;
-    $$('.top nav').forEach(n => n.hidden = n.dataset.for !== v);
-    $$('#viewsw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
-    store.set('view', v);
-    if (!keep) window.scrollTo(0, 0);
-    charts.forEach(f => f());
+  let curView = 'main';
+  const secsOf = v => [...$(views[v]).children].filter(e => e.tagName === 'SECTION');
+  const showSection = (v, id, scrollTo) => {
+    const secs = secsOf(v);
+    if (id !== 'all' && !secs.some(x => x.id === id)) id = secs[0].id;
+    secs.forEach(x => x.classList.toggle('off', id !== 'all' && x.id !== id));
+    $$(`.side nav[data-for="${v}"] a`).forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + id));
+    const links = $$(`.side nav[data-for="${v}"] a:not(.all)`).filter(a => !a.dataset.goto), act = links.find(a => a.getAttribute('href') === '#' + id);
+    if (act) $('#side').scrollLeft = act.offsetLeft - 40;
+    const i = links.indexOf(act), pv = links[i - 1], nx = links[i + 1];
+    $('#secnav').innerHTML = id === 'all' || !act ? '' : `${pv ? `<a class="btn" href="${pv.getAttribute('href')}">&larr; ${esc(pv.textContent)}</a>` : '<span></span>'}${nx ? `<a class="btn" href="${nx.getAttribute('href')}">${esc(nx.textContent)} &rarr;</a>` : ''}`;
+    store.set('sec.' + v, id);
+    try { history.replaceState(null, '', id === 'all' ? location.pathname + location.search : '#' + id); } catch {}
+    if (scrollTo) scrollTo.scrollIntoView(); else window.scrollTo(0, 0);
     window.dispatchEvent(new Event('resize'));
   };
-  BP.setView = setView;
+  const setView = (v, sec, scrollTo) => {
+    if (!views[v]) v = 'main';
+    curView = v;
+    if (!built[v]) { built[v] = true; try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } }
+    for (const [k, sel] of Object.entries(views)) $(sel).hidden = k !== v;
+    $$('.side nav').forEach(n => n.hidden = n.dataset.for !== v);
+    $$('#viewsw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
+    store.set('view', v);
+    showSection(v, sec ?? store.get('sec.' + v, secsOf(v)[0].id), scrollTo);
+  };
+  // go to any in-page anchor: switch view + section as needed
+  const goTo = id => {
+    if (id === 'all') return showSection(curView, 'all');
+    const el = document.getElementById(id); if (!el) return false;
+    const v = Object.keys(views).find(k => el.closest(views[k])); if (!v) return false;
+    const sec = el.closest('main > section');
+    setView(v, sec.id, el !== sec ? el : null);
+    return true;
+  };
+  BP.setView = setView; BP.goTo = goTo;
   $$('#viewsw button').forEach(b => b.onclick = () => setView(b.dataset.view));
-  document.addEventListener('click', e => { const a = e.target.closest('a[data-goto]'); if (a) { e.preventDefault(); setView(a.dataset.goto, true); document.querySelector(a.getAttribute('href'))?.scrollIntoView(); } });
-  const hashEl = location.hash ? document.getElementById(location.hash.slice(1)) : null;
-  const hv = hashEl ? Object.keys(views).find(k => hashEl.closest(views[k])) : null;
-  setView(hv ?? store.get('view', 'main'), true);
-  if (hashEl) hashEl.scrollIntoView();
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="#"]'); if (!a || a.getAttribute('href').length < 2) return;
+    if (goTo(a.getAttribute('href').slice(1)) !== false) e.preventDefault();
+  });
+  const fitHeader = () => document.documentElement.style.setProperty('--hh', $('.top').offsetHeight + 'px');
+  new ResizeObserver(fitHeader).observe($('.top')); fitHeader();
+  const h0 = location.hash.slice(1);
+  if (!(h0 && goTo(h0) !== false)) setView(store.get('view', 'main'));
 }).catch(err => {
   $('#loading').textContent = `Could not load data/us.json (${err.message}). Run "python pipeline/build_data.py --demo" to create it.`;
 });
