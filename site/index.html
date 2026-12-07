@@ -19,18 +19,21 @@
 
 <div class="layout">
 <aside class="side" id="side">
-  <label class="advtog"><input type="checkbox" id="adv-on"> Show advanced metrics</label>
   <nav class="snav" aria-label="Sections" data-for="main">
-    <div class="sgh">Today</div>
+    <div class="sg sg-today"><div class="sgh">Today</div>
     <a href="#start">Verdict</a><a href="#ideas">Trade ideas</a><a href="#events">Events ahead</a>
-    <div class="sgh">Market health</div>
-    <a href="#trend">Breadth score</a><a href="#indexes">Indexes &amp; VIX</a><a href="#participation">Participation &amp; highs/lows</a><a href="#ad" class="adv">A/D line &amp; McClellan</a><a href="#monitor">Market Monitor</a><a href="#sessions" class="adv">60-session heatmap</a><a href="#history">Breadth history</a>
-    <div class="sgh">Where the money is</div>
+    </div>
+    <div class="sg sg-health"><div class="sgh">Market health</div>
+    <a href="#trend">Breadth score</a><a href="#indexes">Indexes &amp; VIX</a><a href="#participation">Participation &amp; highs/lows</a><a href="#monitor">Market Monitor</a><a href="#history">Breadth history</a>
+    </div>
+    <div class="sg sg-money"><div class="sgh">Where the money is</div>
     <a href="#sectors">Sectors &amp; rotation</a><a href="#leaders">Industry groups</a><a href="#flow">Money flow by size</a><a href="#etfs">ETFs &amp; commodities</a>
-    <div class="sgh">Find trades</div>
+    </div>
+    <div class="sg sg-find"><div class="sgh">Find trades</div>
     <a href="#screener">Stock screener</a>
-    <div class="sgh">Tools</div>
-    <a href="#sizer">Position sizer</a><a href="#journal">Journal</a><a href="#glossary">Routine, glossary &amp; data</a>
+    </div>
+    <div class="sg sg-tools"><div class="sgh">Tools</div>
+    <a href="#sizer">Position sizer</a><a href="#journal">Journal</a><a href="#glossary">Routine, glossary &amp; data</a></div>
     <a href="#all" class="all">All sections</a>
   </nav>
 </aside>
@@ -76,7 +79,7 @@
           <li><a href="#indexes">Indexes and VIX</a>: what the headline market, fear gauge and big-money selling say.</li>
           <li><a href="#events">Events ahead</a>: Fed, inflation, jobs and earnings dates that can move prices.</li>
           <li><a href="#participation">Participation</a>: how many stocks are in uptrends.</li>
-          <li><a href="#highs-lows">Highs vs lows</a> and <a href="#ad">A/D line</a> (advanced): confirmation.</li>
+          <li><a href="#highs-lows">Highs vs lows</a>: confirmation.</li>
           <li><a href="#sectors">Sectors</a>, <a href="#etfs">ETFs</a> and <a href="#leaders">industry groups</a>: where the money is going.</li>
           <li><a href="#rs">RS rating</a>, <a href="#near-highs">near highs</a>, <a href="#momentum">momentum</a>: stock ideas.</li>
           <li><a href="#sizer">Position sizer</a>: how much to buy.</li>
@@ -168,7 +171,6 @@
       <li><b>Broad or narrow:</b> compare the S&amp;P 500 with the equal-weight version (RSP), which counts every stock the same. If RSP lags by a lot, a few giant stocks are carrying the index, which is fragile.</li>
       <li><b>VIX:</b> expected volatility, the "fear gauge". Under 15 is calm, 15 to 25 normal, over 25 stressed, over 30 panic.</li>
       <li><b>Distribution days:</b> sessions in the last 25 where the index fell 0.2%+ on higher volume than the day before, a sign of big funds selling. 0 to 3 is normal, 4 to 5 is caution, 6 or more often comes before a correction.</li>
-      <li><b>Put/call ratio:</b> options bets on falling prices (puts) versus rising (calls). It is read the opposite way: a high equity ratio (above about 0.8) means fear, which often comes near bottoms; very low (below about 0.45) means complacency.</li>
     </ul></details>
   </div>
 </section>
@@ -207,22 +209,6 @@
 </div>
 </section>
 
-<section class="band adv" id="ad" hidden>
-  <div class="wrap grid2">
-    <div class="panel">
-      <div class="phead"><div><h2 id="adl-title">Advance/decline line</h2><p>Running total of (stocks up − stocks down) each day.</p></div></div>
-      <div class="fig short" id="fig-adl"><svg></svg><div class="tip"></div></div>
-    </div>
-    <div class="panel">
-      <div class="phead"><div><h2 id="mcc-title">McClellan oscillator</h2><p>Short-term breadth momentum (19-day minus 39-day average of net advances).</p></div></div>
-      <div class="fig short" id="fig-mcc"><svg></svg><div class="tip"></div></div>
-    </div>
-  </div>
-  <div class="wrap how" style="margin-top:12px"><b>How to read this</b><ul>
-    <li><b>A/D line:</b> it should rise with the index. If the index makes a new high but the A/D line doesn't, fewer stocks are joining in (a bearish divergence).</li>
-    <li><b>McClellan:</b> above zero means breadth momentum is positive, below zero negative. A cross up through zero is an early buy signal; above +50 is overbought and below −50 is oversold.</li>
-  </ul></div>
-</section>
 
 <section class="band" id="monitor" hidden>
   <div class="wrap panel">
@@ -241,15 +227,6 @@
   </div>
 </section>
 
-<section class="band adv" id="sessions" hidden>
-  <div class="wrap panel">
-    <div class="phead"><div><h2 id="heat-title">The last 60 sessions</h2>
-      <p>One square per trading day, oldest at top left, newest at bottom right. Hover a square for its score and monthly thrust.</p></div></div>
-    <div class="heat" id="heat"></div>
-    <div class="legend" id="heat-legend"></div>
-    <details class="how"><summary>How to read this</summary><ul><li>A quick look at the last three months. Long runs of green mean a steady uptrend; scattered colours mean a choppy market where breakouts often fail.</li></ul></details>
-  </div>
-</section>
 
 <section class="band" id="history" hidden>
 <div class="sub" id="h-now">

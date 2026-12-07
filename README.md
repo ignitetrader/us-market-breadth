@@ -1,6 +1,6 @@
 # Breadth Pulse: a US market breadth dashboard
 
-A free, static website that tracks how many US stocks are joining the market's move. Sections are ordered by importance, starting with a plain-English verdict, and each one has a "How to read this" guide. It shows a daily breadth score, new highs vs new lows, a 60-session heatmap, how many stocks sit above their moving averages, which industries cluster at new highs, a momentum scanner, a near-highs list, a relative-strength (RS) rating and a position sizer.
+A free, static website that tracks how many US stocks are joining the market's move. Sections are ordered by importance, starting with a plain-English verdict, and each one has a "How to read this" guide. It shows a daily breadth score, new highs vs new lows, how many stocks sit above their moving averages, which industries cluster at new highs, a momentum scanner, a near-highs list, a relative-strength (RS) rating and a position sizer.
 
 ## One page, grouped sidebar
 
@@ -10,11 +10,11 @@ Everything lives on one page. The left sidebar has 16 items in five groups; clic
   * **Start here (Verdict)**: suggested exposure, the nine checks, what changed since yesterday, event warnings, and a **Heavyweights** card (every stock averaging $5B+ a day over 10 sessions, with a long or short verdict).
   * **Trade ideas**: up to 3 swing setups a day (tight-base breakout or pullback), filtered by hard rules (rising 200-day, not over 4 ATR above the 50-day, no biotech, no earnings within a week), each with entry, three staged stops, targets, a 10-day trailing exit and share count.
   * **Events & news**: Fed decisions, major data releases, holidays and earnings for the next 10 trading days.
-* **Market health**: breadth trend, indexes, participation (with highs vs lows), A/D line and McClellan (advanced), Stockbee-style Market Monitor, session heatmap (advanced) and breadth history (percentiles vs all history, what changed, long-range charts, last 30 days, CSV downloads).
+* **Market health**: breadth trend, indexes, participation (with highs vs lows), Stockbee-style Market Monitor and breadth history (percentiles vs all history, what changed, long-range charts, last 30 days, CSV downloads).
 * **Where the money is**: sectors (with the plain-language rotation read), leading industry groups (top 7 and the strongest stocks in each), money flow by company size, and ETFs (holdings by RS, plus commodities, bonds, dollar and bitcoin).
 * **Find trades**: the stock screener with six presets: RS leaders, near highs, momentum, liquid mega caps (industry rank and long/short verdict), momentum bursts (bullish / bearish, 2LYNCH score, next-day plan) and setups (daily tight / pullback and weekly "3 weeks tight").
 * **Tools**: position sizer, trade journal (browser-only, R multiples, expectancy, CSV import/export), and routine, glossary & data notes.
-* Every section opens with a one-line takeaway (green = supportive, grey = mixed, red = caution) and a "data as of" stamp that turns red when the data is 2+ sessions old. Advanced items appear when "Show advanced metrics" is ticked.
+* Every section opens with a one-line takeaway (green = supportive, grey = mixed, red = caution) and a "data as of" stamp that turns red when the data is 2+ sessions old.
 
 ## A daily routine with this site
 
@@ -136,7 +136,7 @@ site/index.html             page structure
 site/styles.css             design (light and dark follow the system setting)
 site/app.js                 overview view: charts, tables, filters, exports, position sizer
 site/views.js               sector rotation and breadth history sections
-site/decide.js              decision box, section takeaways, "data as of" stamps, advanced toggle
+site/decide.js              decision box, section takeaways, "data as of" stamps
 site/ideas.js               "Today's trade ideas": rule-based swing setups with entry, stop, targets and size
 site/journal.js             trade journal (browser storage, R multiples, expectancy, CSV import/export)
 site/data/us.json           generated data (demo data until the job runs)

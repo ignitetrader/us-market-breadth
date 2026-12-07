@@ -124,18 +124,6 @@ function buildCharts() {
       `<polyline fill="none" stroke="${c}" stroke-width="${k === 'p50' ? 2 : 1.6}" points="${rows.map((r, i) => `${(x(i) + bw / 2).toFixed(1)},${y(r[k]).toFixed(1)}`).join(' ')}"/>`).join(''),
     tip: r => `${esc(dShort(r.d))}<br>20d ${fmt(r.p20, 0)}% · 50d ${fmt(r.p50, 0)}% · 200d ${fmt(r.p200, 0)}%`,
   }));
-  charts.push(timeChart($('#fig-adl'), {
-    domain: rows => { const v = rows.map(r => r.adl), a = Math.min(...v), b = Math.max(...v), p = (b - a) * 0.08 || 10; return [a - p, b + p]; },
-    ticks: (a, b) => { const st = niceStep((b - a) / 1.5); const t = []; for (let v = Math.ceil(a / st) * st; v <= b; v += st) t.push(Math.round(v)); return t; },
-    marks: (rows, {x, y, bw}) => `<polyline fill="none" stroke="var(--ink)" stroke-width="2" points="${rows.map((r, i) => `${(x(i) + bw / 2).toFixed(1)},${y(r.adl).toFixed(1)}`).join(' ')}"/>`,
-    tip: r => `${esc(dShort(r.d))} · A/D line <b>${r.adl.toLocaleString()}</b><br>${r.adv} up, ${r.dec} down`,
-  }));
-  charts.push(timeChart($('#fig-mcc'), {
-    domain: rows => { const a = Math.max(60, ...rows.map(r => Math.abs(r.mcc))) * 1.05; return [-a, a]; },
-    ticks: (a, b) => [-100, -50, 0, 50, 100].filter(t => t >= a && t <= b),
-    marks: (rows, {x, y, bw}) => rows.map((r, i) => `<rect x="${x(i) + bw * 0.12}" y="${Math.min(y(r.mcc), y(0))}" width="${Math.max(1, bw * 0.76)}" height="${Math.abs(y(r.mcc) - y(0))}" fill="${r.mcc >= 0 ? 'var(--up)' : 'var(--dn)'}"/>`).join(''),
-    tip: r => `${esc(dShort(r.d))} · McClellan <b>${sgn(r.mcc, 0)}</b>`,
-  }));
 }
 const niceStep = a => { const raw = a / 2, p = 10 ** Math.floor(Math.log10(raw)), n = raw / p; return (n >= 5 ? 5 : n >= 2 ? 2 : 1) * p; };
 function setRange(n) {
@@ -148,9 +136,6 @@ function setRange(n) {
   const dp = last.p200 - first.p200;
   const sd = last.score - first.score;
   $('#score-title').textContent = `Breadth score ${Math.abs(sd) < 3 ? 'is about flat' : sd > 0 ? `rose ${fmt(sd, 0)} points` : `fell ${fmt(-sd, 0)} points`} over this range, now ${fmt(last.score, 0)}`;
-  const ad = last.adl - first.adl;
-  $('#adl-title').textContent = `A/D line ${ad >= 0 ? 'up' : 'down'} ${Math.abs(ad).toLocaleString()} over the range: ${ad >= 0 ? 'more stocks rose than fell' : 'more stocks fell than rose'}`;
-  $('#mcc-title').textContent = `McClellan oscillator ${sgn(last.mcc, 0)}: breadth momentum is ${last.mcc > 50 ? 'strong, near overbought' : last.mcc > 0 ? 'positive' : last.mcc > -50 ? 'negative' : 'weak, near oversold'}`;
   $('#part-title').textContent = `${fmt(last.p200, 0)}% of stocks hold above their 200-day average, ${Math.abs(dp) < 2 ? 'about where it was' : dp > 0 ? `up from ${fmt(first.p200, 0)}%` : `down from ${fmt(first.p200, 0)}%`} at the start of the range`;
 }
 
@@ -161,10 +146,6 @@ function todayHL() {
     `<div class="hlrow"><span>${l}</span><div class="trk left"><i style="width:${100 * lo / mx}%"></i></div><span class="l">${lo}</span><div class="trk right"><i style="width:${100 * h / mx}%"></i></div><span class="r">${h}</span></div>`).join('') +
     `<div class="hlrow note"><span></span><span style="text-align:right">lows</span><span></span><span>highs</span><span></span></div>`;
   $('#thrust-note').textContent = `Monthly thrust: ${r.thUp} stocks up 25%+ in 20 sessions, ${r.thDn} down 25%+ (net ${sgn(r.thrust, 0)}).`;
-  const rows = H.slice(-60), strong = rows.filter(x => x.score >= 50).length;
-  $('#heat-title').textContent = `${strong} of the last 60 sessions read constructive or better`;
-  $('#heat').innerHTML = rows.map(x => `<div title="${esc(dLong(x.d))}: score ${fmt(x.score, 0)}, ${esc(x.regime)}, thrust ${sgn(x.thrust, 0)}" style="background:${regColor(x.score)}"></div>`).join('');
-  $('#heat-legend').innerHTML = REG.map(r => `<span><i style="background:${r.c}"></i>${esc(r.k)}</span>`).join('') ;
 }
 
 /* ---------- verdict: rule-based signals ---------- */
@@ -441,9 +422,7 @@ function idxExtras() {
   const box = (lbl, v, note, cls, w = '') => `<div class="rd ${w}"><span>${esc(lbl)}</span><b>${esc(v)}</b><em class="${cls}">${esc(note)}</em></div>`;
   $('#idx-extra').innerHTML =
     box('S&P 500 distribution days', dd['^GSPC']?.count ?? '–', `last 25 sessions: ${ddTxt(dd['^GSPC']?.count)}`, dd['^GSPC']?.count > 5 ? 'neg' : dd['^GSPC']?.count <= 3 ? 'pos' : '') +
-    box('Nasdaq distribution days', dd['^IXIC']?.count ?? '–', `last 25 sessions: ${ddTxt(dd['^IXIC']?.count)}`, dd['^IXIC']?.count > 5 ? 'neg' : dd['^IXIC']?.count <= 3 ? 'pos' : '') +
-    box('Equity put/call', pc?.equity != null ? fmt(pc.equity, 2) : '–', pc?.equity == null ? 'not available' : pc.equity > 0.8 ? 'fearful (often near lows)' : pc.equity < 0.45 ? 'complacent' : 'normal', '', 'adv') +
-    box('Total put/call', pc?.total != null ? fmt(pc.total, 2) : '–', pc?.total == null ? 'not available' : pc.total > 1.1 ? 'fearful' : pc.total < 0.75 ? 'complacent' : 'normal', '', 'adv');
+    box('Nasdaq distribution days', dd['^IXIC']?.count ?? '–', `last 25 sessions: ${ddTxt(dd['^IXIC']?.count)}`, dd['^IXIC']?.count > 5 ? 'neg' : dd['^IXIC']?.count <= 3 ? 'pos' : '');
 }
 function news() {
   const n = X().news;
@@ -573,7 +552,7 @@ load().then(data => {
     if (id !== 'all' && !secs.some(x => x.id === id)) id = secs[0].id;
     secs.forEach(x => x.classList.toggle('off', id !== 'all' && x.id !== id));
     $$(`.side nav[data-for="${v}"] a`).forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + id));
-    const links = $$(`.side nav[data-for="${v}"] a:not(.all)`).filter(a => !a.dataset.goto && !(a.classList.contains('adv') && !document.body.classList.contains('adv-on'))), act = links.find(a => a.getAttribute('href') === '#' + id);
+    const links = $$(`.side nav[data-for="${v}"] a:not(.all)`).filter(a => !a.dataset.goto), act = links.find(a => a.getAttribute('href') === '#' + id);
     if (act) $('#side').scrollLeft = act.offsetLeft - 40;
     const i = links.indexOf(act), pv = links[i - 1], nx = links[i + 1];
     $('#secnav').innerHTML = id === 'all' || !act ? '' : `${pv ? `<a class="btn" href="${pv.getAttribute('href')}">&larr; ${esc(pv.textContent)}</a>` : '<span></span>'}${nx ? `<a class="btn" href="${nx.getAttribute('href')}">${esc(nx.textContent)} &rarr;</a>` : ''}`;
@@ -599,18 +578,9 @@ load().then(data => {
     const v = Object.keys(views).find(k => el.closest(views[k])); if (!v) return false;
     const sec = el.closest('main > section');
     const pane = el.closest('.scr-pane'); if (pane) window.BPScr?.(pane.dataset.p);
-    if (el.closest('.adv') && !document.body.classList.contains('adv-on')) setAdv(true);
     setView(v, sec.id, el !== sec ? el : null);
     return true;
   };
-  const setAdv = on => {
-    document.body.classList.toggle('adv-on', on); $('#adv-on').checked = on; store.set('adv', on);
-    const cur = $(`${views[curView]} > section:not(.off)`);
-    if (!on && cur?.classList.contains('adv') && secsOf(curView).filter(x => !x.classList.contains('off')).length === 1) showSection(curView, secsOf(curView)[0].id);
-    else if ($('#secnav').innerHTML) showSection(curView, store.get('sec.' + curView, secsOf(curView)[0].id), null);
-  };
-  document.body.classList.toggle('adv-on', !!store.get('adv', false)); $('#adv-on').checked = !!store.get('adv', false);
-  $('#adv-on').addEventListener('change', e => setAdv(e.target.checked));
   for (const v of ['rot', 'hist']) { try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } }
   try { window.BPClean?.(); window.BPJournal?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPIdeas?.(); window.BPDecide?.(); window.BPHeavy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
   ['#sz-acct', '#sz-cap'].forEach(q => $(q).addEventListener('change', () => { try { window.BPIdeas?.(); } catch (e) { console.error(e); } }));
