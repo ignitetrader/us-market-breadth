@@ -41,6 +41,7 @@ footer.band{padding-block:clamp(24px,3.5vw,48px);margin-top:24px}
 .meta{font-size:13px;color:var(--mute);white-space:nowrap}
 .tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;background:var(--acc);color:#fff;font-weight:500}
 .tag.live{background:var(--up)}
+.tag.stale{background:light-dark(#b45309,#c27a1c)}
 .hero{display:grid;gap:22px}
 .headrow{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
 .headrow h1{max-width:22ch}
@@ -416,3 +417,5 @@ h2.big{font-size:clamp(24px,3vw,34px)}
 .snav{align-items:center}
 .snav .sg a{background:var(--gt);border-bottom:2px solid var(--gc)}
 }
+
+.refr b{font-weight:600;color:var(--ink)}
