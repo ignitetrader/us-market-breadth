@@ -1,0 +1,600 @@
+{
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (v, d = 1) => v == null || isNaN(v) ? '–' : Number(v).toFixed(d);
+const sgn = (v, d = 1) => v == null ? '–' : (v > 0 ? '+' : '') + Number(v).toFixed(d);
+const pctCls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+const money = v => '$' + Math.round(v).toLocaleString('en-US');
+const REG = [
+  {k:'Broad strength', c:'var(--up)', min:65},
+  {k:'Constructive', c:'var(--up2)', min:50},
+  {k:'Mixed', c:'var(--mid)', min:35},
+  {k:'Broad weakness', c:'var(--dn)', min:0},
+];
+const regColor = s => REG.find(r => s >= r.min).c;
+const parseD = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const dShort = s => parseD(s).toLocaleDateString('en-US', {month:'short', day:'numeric'});
+const dLong = s => parseD(s).toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', year:'numeric'});
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bp.' + k)) ?? d; } catch { return d; } },
+                set(k, v) { try { localStorage.setItem('bp.' + k, JSON.stringify(v)); } catch {} } };
+
+let D, H, S, range = store.get('range', 126);
+
+/* ---------- loading with real progress ---------- */
+async function load() {
+  const res = await fetch('data/us.json', {cache: 'no-cache'});
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const reader = res.body?.getReader?.();
+  if (!reader) return res.json();
+  const chunks = []; let got = 0;
+  for (;;) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    chunks.push(value); got += value.length;
+    $('#loading').textContent = `Loading market data… ${(got / 1024).toFixed(0)} KB`;
+  }
+  const buf = new Uint8Array(got); let o = 0;
+  for (const c of chunks) { buf.set(c, o); o += c.length; }
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+
+/* ---------- hero ---------- */
+function hero() {
+  const last = H.at(-1), wk = H.at(-6) ?? H[0];
+  const ch = last.score - wk.score;
+  const dir = Math.abs(ch) < 2 ? 'holding steady' : ch > 0 ? `up ${fmt(ch, 0)} points in a week` : `down ${fmt(-ch, 0)} points in a week`;
+  $('#title').textContent = `${last.regime}: breadth scores ${fmt(last.score, 0)} of 100, ${dir}`;
+  const net52 = last.nh52 - last.nl52;
+  $('#lede').textContent = `${fmt(last.p50, 0)}% of ${D.universe.toLocaleString()} liquid US stocks trade above their 50-day average and ${fmt(last.p200, 0)}% above their 200-day. ` +
+    `${last.nh52} made 52-week highs against ${last.nl52} ${last.nl52 === 1 ? 'low' : 'lows'} (${sgn(net52, 0)} net). Session of ${dLong(last.d)}.`;
+  const rd = (v, lbl, d, unit = '') => `<div class="rd"><span>${esc(lbl)}</span><b>${esc(v)}${unit}</b><em class="${pctCls(d)}">${sgn(d, 1)} in 5 sessions</em></div>`;
+  $('#reads').innerHTML =
+    rd(fmt(last.score, 0), 'Breadth score', ch) +
+    rd(fmt(last.p50, 0), 'Above 50-day', last.p50 - wk.p50, '%') +
+    rd(fmt(last.p200, 0), 'Above 200-day', last.p200 - wk.p200, '%') +
+    `<div class="rd"><span>Advancers / decliners</span><b>${last.adv} / ${last.dec}</b><em class="${pctCls(last.adv - last.dec)}">${fmt(100 * last.adv / Math.max(1, last.adv + last.dec), 0)}% advancing today</em></div>`;
+  const span = ['65–100', '50–64', '35–49', '0–34'];
+  $('#regime-legend').innerHTML = REG.map((r, i) => `<span><i style="background:${r.c}"></i>${esc(r.k)} (${span[i]})</span>`).join('');
+  const et = new Date(new Date().toLocaleString('en-US', {timeZone: 'America/New_York'})), mins = et.getHours() * 60 + et.getMinutes();
+  const etD = `${et.getFullYear()}-${String(et.getMonth() + 1).padStart(2, '0')}-${String(et.getDate()).padStart(2, '0')}`;
+  const isOpen = et.getDay() > 0 && et.getDay() < 6 && !(window.NYSE_HOLIDAYS ?? []).some(h => h[0] === etD) && mins >= 570 && mins < 960;
+  const ago = Math.round((Date.now() - new Date(D.generatedAt)) / 60000);
+  $('#meta').innerHTML = `<span title="Data built ${esc(new Date(D.generatedAt).toLocaleString())}">Market ${isOpen ? 'open' : 'closed'} · updated ${ago < 90 ? ago + ' min' : Math.round(ago / 60) + ' h'} ago</span> · ${esc(dLong(D.asOf))} · ${D.mode !== 'live' ? '<span class="tag">Demo data</span>' : isOpen && ago > 60 ? `<span class="tag stale" title="The 30-minute refresh has not run or failed since ${esc(new Date(D.generatedAt).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}))}. Check the Actions tab on GitHub.">Not refreshing</span>` : '<span class="tag live">Live data</span>'}`;
+  $('#src').textContent = `Source: ${D.source}. Built ${new Date(D.generatedAt).toLocaleString()}.`;
+  const so = D.extras?.sources ?? {};
+  $('#src2').textContent = `Earnings: ${so.earnings ?? 'not loaded'}. Economic calendar: ${so.econ ?? 'not loaded (needs free FRED key)'}. News: ${so.news ?? 'not loaded (needs free Finnhub key)'}. Put/call: Cboe daily statistics. Distribution days: computed from index price and volume.`;
+}
+
+/* ---------- generic svg time chart ---------- */
+function timeChart(box, opts) {
+  const svg = $('svg', box), tip = $('.tip', box);
+  const draw = () => {
+    const W = box.clientWidth, Hh = box.clientHeight, rows = H.slice(-range);
+    if (!W || Hh < 60) return;
+    const m = {l: 36, r: 8, t: 10, b: 24}, iw = W - m.l - m.r, ih = Hh - m.t - m.b;
+    const [y0, y1] = opts.domain(rows);
+    const y = v => m.t + ih - (v - y0) / (y1 - y0) * ih;
+    const bw = iw / rows.length, x = i => m.l + i * bw;
+    let g = '';
+    for (const t of opts.ticks(y0, y1)) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)" ${t === 0 ? 'stroke="var(--mute)"' : ''}/><text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`;
+    let lastM = -1, lastX = -99;
+    rows.forEach((r, i) => {
+      const mo = parseD(r.d).getMonth();
+      if (mo !== lastM && x(i) - lastX > (W < 520 ? 70 : 46)) {
+        g += `<text x="${x(i)}" y="${Hh - 6}">${parseD(r.d).toLocaleDateString('en-US', {month: 'short'})}</text>`; lastX = x(i);
+      }
+      lastM = mo;
+    });
+    g += opts.marks(rows, {x, y, bw, y0});
+    g += `<line class="cur" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" stroke="var(--ink)" stroke-width="1" style="display:none"/>`;
+    svg.innerHTML = g;
+    svg.onpointermove = e => {
+      const rc = svg.getBoundingClientRect(), i = Math.floor((e.clientX - rc.left - m.l) / bw);
+      if (i < 0 || i >= rows.length) return hide();
+      const cx = x(i) + bw / 2, cur = $('.cur', svg);
+      cur.setAttribute('x1', cx); cur.setAttribute('x2', cx); cur.style.display = '';
+      tip.style.display = 'block'; tip.style.left = Math.min(Math.max(cx, 90), W - 90) + 'px'; tip.style.top = (e.clientY - rc.top) + 'px';
+      tip.innerHTML = opts.tip(rows[i]);
+    };
+    const hide = () => { tip.style.display = 'none'; const c = $('.cur', svg); if (c) c.style.display = 'none'; };
+    svg.onpointerleave = hide;
+  };
+  const ro = new ResizeObserver(draw); ro.observe(box);
+  return draw;
+}
+
+const charts = [];
+function buildCharts() {
+  charts.push(timeChart($('#fig-score'), {
+    domain: () => [0, 100], ticks: () => [0, 35, 50, 65, 100],
+    marks: (rows, {x, y, bw}) => rows.map((r, i) => `<rect x="${x(i) + bw * 0.12}" y="${y(r.score)}" width="${Math.max(1, bw * 0.76)}" height="${y(0) - y(r.score)}" fill="${regColor(r.score)}"/>`).join('') +
+      (() => { const r = rows.at(-1), cx = x(rows.length - 1) + bw / 2; return `<circle cx="${cx}" cy="${y(r.score)}" r="5" fill="var(--acc)"/><text x="${cx - 8}" y="${y(r.score) - 10}" text-anchor="end" style="fill:var(--ink);font-weight:600">${fmt(r.score, 0)}</text>`; })(),
+    tip: r => `${esc(dShort(r.d))} · <b>${fmt(r.score, 0)}</b> ${esc(r.regime)}<br>50d ${fmt(r.p50, 0)}% · 200d ${fmt(r.p200, 0)}% · A/D ${r.adv}/${r.dec}`,
+  }));
+  charts.push(timeChart($('#fig-net'), {
+    domain: rows => { const a = Math.max(10, ...rows.map(r => Math.abs(r.nh1m - r.nl1m))); return [-a, a]; },
+    ticks: (a, b) => { const s = niceStep(b); return [-2 * s, -s, 0, s, 2 * s].filter(t => t >= a && t <= b); },
+    marks: (rows, {x, y, bw}) => rows.map((r, i) => { const v = r.nh1m - r.nl1m; return `<rect x="${x(i) + bw * 0.12}" y="${Math.min(y(v), y(0))}" width="${Math.max(1, bw * 0.76)}" height="${Math.abs(y(v) - y(0))}" fill="${v >= 0 ? 'var(--up)' : 'var(--dn)'}"/>`; }).join(''),
+    tip: r => `${esc(dShort(r.d))} · net <b>${sgn(r.nh1m - r.nl1m, 0)}</b><br>1M ${r.nh1m}/${r.nl1m} · 52W ${r.nh52}/${r.nl52}`,
+  }));
+  charts.push(timeChart($('#fig-part'), {
+    domain: () => [0, 100], ticks: () => [0, 25, 50, 75, 100],
+    marks: (rows, {x, y, bw}) => [['p20', 'var(--acc)'], ['p50', 'var(--ink)'], ['p200', 'var(--up)']].map(([k, c]) =>
+      `<polyline fill="none" stroke="${c}" stroke-width="${k === 'p50' ? 2 : 1.6}" points="${rows.map((r, i) => `${(x(i) + bw / 2).toFixed(1)},${y(r[k]).toFixed(1)}`).join(' ')}"/>`).join(''),
+    tip: r => `${esc(dShort(r.d))}<br>20d ${fmt(r.p20, 0)}% · 50d ${fmt(r.p50, 0)}% · 200d ${fmt(r.p200, 0)}%`,
+  }));
+}
+const niceStep = a => { const raw = a / 2, p = 10 ** Math.floor(Math.log10(raw)), n = raw / p; return (n >= 5 ? 5 : n >= 2 ? 2 : 1) * p; };
+function setRange(n) {
+  range = n; store.set('range', n);
+  $$('#range button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === n));
+  charts.forEach(f => f());
+  const rows = H.slice(-range), up = rows.filter(r => r.nh1m >= r.nl1m).length;
+  $('#hl-title').textContent = `New highs beat new lows in ${up} of the last ${rows.length} sessions`;
+  const last = H.at(-1), first = rows[0];
+  const dp = last.p200 - first.p200;
+  const sd = last.score - first.score;
+  $('#score-title').textContent = `Breadth score ${Math.abs(sd) < 3 ? 'is about flat' : sd > 0 ? `rose ${fmt(sd, 0)} points` : `fell ${fmt(-sd, 0)} points`} over this range, now ${fmt(last.score, 0)}`;
+  $('#part-title').textContent = `${fmt(last.p200, 0)}% of stocks hold above their 200-day average, ${Math.abs(dp) < 2 ? 'about where it was' : dp > 0 ? `up from ${fmt(first.p200, 0)}%` : `down from ${fmt(first.p200, 0)}%`} at the start of the range`;
+}
+
+/* ---------- highs vs lows today + heatmap ---------- */
+function todayHL() {
+  const r = H.at(-1), mx = Math.max(1, r.nh1m, r.nl1m, r.nh6m, r.nl6m, r.nh52, r.nl52);
+  $('#hl-today').innerHTML = [['1M', r.nh1m, r.nl1m], ['6M', r.nh6m, r.nl6m], ['52W', r.nh52, r.nl52]].map(([l, h, lo]) =>
+    `<div class="hlrow"><span>${l}</span><div class="trk left"><i style="width:${100 * lo / mx}%"></i></div><span class="l">${lo}</span><div class="trk right"><i style="width:${100 * h / mx}%"></i></div><span class="r">${h}</span></div>`).join('') +
+    `<div class="hlrow note"><span></span><span style="text-align:right">lows</span><span></span><span>highs</span><span></span></div>`;
+  $('#thrust-note').textContent = `Monthly thrust: ${r.thUp} stocks up 25%+ in 20 sessions, ${r.thDn} down 25%+ (net ${sgn(r.thrust, 0)}).`;
+}
+
+/* ---------- verdict: rule-based signals ---------- */
+const SIGC = {good: 'var(--up)', warn: 'var(--neu)', bad: 'var(--dn)'};
+let SIG = null;
+const idx = sym => (D.indices ?? []).find(i => i.sym === sym);
+function signals() {
+  const L = H.at(-1), W = H.at(-6) ?? H[0], P = H.at(-2) ?? L, out = [];
+  const add = (name, lvl, text) => out.push({name, lvl, text});
+  const ch = L.score - W.score;
+  add('Breadth score', L.score >= 50 ? (ch < -15 ? 'warn' : 'good') : L.score >= 35 ? 'warn' : 'bad',
+    `${fmt(L.score, 0)} of 100 (${L.regime.toLowerCase()}), ${sgn(ch, 0)} in 5 sessions.`);
+  add('Long-term trend', L.p200 >= 60 ? 'good' : L.p200 >= 40 ? 'warn' : 'bad',
+    `${fmt(L.p200, 0)}% of stocks are above their 200-day average${L.p200 >= 60 ? ': most are in uptrends' : L.p200 >= 40 ? ': about half' : ': most are in downtrends'}.`);
+  add('Breadth momentum', L.mcc > 0 ? 'good' : L.mcc > -50 ? 'warn' : 'bad',
+    `McClellan oscillator ${sgn(L.mcc, 0)}${P.mcc <= 0 && L.mcc > 0 ? ', just crossed above zero (early positive sign)' : P.mcc >= 0 && L.mcc < 0 ? ', just crossed below zero' : L.mcc > 0 ? ', positive' : ', negative'}.`);
+  add('New highs vs lows', L.nh52 > L.nl52 ? 'good' : L.nh52 === L.nl52 ? 'warn' : 'bad',
+    `${L.nh52} stocks at 52-week highs, ${L.nl52} at 52-week lows.`);
+  const sp = idx('^GSPC');
+  if (sp) add('S&P 500 trend', sp.a50 && sp.a200 ? 'good' : sp.a200 ? 'warn' : 'bad',
+    `${sp.a50 ? 'Above' : 'Below'} its 50-day and ${sp.a200 ? 'above' : 'below'} its 200-day average, ${fmt(sp.d52)}% off its 52-week high.`);
+  const rsp = idx('RSP'), spy = idx('SPY');
+  if (sp && rsp && spy) {
+    const gap = rsp.r20 - spy.r20, narrow = sp.d52 <= 3 && L.p50 < 55;
+    add('Broad or narrow', narrow ? 'bad' : gap < -2 ? 'warn' : 'good',
+      narrow ? `The index is near its high but only ${fmt(L.p50, 0)}% of stocks are above their 50-day: a narrow rally.` :
+      `Equal-weight S&P ${gap >= 0 ? 'leads' : 'trails'} the regular one by ${fmt(Math.abs(gap))} points over 20 sessions${gap < -2 ? ': big stocks are doing the lifting' : ': the average stock is keeping up'}.`);
+  }
+  const ddc = X().dist?.['^GSPC']?.count;
+  if (ddc != null) add('Big-money selling', ddc <= 3 ? 'good' : ddc <= 5 ? 'warn' : 'bad',
+    `${ddc} distribution days on the S&P 500 in the last 25 sessions${ddc <= 3 ? ': normal' : ddc <= 5 ? ': building up' : ': heavy, often seen before corrections'}.`);
+  const vix = idx('^VIX');
+  if (vix) add('Fear gauge (VIX)', vix.last < 25 ? 'good' : vix.last < 30 ? 'warn' : 'bad',
+    `${fmt(vix.last)}: ${vix.last < 15 ? 'calm' : vix.last < 25 ? 'normal' : vix.last < 30 ? 'stressed' : 'panic'}.`);
+  const hh = H.slice(-10), u10 = hh.reduce((a, x) => a + (x.up4 ?? 0), 0), d10 = hh.reduce((a, x) => a + (x.dn4 ?? 0), 0);
+  if (L.up4 != null) { const r = d10 ? u10 / d10 : (u10 ? 99 : 1);
+    add('Breakout odds', r >= 2 ? 'good' : r > 0.5 ? 'warn' : 'bad',
+      `${u10} stocks burst up 4%+ vs ${d10} down over 10 sessions (ratio ${fmt(r, 2)})${r >= 2 ? ': breakouts are following through' : r > 0.5 ? ': choppy, breakouts often fail' : ': breakdowns are winning'}.`); }
+  const pts = out.reduce((a, o) => a + (o.lvl === 'good' ? 2 : o.lvl === 'warn' ? 1 : 0), 0) / out.length;
+  const env = pts >= 1.5 ? ['Favourable', 'var(--up)', 'Most checks are healthy. In conditions like this, traders typically act on breakouts from strong stocks with normal position sizes.']
+    : pts >= 0.9 ? ['Selective', 'var(--neu-d)', 'Signals are mixed. Traders typically trade smaller, stick to stocks with RS 80+ in leading groups, and take profits sooner.']
+    : ['Defensive', 'var(--dn)', 'Most checks are weak. Traders typically protect capital: fewer new buys, tighter stops, more cash until breadth improves.'];
+  SIG = {out, pts, env};
+  const e = $('#env'); e.textContent = env[0]; e.style.background = env[1];
+  $('#env-text').textContent = env[2] + ' Education, not advice.';
+  $('#signals').innerHTML = out.map(o => `<li><i style="background:${SIGC[o.lvl]}"></i><b>${esc(o.name)}</b><span>${esc(o.text)}</span></li>`).join('');
+}
+
+/* ---------- indexes ---------- */
+function spark(v, up) {
+  const mn = Math.min(...v), mx = Math.max(...v), n = v.length - 1;
+  const pts = v.map((x, i) => `${(100 * i / n).toFixed(1)},${(28 - 26 * (x - mn) / ((mx - mn) || 1) - 1).toFixed(1)}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none"><polyline fill="none" stroke="${up ? 'var(--up)' : 'var(--dn)'}" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${pts}"/></svg>`;
+}
+function indexes() {
+  const I = D.indices ?? [];
+  if (!I.length) { $('#idx-tbl').innerHTML = '<div class="empty">Index data was not available in this build.</div>'; return; }
+  const yes = (b, inv) => `<span class="dot" style="background:${b !== !!inv ? 'var(--up)' : 'var(--dn)'}"></span>${b ? 'Yes' : 'No'}`;
+  $('#idx-tbl').innerHTML = `<table><thead><tr><th style="cursor:default">Index</th><th class="num" style="cursor:default">Last</th><th class="num" style="cursor:default">Day</th><th class="num" style="cursor:default">1 month</th><th class="num" style="cursor:default">3 months</th><th class="num" style="cursor:default">Off high</th><th style="cursor:default">Above 50d</th><th style="cursor:default">Above 200d</th><th style="cursor:default">6 months</th></tr></thead><tbody>` +
+    I.map(i => { const v = i.sym === '^VIX', sp = i.spark.slice(-126); return `<tr><td>${esc(i.name)}</td><td class="num">${esc(i.last.toLocaleString('en-US', {maximumFractionDigits: 2}))}</td>` +
+      ['c1', 'r20', 'r63'].map(k => `<td class="num"><span class="${v ? pctCls(-i[k]) : pctCls(i[k])}">${sgn(i[k])}%</span></td>`).join('') +
+      `<td class="num">${v ? '–' : fmt(i.d52) + '%'}</td><td>${yes(i.a50, v)}</td><td>${yes(i.a200, v)}</td><td>${spark(sp, v ? sp.at(-1) <= sp[0] : sp.at(-1) >= sp[0])}</td></tr>`; }).join('') + '</tbody></table>';
+  const sp = idx('^GSPC'), rsp = idx('RSP'), vix = idx('^VIX');
+  if (sp) $('#idx-title').textContent = `S&P 500 is ${sp.d52 < 1 ? 'at' : fmt(sp.d52) + '% below'} its 52-week high` + (vix ? `, with the VIX at ${fmt(vix.last)} (${vix.last < 15 ? 'calm' : vix.last < 25 ? 'normal' : vix.last < 30 ? 'stressed' : 'panic'})` : '');
+}
+
+/* ---------- sectors ---------- */
+const med = a => { const b = a.filter(x => x != null).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : null; };
+function sectors() {
+  const g = {};
+  for (const s of S) (g[s.sec] ??= []).push(s);
+  const rows = Object.entries(g).map(([k, a]) => ({k, n: a.length, a50: 100 * a.filter(s => s.a50).length / a.length, a200: 100 * a.filter(s => s.a200).length / a.length,
+    r20: med(a.map(s => s.r20)), r63: med(a.map(s => s.r63)), h3: 100 * a.filter(s => s.h3m).length / a.length, rs: med(a.map(s => s.rs))})).sort((a, b) => b.a50 - a.a50);
+  const bar = v => `<div style="display:flex;align-items:center;gap:8px;justify-content:flex-end"><span>${fmt(v, 0)}%</span><span style="width:60px;height:8px;background:color-mix(in srgb,var(--rule) 60%,transparent);border-radius:2px;position:relative;display:inline-block"><i style="position:absolute;left:0;top:0;bottom:0;width:${v}%;background:${v >= 60 ? 'var(--up)' : v >= 40 ? 'var(--mid)' : 'var(--dn)'};border-radius:2px"></i></span></div>`;
+  $('#sec-tbl').innerHTML = `<table><thead><tr>${['Sector', 'Stocks', 'Above 50d', 'Above 200d', '1M median', '3M median', 'At 3M high', 'Median RS'].map((h, i) => `<th class="${i ? 'num' : ''}" style="cursor:default">${h}</th>`).join('')}</tr></thead><tbody>` +
+    rows.map(r => `<tr><td>${esc(r.k)}</td><td class="num">${r.n}</td><td class="num">${bar(r.a50)}</td><td class="num">${bar(r.a200)}</td><td class="num"><span class="${pctCls(r.r20)}">${sgn(r.r20)}%</span></td><td class="num"><span class="${pctCls(r.r63)}">${sgn(r.r63)}%</span></td><td class="num">${fmt(r.h3, 0)}%</td><td class="num">${rsBadge(r.rs == null ? null : Math.round(r.rs))}</td></tr>`).join('') + '</tbody></table>';
+  const def = ['Utilities', 'Consumer Staples', 'Health Care', 'Real Estate'];
+  const top3 = rows.slice(0, 3).map(r => r.k), nDef = top3.filter(k => def.includes(k)).length;
+  $('#sec-title').textContent = `${top3[0]} leads; the top three sectors are ${nDef >= 2 ? 'mostly defensive (a cautious sign)' : nDef === 1 ? 'a mix of growth and defensive' : 'growth and cyclical (risk-on)'}`;
+}
+
+/* ---------- table helper ---------- */
+const tv = t => `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(t)}`;
+const rsBadge = v => v == null ? '–' : `<span class="rs" style="background:${v >= 80 ? 'var(--up)' : v >= 50 ? 'var(--up2)' : v >= 30 ? 'var(--mid)' : 'var(--dn)'}">${v}</span>`;
+const COL = {
+  t: {h: 'Ticker', f: s => `<a href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)}">${esc(s.t)}</a>`},
+  ind: {h: 'Industry', cls: 'sec', f: s => esc(s.ind)},
+  px: {h: 'Price', num: 1, f: s => fmt(s.px, 2)},
+  c1: {h: 'Day %', num: 1, f: s => `<span class="${pctCls(s.c1)}">${sgn(s.c1)}</span>`},
+  r5: {h: '5d %', num: 1, f: s => `<span class="${pctCls(s.r5)}">${sgn(s.r5)}</span>`},
+  r10: {h: '10d %', num: 1, f: s => `<span class="${pctCls(s.r10)}">${sgn(s.r10)}</span>`},
+  r20: {h: '20d %', num: 1, f: s => `<span class="${pctCls(s.r20)}">${sgn(s.r20)}</span>`},
+  r63: {h: '3m %', num: 1, f: s => `<span class="${pctCls(s.r63)}">${sgn(s.r63)}</span>`},
+  r126: {h: '6m %', num: 1, f: s => `<span class="${pctCls(s.r126)}">${sgn(s.r126)}</span>`},
+  r252: {h: '1y %', num: 1, f: s => `<span class="${pctCls(s.r252)}">${sgn(s.r252)}</span>`},
+  d52: {h: 'Off 52w hi', num: 1, f: s => fmt(s.d52) + '%'},
+  dsel: {h: 'Off high', num: 1, f: s => fmt(s.dsel) + '%'},
+  rs: {h: 'RS', num: 1, f: s => rsBadge(s.rs)},
+  vars: {h: 'VARS', num: 1, f: s => s.vars ?? '–'},
+  adr: {h: 'ADR %', num: 1, f: s => fmt(s.adr, 1)},
+  rv: {h: 'RVOL', num: 1, f: s => s.rv == null ? '–' : `<span class="${s.rv >= 1.5 ? 'pos' : ''}">${fmt(s.rv, 1)}×</span>`},
+  vds: {h: 'Verdict', f: s => s.vd ? `<span class="vt ${s.vd.lv}" title="${esc(s.vd.why)}">${esc(s.vd.v)}</span><small class="vwhy">${esc(s.vd.why)}</small>` : '–'},
+  mbq: {h: '2LYNCH', num: 1, f: s => `<span class="lynch">${s.mb.chk.map((ok, i) => `<i class="${ok ? 'ok' : ''}" title="${['Not up 2 days in a row', 'Linear prior move or flat base', 'Young move (≤2 earlier bursts in 30 days)', 'Prior day down or narrow', 'Tight base on drying volume', 'Closed near the high/low'][i]}: ${ok ? 'pass' : 'fail'}">${'2LYNCH'[i]}</i>`).join('')}</span> <b>${s.mb.n}</b>/6`},
+  mbvr: {h: 'Volume vs avg', num: 1, f: s => s.mbvr == null ? '–' : `<span class="${s.mbvr >= 1.5 ? 'pos' : ''}">${fmt(s.mbvr, 1)}×</span>`},
+  mbti: {h: 'TI65', num: 1, f: s => s.mbti == null ? '–' : `<span class="${s.mb.d === 'up' ? (s.mbti >= 1.05 ? 'pos' : '') : (s.mbti <= 0.95 ? 'neg' : '')}">${fmt(s.mbti, 2)}</span>`},
+  mbplan: {h: 'Plan (next day)', f: s => `${s.mb.d === 'up' ? 'Buy above' : 'Short / puts below'} <b>$${fmt(s.mbe, 2)}</b>, stop $${fmt(s.mbs, 2)} <small class="note">(${fmt(s.mbr, 1)}%)</small>`},
+  grp: {h: 'Group rank', num: 1, f: s => s.gr == null ? '–' : `<b>#${s.gr}</b> <small class="note">of ${s.gn}</small>${s.gmv ? ` <span class="${s.gmv > 0 ? 'pos' : 'neg'}">${s.gmv > 0 ? '▲' : '▼'}${Math.abs(s.gmv)}</span>` : ''}`},
+  gs: {h: 'Group score', num: 1, f: s => s.gs == null ? '–' : `<span class="gsb"><i style="width:${s.gs}%;background:${s.gs >= 70 ? 'var(--up)' : s.gs >= 40 ? 'var(--neu)' : 'var(--dn)'}"></i></span>${fmt(s.gs, 0)}`},
+  gtr: {h: 'Group, 13 wks', f: s => s.gh?.length > 1 ? spark(s.gh, s.gh.at(-1) >= s.gh[0]) : '–'},
+  trd: {h: 'Trend 20/50/200', f: s => `<span class="tdots">${[s.a20, s.a50, s.a200].map(b => `<i style="background:${b ? 'var(--up)' : 'var(--dn)'}"></i>`).join('')}</span>`},
+  x50: {h: 'ATR over 50d', num: 1, f: s => s.x50 == null ? '–' : `<span class="${s.x50 > 4 ? 'neg' : ''}">${fmt(s.x50, 1)}</span>`},
+  ed: {h: 'Earnings', f: s => s.ed != null && s.ed >= 0 ? (s.ed <= 14 ? `<span class="ebadge">${esc(dShort(s.e))} · ${s.ed}d</span>` : esc(dShort(s.e))) : ''},
+};
+const tables = {};
+function table(id, rows, cols, sortKey, desc = true) {
+  const st = tables[id] ??= {sortKey, desc, limit: 100};
+  st.rows = rows; st.cols = cols;
+  const k = st.sortKey, dir = st.desc ? -1 : 1;
+  const sorted = [...rows].sort((a, b) => { const x = a[k], y = b[k]; if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * dir; });
+  st.sorted = sorted;
+  const el = $('#' + id);
+  if (!sorted.length) { el.innerHTML = '<div class="empty">No stocks match these filters. Try a looser setting.</div>'; return; }
+  const shown = sorted.slice(0, st.limit);
+  el.innerHTML = `<table><thead><tr>${cols.map(c => `<th class="${COL[c].num ? 'num' : ''}" data-k="${c}" aria-sort="${c === k ? (st.desc ? 'descending' : 'ascending') : 'none'}">${COL[c].h}${c === k ? (st.desc ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>` +
+    shown.map(s => `<tr>${cols.map(c => `<td class="${COL[c].num ? 'num' : ''} ${COL[c].cls ?? ''}">${COL[c].f(s)}</td>`).join('')}</tr>`).join('') + '</tbody></table>' +
+    (sorted.length > st.limit ? `<div class="empty"><button class="btn" data-more="${id}">Show ${Math.min(100, sorted.length - st.limit)} more of ${sorted.length - st.limit}</button></div>` : '');
+}
+document.addEventListener('click', e => {
+  const th = e.target.closest('th[data-k]');
+  if (th) { const id = th.closest('.tbl,.scroll').id, st = tables[id]; if (!st) return;
+    const k = th.dataset.k; st.desc = st.sortKey === k ? !st.desc : k !== 't'; st.sortKey = k;
+    table(id, st.rows, st.cols); }
+  const mo = e.target.closest('[data-more]');
+  if (mo) { const st = tables[mo.dataset.more]; st.limit += 100; table(mo.dataset.more, st.rows, st.cols); }
+});
+
+/* ---------- industry groups ---------- */
+let leadGroup = 'ind', leadRows = [], groupsAll = false;
+const fresh = s => s.h52 ? 4 : s.h6m ? 3 : s.h3m ? 2 : s.h1m ? 1 : 0;
+const FRESH_CLS = ['', 'h1', 'h3', 'h6', 'h52'], FRESH_TXT = ['no fresh high', '1-month high', '3-month high', '6-month high', '52-week high'];
+const chip = (s, find) => `<a class="chip ${FRESH_CLS[fresh(s)]}${find && s.t === find ? ' find' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.t)} · ${esc(s.n)}&#10;${FRESH_TXT[fresh(s)]} today · RS ${s.rs ?? '–'}&#10;Price ${fmt(s.px, 2)} · 1M ${sgn(s.r20)}% · ${fmt(s.d52)}% off 52w high${s.e ? `&#10;Earnings ${esc(dShort(s.e))}` : ''}${s.age < 63 ? `&#10;Listed ${s.age} sessions ago` : ''}">${esc(s.t)}${s.age < 63 ? '<sup>IPO</sup>' : ''}${s.ed != null && s.ed <= 14 ? '<span class="e"></span>' : ''}</a>`;
+function leaders() {
+  const g = {};
+  for (const s of S) (g[s[leadGroup]] ??= []).push(s);
+  const sortK = $('#lead-sort').value, find = $('#lead-find').value.trim().toUpperCase();
+  leadRows = Object.entries(g).filter(([, a]) => a.length >= 3).map(([k, a]) => {
+    const st = [...a].sort((x, y) => fresh(y) - fresh(x) || (y.rs ?? 0) - (x.rs ?? 0));
+    return {k, a: st, n: a.length, h3: a.filter(s => s.h3m).length, h1: a.filter(s => s.h1m).length,
+      p3: 100 * a.filter(s => s.h3m).length / a.length, p1: 100 * a.filter(s => s.h1m).length / a.length,
+      a50: 100 * a.filter(s => s.a50).length / a.length, r20: med(a.map(s => s.r20)), rs: med(a.map(s => s.rs)),
+      names: st.filter(s => s.h3m).map(s => s.t)};
+  }).sort((x, y) => (y[sortK] ?? -1e9) - (x[sortK] ?? -1e9) || y.p1 - x.p1);
+  const top = [...leadRows].sort((x, y) => y.p3 - x.p3)[0];
+  $('#lead-title').textContent = top && top.p3 > 0 ? `${top.k} leads: ${top.h3} of its ${top.n} stocks hit a 3-month high today` : 'Few groups are making new highs today';
+  let rows = leadRows;
+  const hit = find ? leadRows.findIndex(r => r.a.some(s => s.t === find)) : -1;
+  const lim = groupsAll || find ? rows.length : 20;
+  $('#groups-more').hidden = rows.length <= 20 || groupsAll || !!find;
+  $('#groups-btn').textContent = `Show all ${rows.length} groups`;
+  const openAll = $('#lead-open').checked;
+  $('#groups').innerHTML = rows.slice(0, lim).map((r, i) => `<details class="grp"${openAll || i < 3 || i === hit ? ' open' : ''}${i === hit ? ' id="grp-hit"' : ''}><summary>
+      <span class="nm">${esc(r.k)} <small>· ${r.n} stocks · median RS ${r.rs == null ? '–' : Math.round(r.rs)}</small></span>
+      <div class="gbar" role="img" aria-label="${fmt(r.p3, 0)}% at 3-month highs, ${fmt(r.p1, 0)}% at 1-month highs"><i style="width:${r.p1}%;background:var(--g3)"></i><i style="width:${r.p3}%;background:var(--g6)"></i></div>
+      <span class="st">${r.h3} of ${r.n} at 3M highs</span>
+      <span class="who">${r.names.length ? esc(r.names.slice(0, 12).join(' · ')) + (r.names.length > 12 ? ` +${r.names.length - 12} more` : '') : 'No stocks at 3-month highs today'}</span>
+    </summary><div class="chips">${r.a.map(s => chip(s, find)).join('')}</div></details>`).join('') || '<div class="empty">No groups with 3 or more stocks.</div>';
+  if (find && hit < 0 && find.length >= 1) $('#groups').insertAdjacentHTML('afterbegin', `<div class="empty">${esc(find)} isn't in this dashboard's universe.</div>`);
+  if (find && hit >= 0) document.getElementById('grp-hit')?.scrollIntoView({block: 'nearest'});
+}
+
+/* ---------- ETFs ---------- */
+let etfView = 'grp';
+const PER = {c1: '1 day', r5: '1 week', r20: '1 month', r63: '3 months', r126: '6 months', ytd: 'year to date', rs: 'RS rating'};
+function etfs() {
+  const E = D.etfs ?? [], per = $('#etf-per').value;
+  if (!E.length) { $('#etf-body').innerHTML = '<div class="empty">ETF data was not available in this build.</div>'; return; }
+  const spy = E.find(e => e.sym === 'SPY'), ind = E.filter(e => !['Broad market', 'Sectors'].includes(e.grp));
+  const best = [...ind].sort((a, b) => (b[per] ?? -1e9) - (a[per] ?? -1e9))[0];
+  const beat = E.filter(e => e.vs != null && e.vs > 0 && e.sym !== 'SPY').length;
+  $('#etf-title').textContent = best ? `${best.sym} (${best.name}) leads industry ETFs ${per === 'rs' ? 'on RS rating' : `over ${PER[per]}, ${sgn(best[per])}%`}; ${beat} of ${E.length - 1} funds beat SPY over 3 months` : 'Industry group ETFs';
+  const dots = e => `<span class="tdots" title="Above 20d / 50d / 200d">${[e.a20, e.a50, e.a200].map(b => `<i style="background:${b == null ? 'var(--g0)' : b ? 'var(--up)' : 'var(--dn)'}"></i>`).join('')}</span>`;
+  const pc = v => v == null ? '–' : `<span class="${pctCls(v)}">${sgn(v)}%</span>`;
+  $('#etf-minrs-l').hidden = $('#etf-open-l').hidden = $('#etf-legend').hidden = etfView !== 'hold';
+  if (etfView === 'hold') return etfHoldings(E, per);
+  if (etfView === 'rank') {
+    const rows = [...E].filter(e => e[per] != null).sort((a, b) => b[per] - a[per]);
+    if (per === 'rs') {
+      $('#etf-body').innerHTML = rows.map(e => `<div class="ebar"><span class="n"><a href="${tv(e.sym)}" target="_blank" rel="noopener"><b>${esc(e.sym)}</b></a> <small>${esc(e.name)}</small></span><div class="t"><i style="left:0;width:${e.rs}%;background:${e.rs >= 80 ? 'var(--up)' : e.rs >= 50 ? 'var(--up2)' : e.rs >= 30 ? 'var(--mid)' : 'var(--dn)'}"></i></div><span class="v">${e.rs}</span></div>`).join('');
+      return;
+    }
+    const mx = Math.max(1, ...rows.map(e => Math.abs(e[per]))), z = rows.some(e => e[per] < 0) ? 50 : 0, sc = z ? 50 : 100;
+    const sp = spy?.[per];
+    $('#etf-body').innerHTML = rows.map(e => { const w = sc * Math.abs(e[per]) / mx; return `<div class="ebar"><span class="n"><a href="${tv(e.sym)}" target="_blank" rel="noopener"><b>${esc(e.sym)}</b></a> <small>${esc(e.name)}</small></span><div class="t">${z ? `<b style="left:50%"></b>` : ''}${sp != null && e.sym !== 'SPY' ? `<b style="left:${z + sc * sp / mx}%;background:var(--acc)" title="SPY"></b>` : ''}<i style="${e[per] >= 0 ? `left:${z}%` : `left:${z - w}%`};width:${w}%;background:${e.sym === 'SPY' || e.sym === 'QQQ' ? 'var(--acc)' : e[per] >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></div><span class="v ${pctCls(e[per])}">${sgn(e[per])}%</span></div>`; }).join('') +
+      `<p class="note" style="margin-top:8px">Orange tick = SPY's return over the same period. SPY and QQQ bars are orange.</p>`;
+    return;
+  }
+  const groups = [...new Set(E.map(e => e.grp))];
+  const H2 = ['ETF', 'Last', 'Day', '1W', '1M', '3M', '6M', 'YTD', 'vs SPY 3M', 'Off high', 'Trend', 'RS', '6 months'];
+  $('#etf-body').innerHTML = `<div class="scroll"><table class="etf"><thead><tr>${H2.map((h, i) => `<th class="${i && i < 10 || i === 11 ? 'num' : ''}" style="cursor:default">${h}</th>`).join('')}</tr></thead><tbody>` +
+    groups.map(g => `<tr class="gh"><td colspan="13">${esc(g)}</td></tr>` + E.filter(e => e.grp === g).sort((a, b) => g === 'Broad market' ? 0 : (b[per] ?? -1e9) - (a[per] ?? -1e9)).map(e =>
+      `<tr class="${e.sym === 'SPY' || e.sym === 'QQQ' ? 'spy' : ''}"><td class="nm"><a href="${tv(e.sym)}" target="_blank" rel="noopener">${esc(e.sym)}</a><small>${esc(e.name)}</small></td><td class="num">${fmt(e.last, 2)}</td>` +
+      ['c1', 'r5', 'r20', 'r63', 'r126', 'ytd'].map(k => `<td class="num">${pc(e[k])}</td>`).join('') +
+      `<td class="num">${pc(e.vs)}</td><td class="num">${fmt(e.d52)}%</td><td>${dots(e)}</td><td class="num">${rsBadge(e.rs)}</td><td>${spark(e.spark, e.spark.at(-1) >= e.spark[0])}</td></tr>`).join('')).join('') + '</tbody></table></div>' +
+    `<p class="note" style="margin-top:8px">Within each group, funds are sorted by the selected period.</p>`;
+}
+
+function etfHoldings(E, per) {
+  const HF = D.etfHold?.funds ?? {}, src = D.etfHold?.src ?? {}, minRs = +$('#etf-minrs').value, openAll = $('#etf-open').checked;
+  const byT = new Map(S.map(s => [s.t, s]));
+  const rows = E.filter(e => HF[e.sym]).sort((a, b) => (b[per] ?? -1e9) - (a[per] ?? -1e9));
+  if (!rows.length) { $('#etf-body').innerHTML = '<div class="empty">Holdings were not available in this build.</div>'; return; }
+  $('#etf-body').innerHTML = rows.map((e, i) => {
+    const held = HF[e.sym].map(([t, w]) => ({t, w, s: byT.get(t)}));
+    const tracked = held.filter(h => h.s), shown = tracked.filter(h => (h.s.rs ?? 0) >= minRs).sort((a, b) => (b.s.rs ?? -1) - (a.s.rs ?? -1) || fresh(b.s) - fresh(a.s));
+    const medRs = med(tracked.map(h => h.s.rs)), at3 = tracked.filter(h => h.s.h3m).length;
+    const chips = shown.map(h => chip(h.s).replace(/<\/a>$/, `<span class="r">${h.s.rs ?? '–'}</span></a>`)).join('');
+    const hidden = tracked.length - shown.length, untr = held.length - tracked.length;
+    return `<details class="grp hgrp"${openAll || i < 5 ? ' open' : ''}><summary>
+      <span class="nm"><b>${esc(e.sym)}</b> ${esc(e.name)} <small>· ${held.length} ${src[e.sym] === 'top10' ? 'top holdings' : 'holdings'} · median RS ${medRs == null ? '–' : Math.round(medRs)}</small></span>
+      <span class="who" style="grid-column:auto;margin:0">${at3} of ${tracked.length} at 3-month highs</span>
+      <span class="ret ${per === 'rs' ? '' : pctCls(e[per])}">${per === 'rs' ? 'RS ' + e.rs : sgn(e[per]) + '%'}</span>
+    </summary><div class="chips">${chips || `<span class="note">No holdings with RS ${minRs}+.</span>`}${hidden ? `<span class="note" style="align-self:center">+${hidden} below RS ${minRs}</span>` : ''}${untr ? `<span class="note" style="align-self:center"> · ${untr} not tracked here (small or foreign)</span>` : ''}</div></details>`;
+  }).join('') + `<p class="note" style="margin-top:8px">ETFs are ordered by the selected period. Bond, commodity and crypto funds hold no stocks, so they're left out here.</p>`;
+}
+
+/* ---------- events, extras, news ---------- */
+const X = () => D.extras ?? {};
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const daysTo = s => Math.round((parseD(s) - parseD(todayStr())) / 864e5);
+function attachEarnings() {
+  const m = {};
+  for (const e of X().earnings ?? []) if (!m[e.t] || e.d < m[e.t].d) m[e.t] = e;
+  for (const s of S) { const e = m[s.t]; s.e = e?.d ?? null; s.ed = e ? daysTo(e.d) : null; s.ew = e?.when ?? ''; }
+}
+/* trading-day helpers for the calendar */
+const isHoliday = d => (window.NYSE_HOLIDAYS ?? []).some(h => h[0] === d && /closed/i.test(h[1]));
+const isoD = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+function tradingDaysAhead(n) {  // list of the next n trading days, today included if it is one
+  const out = [], d = parseD(todayStr());
+  while (out.length < n) { const s = isoD(d); if (d.getDay() > 0 && d.getDay() < 6 && !isHoliday(s)) out.push(s); d.setDate(d.getDate() + 1); }
+  return out;
+}
+const tdTo = s => { const t = tradingDaysAhead(40); const i = t.indexOf(s); return i < 0 ? null : i; };
+const dWk = s => parseD(s).toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'});
+const impTag = i => i ? `<span class="imp ${i === 'High' ? 'hi' : ''}">${esc(i)}</span>` : '';
+const whenTxt = s => { const k = tdTo(s); return k === 0 ? 'today' : k === 1 ? 'next trading day' : k != null ? `in ${k} trading days` : `in ${daysTo(s)} days`; };
+function upcoming(n = 10) {  // one row per event, next n trading days
+  const last = tradingDaysAhead(n).at(-1), seen = new Set();
+  return (X().econ ?? []).filter(e => daysTo(e.d) >= 0 && e.d <= last)
+    .filter(e => { const k = e.d + '|' + e.ev; if (seen.has(k)) return false; seen.add(k); return true; })
+    .map(e => ({...e, imp: e.imp ?? (/FOMC|CPI|Jobs|PCE/.test(e.ev) ? 'High' : 'Medium')}))
+    .sort((a, b) => a.d.localeCompare(b.d) || (a.imp === 'High' ? -1 : 1));
+}
+function events() {
+  const ec = upcoming(), lastTd = tradingDaysAhead(10).at(-1);
+  const hol = (window.NYSE_HOLIDAYS ?? []).filter(([d]) => daysTo(d) >= 0 && d <= lastTd).map(([d, t]) => ({d, ev: t, why: 'NYSE schedule', hol: true}));
+  const rows = [...ec, ...hol].sort((a, b) => a.d.localeCompare(b.d));
+  $('#econ').innerHTML = rows.length ? rows.map(e => `<li class="${e.imp === 'High' ? 'hi' : ''}${e.hol ? ' hol' : ''}"><time>${esc(dWk(e.d))}</time><span>${esc(e.ev)} ${impTag(e.imp)}<small>${esc(e.why)}${e.hol ? '' : ' · ' + whenTxt(e.d)}</small></span></li>`).join('')
+    : `<li><span></span><span>No Fed decisions or major US data in the next 10 trading days.</span></li>`;
+  if (ec.length && (D.extras?.sources?.econ ?? '').startsWith('demo')) $('#econ').insertAdjacentHTML('beforeend', '<li><span></span><span class="note">Sample data-release dates for the demo. Fed dates are the real schedule; live releases come from FRED.</span></li>');
+  const nx = ec.find(e => e.imp === 'High') ?? ec[0];
+  $('#econ-title').textContent = nx ? `Next big event: ${nx.ev}, ${dWk(nx.d)}` : 'Economic calendar';
+  const byDay = {};
+  for (const s of S) if (s.e && s.ed >= 0) (byDay[s.e] ??= []).push(s);
+  const days = Object.keys(byDay).sort();
+  const n14 = S.filter(s => s.ed != null && s.ed >= 0 && s.ed <= 14).length;
+  $('#earn-title').textContent = days.length ? `${n14} stocks report earnings in the next 2 weeks` : 'Earnings ahead';
+  $('#earn').innerHTML = days.length ? days.slice(0, 8).map(d => `<div class="eday"><b>${esc(dLong(d))}</b><div class="chips">${byDay[d].sort((a, b) => (b.rs ?? 0) - (a.rs ?? 0)).map(s => `<a class="chip ${s.rs >= 80 ? 'h6' : s.rs >= 50 ? 'h3' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · ${esc(s.ew)}">${esc(s.t)}</a>`).join('')}</div></div>`).join('')
+    : '<div class="empty">No earnings dates loaded.</div>';
+}
+function idxExtras() {
+  const dd = X().dist ?? {}, pc = X().putcall;
+  const ddTxt = n => n == null ? '–' : n <= 3 ? 'normal' : n <= 5 ? 'caution' : 'heavy selling';
+  const box = (lbl, v, note, cls, w = '') => `<div class="rd ${w}"><span>${esc(lbl)}</span><b>${esc(v)}</b><em class="${cls}">${esc(note)}</em></div>`;
+  $('#idx-extra').innerHTML =
+    box('S&P 500 distribution days', dd['^GSPC']?.count ?? '–', `last 25 sessions: ${ddTxt(dd['^GSPC']?.count)}`, dd['^GSPC']?.count > 5 ? 'neg' : dd['^GSPC']?.count <= 3 ? 'pos' : '') +
+    box('Nasdaq distribution days', dd['^IXIC']?.count ?? '–', `last 25 sessions: ${ddTxt(dd['^IXIC']?.count)}`, dd['^IXIC']?.count > 5 ? 'neg' : dd['^IXIC']?.count <= 3 ? 'pos' : '');
+}
+function news() {
+  const n = X().news;
+  $('#news-list').innerHTML = n?.length ? n.map(x => `<li><time>${esc(new Date(x.ts).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}))}</time><span><a href="${/^https?:\/\//.test(x.url) ? esc(x.url) : '#'}" target="_blank" rel="noopener">${esc(x.h)}</a><small>${esc(x.src)}</small></span></li>`).join('')
+    : `<li><span></span><span>No headlines loaded. Add a free Finnhub API key (FINNHUB_KEY) to the data job to show the latest market news here.</span></li>`;
+}
+
+/* ---------- scanners ---------- */
+const secOpts = () => '<option value="">All sectors</option>' + [...new Set(S.map(s => s.sec))].sort().map(s => `<option>${esc(s)}</option>`).join('');
+function momentum() {
+  const lb = $('#mom-lb').value, th = +$('#mom-th').value || 0, sec = $('#mom-sec').value;
+  const pool = S.filter(s => !sec || s.sec === sec);
+  const rows = pool.filter(s => s[lb] != null && s[lb] >= th);
+  $('#mom-count').innerHTML = `<b>${rows.length}</b> of ${pool.length} stocks gained ${th}% or more over ${esc($('#mom-lb').selectedOptions[0].text)}.`;
+  tables['mom-tbl'] && (tables['mom-tbl'].sortKey = lb);
+  table('mom-tbl', rows, ['t', 'ind', 'px', lb, 'r63', 'rs'], lb);
+  const g = {};
+  for (const s of pool) { (g[s.ind] ??= [0, 0])[1]++; if (s[lb] != null && s[lb] >= th) g[s.ind][0]++; }
+  const gr = Object.entries(g).filter(([, v]) => v[1] >= 3 && v[0]).map(([k, v]) => ({k, p: 100 * v[0] / v[1], c: v[0], n: v[1]})).sort((a, b) => b.p - a.p).slice(0, 12);
+  $('#mom-groups').innerHTML = gr.map(r => `<div class="bar" style="grid-template-columns:minmax(0,1fr) minmax(0,.8fr) 3.5em"><span class="n" title="${esc(r.k)}">${esc(r.k)}</span><div class="t"><i style="width:${r.p}%"></i></div><span class="v">${r.c}/${r.n}</span></div>`).join('') || '<div class="empty">No group has movers at this setting.</div>';
+}
+function nearHighs() {
+  const ty = $('#nh-type').value, pct = +$('#nh-pct').value, today = $('#nh-today').checked, sec = $('#nh-sec').value;
+  $('#nh-pv').textContent = pct + '%';
+  const dk = {52: 'd52', '6m': 'd6m', '3m': 'd3m', '1m': 'd1m'}[ty], hk = {52: 'h52', '6m': 'h6m', '3m': 'h3m', '1m': 'h1m'}[ty];
+  const rows = S.filter(s => (!sec || s.sec === sec) && (today ? s[hk] : s[dk] <= pct)).map(s => ({...s, dsel: s[dk]}));
+  const label = $('#nh-type').selectedOptions[0].text.toLowerCase();
+  $('#nh-count').innerHTML = today ? `<b>${rows.length}</b> stocks made a new ${esc(label)} high today.` : `<b>${rows.length}</b> stocks close within ${pct}% of their ${esc(label)} high.`;
+  if (tables['nh-tbl']) tables['nh-tbl'].desc = false;
+  table('nh-tbl', rows, ['t', 'ind', 'px', 'c1', 'dsel', 'r63', 'rs', 'ed'], 'dsel', false);
+  store.set('nh', {ty, pct, today});
+}
+function rsList() {
+  const mn = +$('#rs-min').value, sec = $('#rs-sec').value, a200 = $('#rs-200').checked;
+  $('#rs-v').textContent = mn;
+  const rows = S.filter(s => s.rs != null && s.rs >= mn && (!sec || s.sec === sec) && (!a200 || s.a200));
+  $('#rs-count').innerHTML = `<b>${rows.length}</b> stocks rated ${mn} or higher.`;
+  table('rs-tbl', rows, ['t', 'ind', 'px', 'rs', 'vars', 'adr', 'rv', 'x50', 'r63', 'r126', 'd52', 'ed'], 'rs');
+}
+
+/* ---------- session log ---------- */
+const LOGC = [['d', 'Date'], ['score', 'Score'], ['regime', 'Regime'], ['adv', 'Adv'], ['dec', 'Dec'], ['p50', '>50d %'], ['p200', '>200d %'], ['nh52', '52w hi'], ['nl52', '52w lo'], ['mcc', 'McC'], ['thrust', 'Thrust']];
+function sessionLog() {
+  const rows = H.slice(-10).reverse();
+  $('#log-tbl').innerHTML = `<table><thead><tr>${LOGC.map(([k, h]) => `<th class="${k === 'd' || k === 'regime' ? '' : 'num'}" style="cursor:default">${h}</th>`).join('')}</tr></thead><tbody>` +
+    rows.map(r => `<tr>${LOGC.map(([k]) => k === 'd' ? `<td>${esc(dShort(r.d))}</td>` : k === 'regime' ? `<td><i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${regColor(r.score)}"></i>${esc(r.regime)}</td>` : `<td class="num">${esc(k === 'score' || k === 'mcc' ? fmt(r[k], 0) : r[k])}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
+}
+
+/* ---------- copy / export ---------- */
+const csv = (rows, keys) => [keys.join(','), ...rows.map(r => keys.map(k => { const v = r[k] ?? ''; return /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v; }).join(','))].join('\n');
+const STOCK_KEYS = ['t', 'n', 'sec', 'ind', 'px', 'c1', 'r5', 'r20', 'r63', 'r126', 'r252', 'd52', 'rs'];
+const EXPORTS = {
+  'lead-csv': () => csv(leadRows.flatMap(r => r.a.map(s => ({group: r.k, ticker: s.t, name: s.n, freshest_high: FRESH_TXT[fresh(s)], rs: s.rs, r20: s.r20, off_52w_high: s.d52, earnings: s.e ?? ''}))), ['group', 'ticker', 'name', 'freshest_high', 'rs', 'r20', 'off_52w_high', 'earnings']),
+  'lead-tv': () => leadRows.map(r => r.names.length ? `###${r.k.replace(/,/g, ' ')},${r.names.join(',')}` : '').filter(Boolean).join(','),
+  'mom-csv': () => csv(tables['mom-tbl']?.sorted ?? [], STOCK_KEYS), 'mom-tv': () => (tables['mom-tbl']?.sorted ?? []).map(s => s.t).join(','),
+  'nh-csv': () => csv(tables['nh-tbl']?.sorted ?? [], STOCK_KEYS), 'nh-tv': () => (tables['nh-tbl']?.sorted ?? []).map(s => s.t).join(','),
+  'rs-csv': () => csv(tables['rs-tbl']?.sorted ?? [], STOCK_KEYS), 'rs-tv': () => (tables['rs-tbl']?.sorted ?? []).map(s => s.t).join(','),
+  'etf-csv': () => csv(D.etfs ?? [], ['grp', 'sym', 'name', 'last', 'c1', 'r5', 'r20', 'r63', 'r126', 'ytd', 'vs', 'd52', 'rs']),
+  'etf-tv': () => [...new Set((D.etfs ?? []).map(e => e.grp))].map(g => `###${g.replace(/,/g, ' ')},` + D.etfs.filter(e => e.grp === g).map(e => e.sym).join(',')).join(','),
+  'log-csv': () => csv(H.slice(-10).reverse(), LOGC.map(c => c[0])),
+};
+const toast = m => { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2200); };
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  const text = EXPORTS[b.dataset.copy]();
+  const box = $('.copybox', b.closest('.panel'));
+  try { await navigator.clipboard.writeText(text); toast(`Copied ${text.split(/\n|,/).length > 1 ? 'list' : 'text'} to clipboard`); box.style.display = 'none'; }
+  catch { box.value = text; box.style.display = 'block'; box.select(); toast('Clipboard blocked: text is selected below, press Ctrl/Cmd+C'); }
+});
+
+/* ---------- position sizer ---------- */
+let side = 'long';
+function sizer(from) {
+  const entry = +$('#sz-entry').value, acct = +$('#sz-acct').value, riskP = +$('#sz-risk').value, capP = +$('#sz-cap').value;
+  if (from === 'pct' && entry > 0) { const p = +$('#sz-stoppct').value; $('#sz-stop').value = (entry * (side === 'long' ? 1 - p / 100 : 1 + p / 100)).toFixed(2); }
+  const stop = +$('#sz-stop').value;
+  const per = side === 'long' ? entry - stop : stop - entry;
+  if (from !== 'pct' && entry > 0) $('#sz-stoppct').value = (100 * per / entry).toFixed(2);
+  const out = $('#sz-dl');
+  if (!(entry > 0 && per > 0 && acct > 0)) {
+    $('#sz-shares').textContent = '–'; out.innerHTML = '';
+    $('#sz-why').textContent = side === 'long' ? 'For a long trade the stop must be below the entry.' : 'For a short trade the stop must be above the entry.'; return;
+  }
+  const riskAmt = acct * riskP / 100, byRisk = Math.floor(riskAmt / per), byCap = Math.floor(acct * capP / 100 / entry);
+  const sh = Math.max(0, Math.min(byRisk, byCap)), val = sh * entry, R = per;
+  $('#sz-shares').textContent = sh.toLocaleString('en-US');
+  const tgt = k => fmt(side === 'long' ? entry + k * R : entry - k * R, 2);
+  out.innerHTML = [['Position value', money(val)], ['% of account', fmt(100 * val / acct) + '%'], ['Dollars at risk', money(sh * per)], ['Risk per share', '$' + fmt(per, 2)],
+    ['Target at 1R / 2R', `$${tgt(1)} / $${tgt(2)}`], ['Target at 3R', '$' + tgt(3)]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  $('#sz-why').textContent = byCap < byRisk ? `Capped by the ${capP}% capital limit; risk alone would allow ${byRisk.toLocaleString()} shares.` : `Set by your ${riskP}% risk: ${money(riskAmt)} divided by $${fmt(per, 2)} per share.`;
+  store.set('sz', {entry, stop, acct, riskP, capP, side});
+}
+
+/* ---------- boot ---------- */
+function bind() {
+  $$('#range button').forEach(b => b.onclick = () => setRange(+b.dataset.n));
+  $$('#lead-group button').forEach(b => b.onclick = () => { leadGroup = b.dataset.g; $$('#lead-group button').forEach(x => x.setAttribute('aria-pressed', x === b)); leaders(); });
+  $$('#etf-view button').forEach(b => b.onclick = () => { etfView = b.dataset.v; $$('#etf-view button').forEach(x => x.setAttribute('aria-pressed', x === b)); etfs(); });
+  ['#etf-per', '#etf-minrs', '#etf-open'].forEach(q => $(q).addEventListener('input', etfs));
+  ['#lead-sort', '#lead-find', '#lead-open'].forEach(q => $(q).addEventListener('input', leaders));
+  $('#groups-btn').onclick = () => { groupsAll = true; leaders(); };
+  ['#mom-lb', '#mom-th', '#mom-sec'].forEach(s => $(s).addEventListener('input', momentum));
+  ['#nh-type', '#nh-pct', '#nh-today', '#nh-sec'].forEach(s => $(s).addEventListener('input', nearHighs));
+  ['#rs-min', '#rs-sec', '#rs-200'].forEach(s => $(s).addEventListener('input', rsList));
+  ['#sz-entry', '#sz-stop', '#sz-acct', '#sz-risk', '#sz-cap'].forEach(s => $(s).addEventListener('input', () => sizer()));
+  $('#sz-stoppct').addEventListener('input', () => sizer('pct'));
+  $$('#sz-quick button').forEach(b => b.onclick = () => { $('#sz-stoppct').value = b.dataset.p; sizer('pct'); });
+  $$('#sz-side button').forEach(b => b.onclick = () => { side = b.dataset.s; $$('#sz-side button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#sz-shares').previousElementSibling.textContent = side === 'long' ? 'Shares to buy' : 'Shares to sell short'; sizer('pct'); });
+}
+function restore() {
+  const nh = store.get('nh', null); if (nh) { $('#nh-type').value = nh.ty; $('#nh-pct').value = nh.pct; $('#nh-today').checked = nh.today; }
+  const sz = store.get('sz', null);
+  if (sz) { $('#sz-entry').value = sz.entry; $('#sz-stop').value = sz.stop; $('#sz-acct').value = sz.acct; $('#sz-risk').value = sz.riskP; $('#sz-cap').value = sz.capP; }
+}
+load().then(data => {
+  D = data; H = D.history; S = D.stocks;
+  $('#loading').remove(); $$('main section').forEach(s => s.hidden = false);
+  $$('.secsel').forEach(s => s.innerHTML = secOpts());
+  restore(); bind(); hero(); buildCharts(); setRange([63, 126, 260].includes(range) ? range : 126);
+  attachEarnings(); signals(); indexes(); idxExtras(); events(); news(); sectors(); etfs(); todayHL(); leaders(); momentum(); nearHighs(); rsList(); sessionLog(); sizer();
+  window.BP = {D, S, H, $, $$, esc, fmt, sgn, pctCls, tv, chip, fresh, rsBadge, med, spark, dShort, dLong, parseD, regColor, REG, niceStep, csv, toast, daysTo, todayStr, X, table, sig: () => SIG, upcoming, dWk, whenTxt, impTag, tradingDaysAhead, isHoliday, store};
+  const views = {main: '#v-main'}, built = {main: true};   // one page: rotation and history live in the main page
+  let curView = 'main';
+  const secsOf = v => [...$(views[v]).children].filter(e => e.tagName === 'SECTION' && !e.classList.contains('gone'));
+  const showSection = (v, id, scrollTo) => {
+    const secs = secsOf(v);
+    if (id !== 'all' && !secs.some(x => x.id === id)) id = secs[0].id;
+    secs.forEach(x => x.classList.toggle('off', id !== 'all' && x.id !== id));
+    $$(`.side nav[data-for="${v}"] a`).forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + id));
+    const links = $$(`.side nav[data-for="${v}"] a:not(.all)`).filter(a => !a.dataset.goto), act = links.find(a => a.getAttribute('href') === '#' + id);
+    if (act) $('#side').scrollLeft = act.offsetLeft - 40;
+    const i = links.indexOf(act), pv = links[i - 1], nx = links[i + 1];
+    $('#secnav').innerHTML = id === 'all' || !act ? '' : `${pv ? `<a class="btn" href="${pv.getAttribute('href')}">&larr; ${esc(pv.textContent)}</a>` : '<span></span>'}${nx ? `<a class="btn" href="${nx.getAttribute('href')}">${esc(nx.textContent)} &rarr;</a>` : ''}`;
+    store.set('sec.' + v, id);
+    try { history.replaceState(null, '', id === 'all' ? location.pathname + location.search : '#' + id); } catch {}
+    if (scrollTo) scrollTo.scrollIntoView(); else window.scrollTo(0, 0);
+    window.dispatchEvent(new Event('resize'));
+  };
+  const setView = (v, sec, scrollTo) => {
+    if (!views[v]) v = 'main';
+    curView = v;
+    if (!built[v]) { built[v] = true; try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } try { window.BPTake?.(v); } catch (e) { console.error(e); } }
+    for (const [k, sel] of Object.entries(views)) $(sel).hidden = k !== v;
+    $$('.side nav').forEach(n => n.hidden = n.dataset.for !== v);
+    $$('#viewsw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
+    store.set('view', v);
+    showSection(v, sec ?? store.get('sec.' + v, secsOf(v)[0].id), scrollTo);
+  };
+  // go to any in-page anchor: switch view + section as needed
+  const goTo = id => {
+    if (id === 'all') return showSection(curView, 'all');
+    const el = document.getElementById(id); if (!el) return false;
+    const v = Object.keys(views).find(k => el.closest(views[k])); if (!v) return false;
+    const sec = el.closest('main > section');
+    const pane = el.closest('.scr-pane'); if (pane) window.BPScr?.(pane.dataset.p);
+    setView(v, sec.id, el !== sec ? el : null);
+    return true;
+  };
+  for (const v of ['rot', 'hist']) { try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } }
+  try { window.BPClean?.(); window.BPJournal?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPIdeas?.(); window.BPDecide?.(); window.BPHeavy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
+  ['#sz-acct', '#sz-cap'].forEach(q => $(q).addEventListener('change', () => { try { window.BPIdeas?.(); } catch (e) { console.error(e); } }));
+  BP.setView = setView; BP.goTo = goTo;
+  $$('#viewsw button').forEach(b => b.onclick = () => setView(b.dataset.view));
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="#"]'); if (!a || a.getAttribute('href').length < 2) return;
+    if (goTo(a.getAttribute('href').slice(1)) !== false) e.preventDefault();
+  });
+  const fitHeader = () => document.documentElement.style.setProperty('--hh', $('.top').offsetHeight + 'px');
+  new ResizeObserver(fitHeader).observe($('.top')); fitHeader();
+  const h0 = location.hash.slice(1);
+  if (!(h0 && goTo(h0) !== false)) setView(store.get('view', 'main'));
+}).catch(err => {
+  $('#loading').textContent = `Could not load data/us.json (${err.message}). Run "python pipeline/build_data.py --demo" to create it.`;
+});
+}
