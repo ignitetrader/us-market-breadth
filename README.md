@@ -39,7 +39,7 @@ Everything lives on one page. The left sidebar has 16 items in five groups; clic
 
 * **Data job** (`pipeline/build_data.py`, Python + pandas): downloads ~2 years of daily prices, drops illiquid names (median 50-day dollar volume < $20M) and computes everything once. The output is a single JSON file (~200–500 KB).
 * **Front end** (`site/`): plain HTML, CSS and JavaScript, no framework and no build step. Charts are hand-drawn SVG. All filters run in the browser, so the site needs no server.
-* **Schedule and hosting** (`.github/workflows/update-data.yml`): runs every 30 minutes during market hours plus once after the close and deploys to GitHub Pages. Only the after-close and manual runs commit the JSON, so the repository stays small. If the free data source fails, the last good file stays live.
+* **Schedule and hosting** (`.github/workflows/update-data.yml`): runs every 30 minutes during market hours (at :07 and :37) plus once after the close and deploys to GitHub Pages. GitHub runs scheduled jobs on a best-effort basis: they can start late or be skipped when GitHub is busy, and the header badge turns amber ("Not refreshing") when that happens. Only the after-close and manual runs commit the JSON, so the repository stays small. If the free data source fails, the last good file stays live.
 
 ## Extra data: earnings, economic calendar, news, put/call, distribution days
 
