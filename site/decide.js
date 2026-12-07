@@ -46,6 +46,9 @@ window.BPDecide = () => {
   if ((P.mcc <= 0) !== (L.mcc <= 0)) add(L.mcc > 0 ? 'good' : 'bad', `McClellan oscillator crossed ${L.mcc > 0 ? 'above' : 'below'} zero`);
   const vix = (D.indices ?? []).find(i => i.sym === '^VIX');
   if (vix) add(vix.c1 < -3 ? 'good' : vix.c1 > 5 ? 'bad' : 'neu', `VIX ${sgn(vix.c1, 1)}% to <b>${fmt(vix.last, 1)}</b>`);
+  const spx = (D.indices ?? []).find(i => i.sym === '^GSPC');
+  if (spx?.spark?.length > 6) { const v = spx.spark; let k = 0; for (let i = v.length - 1; i > 0 && v[i] > v[i - 1]; i--) k++;
+    if (k >= 4) add('neu', `S&amp;P 500 up <b>${k} days in a row</b>: after streaks like this, avoid chasing and favour tight entries`); }
   const dd = X().dist?.['^GSPC'];
   if (dd?.dates?.includes(D.asOf)) add('bad', 'New distribution day on the S&P 500 (heavy-volume decline)');
   $('#dk-chg').innerHTML = ch.join('');
@@ -112,7 +115,7 @@ const T = {
   'h-commod'() { const {D} = B(), E = (D.etfs ?? []).filter(e => /Commodit/.test(e.grp)); if (!E.length) return null; const up = E.filter(e => e.a50 && e.a200);
     return ['neu', `${up.length} of ${E.length} in uptrends${up.length ? `: ${up.slice(0, 5).map(e => e.sym).join(', ')}` : ''}.`]; },
 };
-const KIND = {events: 'cal', news: 'news', sizer: null, glossary: null, 'h-how': null, 'h-data': null, 'r-read': 'px', start: 'px'};
+const KIND = {events: 'cal', news: 'news', sizer: null, journal: null, glossary: null, 'h-how': null, 'h-data': null, 'r-read': 'px', start: 'px'};
 
 /* screener presets + hide empty news */
 window.BPScr = p => {

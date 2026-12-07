@@ -123,6 +123,7 @@ site/app.js                 overview view: charts, tables, filters, exports, pos
 site/views.js               sector rotation and breadth history views
 site/decide.js              decision box, section takeaways, "data as of" stamps, advanced toggle
 site/ideas.js               "Today's trade ideas": rule-based swing setups with entry, stop, targets and size
+site/journal.js             trade journal (browser storage, R multiples, expectancy, CSV import/export)
 site/data/us.json           generated data (demo data until the job runs)
 .github/workflows/update-data.yml
 ```

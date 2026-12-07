@@ -387,6 +387,15 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     vdu = vol.iloc[-5:].mean() / vol.iloc[-50:].mean()
     vtd = vol.iloc[-1] / vol.iloc[-50:].mean()
     r2 = lambda v: None if pd.isna(v) else round(float(v), 2)  # noqa: E731
+    # Jeff Sun-style swing metrics
+    adr = ((high / low - 1).iloc[-20:].mean() * 100)                    # ADR%: average daily range, 20 sessions
+    ext50 = (last - close.iloc[-50:].mean()) / atr14                     # ATR multiples above the 50-day average
+    m200 = close.rolling(200).mean()
+    up200 = m200.iloc[-1] > m200.iloc[-21]                               # 200-day average rising over a month
+    dret = close.pct_change().iloc[-63:]
+    vadj = (last / close.iloc[-64] - 1) / (dret.std() * np.sqrt(63))   # return per unit of volatility
+    vars_ = (vadj.rank(pct=True) * 98 + 1).round()
+    ma10 = close.iloc[-10:].mean()
 
     stocks = []
     for t in close.columns:
@@ -415,11 +424,13 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             "sd": setup.get(t, {}).get("sd"), "sw": setup.get(t, {}).get("sw", False),
             "rs": None if pd.isna(rs[t]) else int(rs[t]),
             "a50": bool(last[t] > ma50[t]), "a200": bool(last[t] > ma200[t]),
+            "adr": r2(adr[t]), "rv": r2(vtd[t]), "x50": r2(ext50[t]), "u200": bool(up200[t]) if pd.notna(m200.iloc[-21][t]) else None,
+            "vars": None if pd.isna(vars_[t]) else int(vars_[t]),
         })
         if (pd.notna(rs[t]) and rs[t] >= 60 and last[t] > ma50[t]) or t in setup:
             stocks[-1]["pl"] = {"hi": r2(high.iloc[-1][t]), "lo": r2(low.iloc[-1][t]), "hi10": r2(hi10[t]), "lo10": r2(lo10[t]),
                                 "lo5": r2(lo5[t]), "atr": r2(atr14[t]), "m20": r2(ma20[t]), "m50": r2(ma50[t]),
-                                "vdu": r2(vdu[t]), "vtd": r2(vtd[t])}
+                                "vdu": r2(vdu[t]), "vtd": r2(vtd[t]), "m10": r2(ma10[t])}
 
     rot = views.group_scores(close, high, meta["industry"])
     rot["tiers"] = views.cap_tiers(close, vol, meta["cap"] if "cap" in meta else pd.Series(dtype=float))

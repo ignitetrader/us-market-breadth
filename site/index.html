@@ -28,7 +28,7 @@
       <a href="#start">Verdict</a><a href="#ideas">Trade ideas</a><a href="#trend">Breadth score</a><a href="#indexes">Indexes</a><a href="#events">Events ahead</a><a href="#participation">Participation</a>
       <a href="#highs-lows">Highs vs lows</a><a href="#ad" class="adv">A/D line</a><a href="#sectors">Sectors</a><a href="#etfs">ETFs</a><a href="#leaders">Industry groups</a>
       <a href="#screener">Stock screener</a><a href="#sessions" class="adv">60 sessions</a>
-      <a href="#news">News</a><a href="#sizer">Position sizer</a><a href="#glossary">Glossary</a>
+      <a href="#news">News</a><a href="#sizer">Position sizer</a><a href="#journal">Journal</a><a href="#glossary">Glossary</a>
       <a href="#all" class="all">All sections</a>
     </nav>
   <nav class="snav" aria-label="Sections" data-for="rot" hidden>
@@ -95,17 +95,20 @@
     <div class="phead"><div><h2>Today's trade ideas</h2><p>A rule-based swing-trading screen for the next session. Levels use the last close; orders are buy-stops that only fill if the stock moves up through the entry.</p></div></div>
     <p class="ideas-play" id="ideas-play"></p>
     <div class="ideas" id="ideas-list"></div>
+    <p class="note" id="ideas-out"></p>
     <div class="grid2 ideas-more">
       <div><h3>Next in line</h3><p class="note">Pass every rule but didn't make the cut today. Hover for levels.</p><div class="chips" id="ideas-next"></div></div>
       <div><h3>Skipped: earnings within a week</h3><p class="note">Strong setups, but an earnings gap can jump straight past the stop.</p><div class="chips" id="ideas-earn"></div></div>
     </div>
     <details class="how"><summary>The rules behind the list</summary><ul>
-      <li><b>Market first:</b> the verdict decides how many trades and how much risk. Favourable: up to 5 at 1% risk each. Selective: 3 at 0.5%. Defensive: 2 at 0.25%, treated as a watchlist.</li>
+      <li><b>Market first:</b> the verdict decides how many trades and how much risk. Favourable: up to 3 new trades a day at 1% risk each. Selective: up to 3 at 0.5%. Defensive: 2 at 0.25%, treated as a watchlist.</li>
+      <li><b>Hard rules (from Jeff Sun's process):</b> no stock whose 200-day average is falling; none more than 4 ATR above its 50-day average; no biotech; no entry before earnings or right before a high-impact data release; never chase a missed entry.</li>
       <li><b>Stock filter:</b> RS 80 or more; above the 50 and 200-day averages; within 15% of the 52-week high; price $10+; at least $20M traded a day; not stretched more than 2.5 daily ranges (ATR) above the 20-day average; in the top half of industry groups; no earnings within a week. At most 2 per industry.</li>
       <li><b>Tight-base breakout:</b> the 10-day range is narrow. Buy just above the 10-day high; stop under the 10-day low (no more than 2 ATR away).</li>
       <li><b>Pullback to the 20-day:</b> a strong stock dips to its 20-day average. Buy when it trades above today's high; stop under the 5-day low or the 20-day average.</li>
       <li><b>Managing it:</b> skip it if it opens more than 2% above the entry. Sell a third at Target 1 (2× the risk) and move the stop to break-even. Trail the rest and exit on a close below the 20-day average, or at Target 2. If nothing happens in 5 to 7 sessions, exit and move on.</li>
-      <li><b>Ranking:</b> 40% RS, 30% group strength, 20% tighter stop, plus a bonus when volume is drying up. Education, not advice; check each chart yourself before acting.</li>
+      <li><b>Ranking:</b> 30% RS, 15% volatility-adjusted RS (VARS), 25% group strength, 20% tighter stop, plus bonuses for drying-up volume and an ADR of 3% or more (enough daily movement to pay).</li>
+      <li><b>Execution:</b> each card's "Execution plan" gives the 30-minute opening-range entry, the 60%-of-ATR skip rule, three staged stops (average loss about 0.67R), profit-taking and a 10-day trailing exit. Education, not advice; check each chart yourself before acting.</li>
     </ul></details>
   </div>
 </section>
@@ -415,6 +418,36 @@
   </div>
 </section>
 
+<!-- 14b. JOURNAL -->
+<section class="band" id="journal" hidden>
+  <div class="wrap panel">
+    <div class="phead"><div><h2>Trade journal</h2><p>Saved only in this browser. Log each trade, close it when you exit, and review the numbers every week.</p></div>
+      <div class="btns"><button class="btn" id="jr-csv">Download CSV</button><label class="btn" style="display:inline-flex;align-items:center">Import CSV<input type="file" id="jr-imp" accept=".csv" hidden></label></div></div>
+    <div class="reads mini" id="jr-stats"></div>
+    <form class="jr-form" id="jr-form" autocomplete="off">
+      <label class="f">Date<input type="date" name="d" required></label>
+      <label class="f">Ticker<input name="t" required maxlength="10" style="text-transform:uppercase"></label>
+      <label class="f">Setup<input name="setup" list="jr-setups"></label>
+      <label class="f">Entry ($)<input type="number" name="entry" step="0.01" min="0" required></label>
+      <label class="f">Stop ($)<input type="number" name="stop" step="0.01" min="0" required></label>
+      <label class="f">Shares<input type="number" name="sh" step="1" min="0" required></label>
+      <label class="f">Exit ($)<input type="number" name="exit" step="0.01" min="0" placeholder="open"></label>
+      <label class="f">Exit date<input type="date" name="xd"></label>
+      <label class="f">Grade<select name="g"><option value="">–</option><option>A</option><option>B</option><option>C</option></select></label>
+      <label class="f jr-notes">Notes (why, what went right/wrong)<input name="notes" maxlength="300"></label>
+      <div class="jr-act"><button class="btn" type="submit">Save trade</button><button class="btn" type="reset">Clear</button></div>
+      <input type="hidden" name="jid">
+    </form>
+    <datalist id="jr-setups"><option>Tight-base breakout</option><option>3 weeks tight breakout</option><option>Pullback to 20-day</option><option>Earnings gap</option></datalist>
+    <div class="scroll" id="jr-tbl"></div>
+    <details class="how"><summary>How to use the journal</summary><ul>
+      <li><b>R</b> is the money you planned to risk (entry minus stop, times shares). A trade's result in R shows how it went against that plan: +2R made twice the risk; −1R lost exactly the plan.</li>
+      <li><b>Expectancy</b> = average R per trade. Positive means your process makes money over many trades. Watch it more than the win rate.</li>
+      <li><b>Grade the execution</b>, not just the result. An A setup bought badly is a C trade. Review every Sunday: which grades lose money, which setups work, are losers kept under 1R?</li>
+    </ul></details>
+  </div>
+</section>
+
 <!-- 15. GLOSSARY -->
 <section class="band" id="glossary" hidden>
   <div class="wrap panel">
@@ -616,6 +649,7 @@
 <script src="app.js"></script>
 <script src="views.js"></script>
 <script src="ideas.js"></script>
+<script src="journal.js"></script>
 <script src="decide.js"></script>
 </body>
 </html>

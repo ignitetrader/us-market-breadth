@@ -259,6 +259,10 @@ const COL = {
   d52: {h: 'Off 52w hi', num: 1, f: s => fmt(s.d52) + '%'},
   dsel: {h: 'Off high', num: 1, f: s => fmt(s.dsel) + '%'},
   rs: {h: 'RS', num: 1, f: s => rsBadge(s.rs)},
+  vars: {h: 'VARS', num: 1, f: s => s.vars ?? '–'},
+  adr: {h: 'ADR %', num: 1, f: s => fmt(s.adr, 1)},
+  rv: {h: 'RVOL', num: 1, f: s => s.rv == null ? '–' : `<span class="${s.rv >= 1.5 ? 'pos' : ''}">${fmt(s.rv, 1)}×</span>`},
+  x50: {h: 'ATR over 50d', num: 1, f: s => s.x50 == null ? '–' : `<span class="${s.x50 > 4 ? 'neg' : ''}">${fmt(s.x50, 1)}</span>`},
   ed: {h: 'Earnings', f: s => s.ed != null && s.ed >= 0 ? (s.ed <= 14 ? `<span class="ebadge">${esc(dShort(s.e))} · ${s.ed}d</span>` : esc(dShort(s.e))) : ''},
 };
 const tables = {};
@@ -464,7 +468,7 @@ function rsList() {
   $('#rs-v').textContent = mn;
   const rows = S.filter(s => s.rs != null && s.rs >= mn && (!sec || s.sec === sec) && (!a200 || s.a200));
   $('#rs-count').innerHTML = `<b>${rows.length}</b> stocks rated ${mn} or higher.`;
-  table('rs-tbl', rows, ['t', 'ind', 'px', 'rs', 'r63', 'r126', 'r252', 'd52', 'ed'], 'rs');
+  table('rs-tbl', rows, ['t', 'ind', 'px', 'rs', 'vars', 'adr', 'rv', 'x50', 'r63', 'r126', 'd52', 'ed'], 'rs');
 }
 
 /* ---------- session log ---------- */
@@ -594,7 +598,7 @@ load().then(data => {
   };
   document.body.classList.toggle('adv-on', !!store.get('adv', false)); $('#adv-on').checked = !!store.get('adv', false);
   $('#adv-on').addEventListener('change', e => setAdv(e.target.checked));
-  try { window.BPClean?.(); window.BPIdeas?.(); window.BPDecide?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
+  try { window.BPClean?.(); window.BPJournal?.(); window.BPIdeas?.(); window.BPDecide?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
   ['#sz-acct', '#sz-cap'].forEach(q => $(q).addEventListener('change', () => { try { window.BPIdeas?.(); } catch (e) { console.error(e); } }));
   BP.setView = setView; BP.goTo = goTo;
   $$('#viewsw button').forEach(b => b.onclick = () => setView(b.dataset.view));
