@@ -81,3 +81,80 @@ def etf_snapshot(closes: dict[str, pd.Series]) -> list[dict]:
             x["vs"] = round(x["r63"] - spy63, 2) if x["r63"] is not None and spy63 is not None else None
             del x["_score"]
     return rows
+
+
+# --------------------------------------------------------------------------
+# Holdings: which stocks each ETF owns
+# --------------------------------------------------------------------------
+SSGA_URL = "https://www.ssga.com/library-content/products/fund-data/etfs/us/holdings-daily-us-en-{sym}.xlsx"
+TICKER_RE = r"^[A-Z]{1,5}([.-][A-Z])?$"
+
+
+def _ssga_holdings(sym: str) -> list[list] | None:
+    """Full daily holdings for State Street SPDR funds (SPY, XLK, XBI, KRE, XOP, ...). Free, no key."""
+    import io
+    import requests
+    r = requests.get(SSGA_URL.format(sym=sym.lower()), headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
+    if r.status_code != 200 or len(r.content) < 2000:
+        return None
+    raw = pd.read_excel(io.BytesIO(r.content), header=None)
+    hdr = next(i for i, row in raw.iterrows() if "Ticker" in row.values and "Weight" in row.values)
+    df = raw.iloc[hdr + 1:].set_axis(raw.iloc[hdr].values, axis=1)
+    df = df[["Ticker", "Weight"]].dropna()
+    df["Ticker"] = df["Ticker"].astype(str).str.strip().str.upper()
+    df["Weight"] = pd.to_numeric(df["Weight"], errors="coerce")
+    df = df[df["Ticker"].str.match(TICKER_RE) & df["Weight"].notna()].sort_values("Weight", ascending=False)
+    return [[t.replace("-", "."), round(float(w), 2)] for t, w in zip(df["Ticker"], df["Weight"])] or None
+
+
+def _yahoo_top_holdings(sym: str) -> list[list] | None:
+    """Top 10 holdings from Yahoo Finance for any ETF. Free, no key."""
+    import yfinance as yf
+    th = yf.Ticker(sym).funds_data.top_holdings
+    if th is None or th.empty:
+        return None
+    out = []
+    for t, row in th.iterrows():
+        t = str(t).upper().replace("-", ".")
+        if pd.Series([t]).str.match(TICKER_RE).iloc[0]:
+            out.append([t, round(100 * float(row.get("Holding Percent", 0) or 0), 2)])
+    return out or None
+
+
+def load_holdings(max_per_fund: int = 200) -> dict:
+    """{"funds": {sym: [[ticker, weight%], ...]}, "src": {sym: "full" | "top10"}}"""
+    import time
+    funds, src = {}, {}
+    for sym, _, grp in ALL:
+        if grp == "Commodities, bonds & crypto":
+            continue                      # these hold futures, bonds or bitcoin, not stocks
+        h, kind = None, None
+        try:
+            h, kind = _ssga_holdings(sym), "full"
+        except Exception as exc:  # noqa: BLE001
+            print(f"[holdings] {sym} ssga: {exc}")
+        if not h:
+            try:
+                h, kind = _yahoo_top_holdings(sym), "top10"
+            except Exception as exc:  # noqa: BLE001
+                print(f"[holdings] {sym} yahoo: {exc}")
+        if h:
+            funds[sym], src[sym] = h[:max_per_fund], kind
+        time.sleep(0.5)
+    print(f"[holdings] {len(funds)} funds ({sum(v == 'full' for v in src.values())} full lists)")
+    return {"funds": funds, "src": src}
+
+
+def make_demo_holdings(stocks: list[dict], seed: int = 31) -> dict:
+    rng = np.random.default_rng(seed)
+    tick = [s["t"] for s in stocks]
+    funds, src = {}, {}
+    for sym, _, grp in ALL:
+        if grp == "Commodities, bonds & crypto":
+            continue
+        n = int(rng.integers(10, 40))
+        picks = rng.choice(tick, size=n, replace=False)
+        w = np.sort(rng.dirichlet(np.ones(n)) * 100)[::-1]
+        funds[sym] = [[str(t), round(float(x), 2)] for t, x in zip(picks, w)]
+        src[sym] = "full" if n > 15 else "top10"
+    return {"funds": funds, "src": src}

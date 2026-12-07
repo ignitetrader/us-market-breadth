@@ -186,3 +186,8 @@ td .ebadge{font-size:12px;padding:1px 6px;border-radius:4px;background:var(--acc
 .ebar .t b{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--mute)}
 .ebar .v{text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.ebar{grid-template-columns:minmax(0,7em) minmax(0,1fr) 4em}}
+.chip .r{font-weight:400;font-size:11px;margin-left:5px;opacity:.75}
+.chip.nt{background:transparent;border:1px dashed var(--rule);color:var(--mute)}
+.hgrp summary{grid-template-columns:minmax(0,21em) minmax(0,1fr) auto}
+.hgrp summary .nm b{font-weight:600}
+.hgrp summary .ret{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}

@@ -431,9 +431,11 @@ def main() -> None:
     import etfs
     try:
         data["etfs"] = etfs.etf_snapshot(etfs.make_demo_etfs(px) if a.demo else etfs.load_etfs_yahoo())
+        data["etfHold"] = etfs.make_demo_holdings(data["stocks"]) if a.demo else etfs.load_holdings()
     except Exception as exc:  # noqa: BLE001
         print(f"[etfs] failed: {exc}")
-        data["etfs"] = []
+        data["etfs"] = data.get("etfs", [])
+        data.setdefault("etfHold", {"funds": {}, "src": {}})
     import extras
     data["extras"] = (extras.load_demo([s["t"] for s in data["stocks"]], idx) if a.demo
                       else extras.load_live({s["t"] for s in data["stocks"]}, idx))

@@ -195,15 +195,19 @@
       <div class="btns"><button class="btn" data-copy="etf-csv">Copy CSV</button><button class="btn" data-copy="etf-tv">Copy for TradingView</button></div>
     </div>
     <div class="ctrls">
-      <div class="seg" id="etf-view" role="group" aria-label="View"><button data-v="grp" aria-pressed="true">By group</button><button data-v="rank" aria-pressed="false">Ranked</button></div>
+      <div class="seg" id="etf-view" role="group" aria-label="View"><button data-v="grp" aria-pressed="true">By group</button><button data-v="rank" aria-pressed="false">Ranked</button><button data-v="hold" aria-pressed="false">Stocks by RS</button></div>
       <label class="f">Period<select id="etf-per"><option value="c1">1 day</option><option value="r5">1 week</option><option value="r20" selected>1 month</option><option value="r63">3 months</option><option value="r126">6 months</option><option value="ytd">Year to date</option><option value="rs">RS rating</option></select></label>
+      <label class="f" id="etf-minrs-l" hidden>Show stocks with RS at least<select id="etf-minrs"><option value="0" selected>Any</option><option value="50">50</option><option value="70">70</option><option value="80">80</option><option value="90">90</option></select></label>
+      <label class="chk" id="etf-open-l" hidden><input type="checkbox" id="etf-open"> Open all</label>
     </div>
+    <div class="legend" id="etf-legend" hidden style="margin:0 0 10px"><span><i style="background:var(--g52)"></i>52-week high today</span><span><i style="background:var(--g6)"></i>6-month high</span><span><i style="background:var(--g3)"></i>3-month high</span><span><i style="background:var(--g1)"></i>1-month high</span><span><i style="background:var(--g0)"></i>No fresh high</span><span>Number on each chip = RS rating</span></div>
     <div id="etf-body"></div>
     <textarea class="copybox" readonly aria-label="Copied text"></textarea>
     <div class="how"><b>How to read this</b><ul>
       <li><b>Start with SPY and QQQ:</b> they are the market. An ETF doing better than SPY ("vs SPY" above zero) is a leader; below zero is a laggard.</li>
       <li><b>Trend dots:</b> the three dots show whether the ETF is above its 20, 50 and 200-day averages. Three green is a strong uptrend; three red is a downtrend.</li>
       <li><b>Find the theme, then the stock:</b> when an industry ETF (for example SMH for chips) leads over 1 and 3 months, open that industry in the groups below and look for its stocks with RS 80+.</li>
+      <li><b>Stocks by RS:</b> each ETF's stocks, strongest RS first, coloured by the freshest high made today. The best ideas are dark chips with high RS inside the top-ranked ETFs. Funds marked "top 10" only publish their 10 biggest holdings for free.</li>
       <li><b>Defensive tell:</b> gold, Treasuries (TLT), utilities and staples leading together often means investors are nervous.</li>
     </ul></div>
   </div>
