@@ -164,9 +164,10 @@ V.hist = () => {
 
   // ---- calendar
   const t0 = todayStr(), lim = 28;
-  const ev = [...(window.NYSE_HOLIDAYS ?? []).map(([d, t]) => ({d, t, k: 'h'})), ...((X().econ ?? []).map(e => ({d: e.d, t: e.ev, k: 'e'})))]
-    .filter(e => daysTo(e.d) >= 0 && daysTo(e.d) <= lim).sort((a, b) => a.d.localeCompare(b.d));
-  $('#h-cal').innerHTML = ev.length ? ev.map(e => `<li class="${daysTo(e.d) <= 3 ? 'soon' : ''}"><time>${esc(dShort(e.d))}</time><span>${esc(e.t)}<small>${e.k === 'h' ? 'NYSE schedule' : 'US economic data'}${(D.extras?.sources?.econ ?? '').startsWith('demo') && e.k === 'e' ? ' (sample)' : ''}</small></span></li>`).join('') : '<li><span></span><span>Nothing scheduled.</span></li>';
+  const {upcoming, impTag} = B(), seen = new Set();
+  const ev = [...(window.NYSE_HOLIDAYS ?? []).map(([d, t]) => ({d, t, k: 'h'})), ...upcoming(20).map(e => ({d: e.d, t: e.ev, k: 'e', imp: e.imp}))]
+    .filter(e => daysTo(e.d) >= 0 && daysTo(e.d) <= lim && !seen.has(e.d + e.t) && seen.add(e.d + e.t)).sort((a, b) => a.d.localeCompare(b.d));
+  $('#h-cal').innerHTML = ev.length ? ev.map(e => `<li class="${e.imp === 'High' ? 'hi' : ''}"><time>${esc(dShort(e.d))}</time><span>${esc(e.t)} ${impTag(e.imp)}<small>${e.k === 'h' ? 'NYSE schedule' : /FOMC|Fed/.test(e.t) ? 'Federal Reserve' : 'US economic data'}${(D.extras?.sources?.econ ?? '').startsWith('demo') && e.k === 'e' && !/Fed/.test(e.t) ? ' (sample date)' : ''}</small></span></li>`).join('') : '<li><span></span><span>Nothing scheduled.</span></li>';
 
   // ---- what changed in the last 5 sessions
   const ch = [];

@@ -1,0 +1,88 @@
+{
+/* Today's trade ideas: a rule-based swing-trading screen.
+   1. The market verdict sets how many trades and how much risk.
+   2. Candidates: RS 80+, above 50 and 200-day, within 15% of the 52-week high, liquid, not extended,
+      in a strong industry group, no earnings within a week.
+   3. Each gets a setup (tight-base breakout or pullback to the 20-day), a buy-stop entry, a stop,
+      2R/3R targets and a share count from the position sizer's account settings. */
+const B = () => window.BP;
+const $ = s => document.querySelector(s);
+const PLAY = {
+  Favourable: {n: 5, risk: 1.0, txt: 'Conditions are healthy: take up to 5 trades at normal size.'},
+  Selective: {n: 3, risk: 0.5, txt: 'Signals are mixed: take only the best 3, at half size.'},
+  Defensive: {n: 2, risk: 0.25, txt: 'Market is weak: treat these as a watchlist. Take at most 2, at quarter size, and only if they trigger on strong volume.'},
+};
+
+function plan(s) {
+  const p = s.pl, rng = (p.hi10 - p.lo10) / s.px;
+  const tight = s.sd === 'tight' || s.sw || rng <= 0.10;
+  const pull = s.sd === 'pullback' || (s.r5 < 0 && Math.abs(s.px / p.m20 - 1) <= 0.03 && s.r63 >= 15);
+  let type, entry, stop, why;
+  if (tight) {
+    type = s.sw ? '3 weeks tight breakout' : 'Tight-base breakout';
+    entry = p.hi10 * 1.002;                                   // just above the 10-day high
+    stop = Math.max(p.lo10 * 0.995, entry - 2 * p.atr);       // under the base, at most 2 ATR away
+    why = `10-day range only ${(100 * rng).toFixed(1)}%${p.vdu < 0.8 ? ', volume drying up' : ''}`;
+  } else if (pull) {
+    type = 'Pullback to 20-day';
+    entry = p.hi * 1.002;                                     // buy when it turns up through today's high
+    stop = Math.min(p.lo5, p.m20 - 0.5 * p.atr) * 0.995;      // under the recent low / 20-day average
+    why = `strong 3-month trend (+${s.r63.toFixed(0)}%), resting at its 20-day average`;
+  } else return null;
+  const risk = 100 * (entry - stop) / entry;
+  if (!(risk >= 1.5 && risk <= 8)) return null;
+  const R = entry - stop;
+  return {type, entry, stop, risk, t1: entry + 2 * R, t2: entry + 3 * R, why};
+}
+
+window.BPIdeas = () => {
+  const {D, S, esc, fmt, tv, sig, upcoming, whenTxt, dWk, rsBadge} = B(), G = sig();
+  const box = $('#ideas-list'); if (!box || !G) return;
+  const play = PLAY[G.env[0]] ?? PLAY.Selective;
+  const groups = D.rotation?.groups ?? [], gRank = new Map(groups.map(g => [g.g, g.rank])), nG = groups.length || 1;
+  const acct = +$('#sz-acct').value || 0, capP = +$('#sz-cap').value || 100;
+  const soonEarn = [], cands = [];
+  for (const s of S) {
+    if (!s.pl || s.rs == null || s.rs < 80 || !s.a50 || !s.a200 || s.px < 10 || (s.dv ?? 0) < 20 || s.d52 > 15) continue;
+    const ext = s.px > s.pl.m50 * 1.25 || s.px - s.pl.m20 > 2.5 * s.pl.atr;
+    if (ext) continue;
+    const gr = gRank.get(s.ind) ?? nG, gp = 100 * (1 - (gr - 1) / nG);
+    if (gp < 50) continue;                                    // top half of industry groups only
+    const pl = plan(s); if (!pl) continue;
+    if (s.ed != null && s.ed >= 0 && s.ed <= 7) { soonEarn.push(s); continue; }
+    const score = 0.4 * s.rs + 0.3 * gp + 0.2 * (100 - pl.risk * 10) + (s.pl.vdu < 0.8 ? 10 : 0);
+    cands.push({s, pl, gr, score});
+  }
+  cands.sort((a, b) => b.score - a.score);
+  const per = {}, picks = [], next = [];
+  for (const c of cands) { if ((per[c.s.ind] ?? 0) >= 2) continue; per[c.s.ind] = (per[c.s.ind] ?? 0) + 1; (picks.length < play.n ? picks : next).push(c); }
+  const ev = upcoming(2).filter(e => e.imp === 'High');
+  $('#ideas-play').innerHTML = `<b>${esc(G.env[0])} market.</b> ${esc(play.txt)} Risk per trade: <b>${play.risk}%</b> of the account.` +
+    (ev.length ? ` <b>Event risk:</b> ${ev.map(e => `${esc(e.ev)} ${esc(whenTxt(e.d))}`).join(', ')}. Consider waiting until after the release to enter.` : '');
+  const $$m = v => '$' + Number(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const $$0 = v => '$' + Math.round(v).toLocaleString('en-US');
+  box.innerHTML = picks.length ? picks.map((c, i) => {
+    const {s, pl} = c, riskD = acct * play.risk / 100, sh = Math.max(0, Math.min(Math.floor(riskD / (pl.entry - pl.stop)), Math.floor(acct * capP / 100 / pl.entry)));
+    return `<article class="idea">
+      <header><span class="rank">${i + 1}</span><a href="${tv(s.t)}" target="_blank" rel="noopener"><b>${esc(s.t)}</b></a> ${rsBadge(s.rs)}<span class="itype">${esc(pl.type)}</span></header>
+      <p class="iname">${esc(s.n)} · ${esc(s.ind)} (group #${c.gr})</p>
+      <dl class="ilv"><div><dt>Buy above</dt><dd>${$$m(pl.entry)}</dd></div><div><dt>Stop</dt><dd class="neg">${$$m(pl.stop)} <small>(−${fmt(pl.risk, 1)}%)</small></dd></div>
+        <div><dt>Target 1 (2R)</dt><dd class="pos">${$$m(pl.t1)}</dd></div><div><dt>Target 2 (3R)</dt><dd class="pos">${$$m(pl.t2)}</dd></div></dl>
+      <p class="iwhy">Why: RS ${s.rs}, group ranked #${c.gr} of ${nG}, ${fmt(s.d52, 1)}% off its 52-week high, ${esc(pl.why)}.</p>
+      <p class="ish">${sh ? `<span>${sh} shares (${$$0(sh * pl.entry)}) risks ${$$0(sh * (pl.entry - pl.stop))} on a ${$$0(acct)} account.</span>` : '<span>Set your account size in the position sizer.</span>'}
+        <button class="btn sm" data-size="${pl.entry.toFixed(2)},${pl.stop.toFixed(2)},${play.risk}">Size it</button></p>
+    </article>`; }).join('')
+    : `<div class="empty">No stock passes every rule today. That is a signal too: on days like this, most swing traders stay patient and wait.</div>`;
+  $('#ideas-next').innerHTML = next.length ? next.slice(0, 8).map(c => `<a class="chip" href="${tv(c.s.t)}" target="_blank" rel="noopener" title="${esc(c.pl.type)} · buy above ${$$m(c.pl.entry)}, stop ${$$m(c.pl.stop)}">${esc(c.s.t)}</a>`).join('') : '<span class="note">None.</span>';
+  $('#ideas-earn').innerHTML = soonEarn.length ? soonEarn.slice(0, 12).map(s => `<a class="chip" href="${tv(s.t)}" target="_blank" rel="noopener" title="Earnings ${esc(dWk(s.e))}">${esc(s.t)} <small>${esc(dWk(s.e))}</small></a>`).join('') : '<span class="note">None.</span>';
+  window.BPIdeasSummary = {n: picks.length, max: play.n, top: picks.slice(0, 3).map(c => c.s.t), env: G.env[0]};
+};
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-size]'); if (!b) return;
+  const [en, st, rk] = b.dataset.size.split(',');
+  $('#sz-entry').value = en; $('#sz-stop').value = st; $('#sz-risk').value = rk;
+  $('#sz-stop').dispatchEvent(new Event('input', {bubbles: true}));
+  B().goTo('sizer');
+});
+}

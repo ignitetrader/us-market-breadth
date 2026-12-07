@@ -105,31 +105,60 @@ def earnings_nasdaq(tickers: set[str], days: int = 21) -> list[dict] | None:
 # --------------------------------------------------------------------------
 # Economic calendar (FRED release dates, free key)
 # --------------------------------------------------------------------------
-MAJOR_RELEASES = [  # (substring of FRED release name, label shown, why it matters)
-    ("Consumer Price Index", "CPI inflation", "Inflation surprise moves rate expectations"),
-    ("Employment Situation", "Jobs report (payrolls)", "Biggest monthly data point for the economy"),
-    ("Producer Price Index", "PPI inflation", "Pipeline inflation"),
-    ("Gross Domestic Product", "GDP", "Economic growth"),
-    ("Personal Income and Outlays", "PCE inflation", "The Fed's preferred inflation gauge"),
-    ("Advance Monthly Sales for Retail", "Retail sales", "Consumer spending"),
-    ("Job Openings and Labor Turnover", "JOLTS job openings", "Labour demand"),
-    ("FOMC", "Fed rate decision (FOMC)", "Interest-rate decision; often the most volatile day of the month"),
+# FRED lists every date a release's data is *updated*, not scheduled meetings. Some releases
+# (e.g. the FOMC target-range series) update daily, so we match exact release names only and
+# take Fed decision dates from the Fed's official calendar instead.
+# Source: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (update once a year).
+MAJOR_RELEASES = [  # (exact FRED release name, label shown, why it matters, impact)
+    ("Consumer Price Index", "CPI inflation", "Inflation surprise moves rate expectations", "High"),
+    ("Employment Situation", "Jobs report (payrolls)", "Biggest monthly data point for the economy", "High"),
+    ("Personal Income and Outlays", "PCE inflation", "The Fed's preferred inflation gauge", "High"),
+    ("Producer Price Index", "PPI inflation", "Pipeline inflation", "Medium"),
+    ("Gross Domestic Product", "GDP", "Economic growth", "Medium"),
+    ("Advance Monthly Sales for Retail and Food Services", "Retail sales", "Consumer spending", "Medium"),
+    ("Job Openings and Labor Turnover Survey", "JOLTS job openings", "Labour demand", "Medium"),
 ]
+FOMC_WHY = "Interest-rate decision at 2:00 pm ET, press conference 2:30 pm; often the most volatile day of the month"
+# Decision day = second day of each two-day meeting.
+FOMC_DECISIONS = [
+    "2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09",
+    "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-11-17",
+]
+FOMC_OTHER = [("2027-10-27", "Fed strategy meeting (no rate decision)", "Policy-framework review; no decision announced", "Medium")]
 
 
-def econ_fred(key: str, days: int = 30) -> list[dict] | None:
+def fomc_events(days: int = 45) -> list[dict]:
+    today, end = dt.date.today(), dt.date.today() + dt.timedelta(days=days)
+    out = [{"d": d, "ev": "Fed rate decision (FOMC)", "why": FOMC_WHY, "imp": "High"} for d in FOMC_DECISIONS]
+    out += [{"d": d, "ev": e, "why": w, "imp": i} for d, e, w, i in FOMC_OTHER]
+    return [e for e in out if str(today) <= e["d"] <= str(end)]
+
+
+def merge_events(*lists) -> list[dict]:
+    """One row per event: drop exact repeats and the same event again within 5 days."""
+    out, last = [], {}
+    for e in sorted((e for l in lists if l for e in l), key=lambda x: (x["d"], x["ev"])):
+        prev = last.get(e["ev"])
+        if prev and (dt.date.fromisoformat(e["d"]) - dt.date.fromisoformat(prev)).days < 5:
+            continue
+        last[e["ev"]] = e["d"]
+        out.append(e)
+    return out
+
+
+def econ_fred(key: str, days: int = 45) -> list[dict] | None:
     today = dt.date.today()
     url = ("https://api.stlouisfed.org/fred/releases/dates"
            f"?api_key={key}&file_type=json&realtime_start={today}&realtime_end={today + dt.timedelta(days=days)}"
            "&include_release_dates_with_no_data=true&order_by=release_date&sort_order=asc&limit=1000")
-    out, seen = [], set()
+    names = {n.lower(): (lbl, why, imp) for n, lbl, why, imp in MAJOR_RELEASES}
+    out = []
     for r in _get(url).json().get("release_dates", []):
-        name, d = r.get("release_name", ""), r.get("date")
-        for sub, label, why in MAJOR_RELEASES:
-            if sub.lower() in name.lower() and d and d >= str(today) and (label, d) not in seen:
-                seen.add((label, d))
-                out.append({"d": d, "ev": label, "why": why})
-    return out
+        name, d = (r.get("release_name") or "").strip().lower(), r.get("date")
+        if name in names and d and d >= str(today):
+            lbl, why, imp = names[name]
+            out.append({"d": d, "ev": lbl, "why": why, "imp": imp})
+    return merge_events(out)
 
 
 # --------------------------------------------------------------------------
@@ -181,10 +210,10 @@ def load_live(tickers: set[str], idx_frames: dict[str, pd.DataFrame]) -> dict:
     return {
         "dist": {s: safe(f"distribution {s}", distribution_days, idx_frames.get(s)) for s in ("^GSPC", "^IXIC")},
         "earnings": earn,
-        "econ": safe("economic calendar (fred)", econ_fred, rk) if rk else None,
+        "econ": merge_events(fomc_events(), safe("economic calendar (fred)", econ_fred, rk) if rk else None),
         "news": safe("news (finnhub)", news_finnhub, fk) if fk else None,
         "putcall": safe("put/call (cboe)", put_call_cboe),
-        "sources": {"earnings": "Finnhub" if fk else "Nasdaq public calendar", "econ": "FRED" if rk else None,
+        "sources": {"earnings": "Finnhub" if fk else "Nasdaq public calendar", "econ": "FRED + Fed calendar" if rk else "Fed calendar only (add FRED key for data releases)",
                     "news": "Finnhub" if fk else None},
     }
 
@@ -192,15 +221,15 @@ def load_live(tickers: set[str], idx_frames: dict[str, pd.DataFrame]) -> dict:
 def load_demo(tickers: list[str], idx_frames: dict[str, pd.DataFrame], seed: int = 5) -> dict:
     rng = np.random.default_rng(seed)
     today = dt.date.today()
-    bdays = [today + dt.timedelta(days=i) for i in range(1, 22) if (today + dt.timedelta(days=i)).weekday() < 5]
+    bdays = [today + dt.timedelta(days=i) for i in range(1, 22) if (today + dt.timedelta(days=i)).weekday() < 5
+             and ((today + dt.timedelta(days=i)).month, (today + dt.timedelta(days=i)).day) not in {(1, 1), (7, 4), (12, 25)}]
     pick = rng.choice(tickers, size=min(60, len(tickers)), replace=False)
     earn = sorted([{"t": str(t), "d": str(bdays[rng.integers(len(bdays))]),
                     "when": str(rng.choice(["before open", "after close"])), "eps": round(float(rng.uniform(0.2, 3)), 2)}
                    for t in pick], key=lambda x: (x["d"], x["t"]))
-    ev = [("CPI inflation", "Inflation surprise moves rate expectations"), ("Jobs report (payrolls)", "Biggest monthly data point for the economy"),
-          ("Fed rate decision (FOMC)", "Interest-rate decision; often the most volatile day of the month"),
-          ("Retail sales", "Consumer spending"), ("PPI inflation", "Pipeline inflation"), ("PCE inflation", "The Fed's preferred inflation gauge")]
-    econ = sorted([{"d": str(bdays[min(len(bdays) - 1, 2 + 3 * i)]), "ev": e, "why": w} for i, (e, w) in enumerate(ev)], key=lambda x: x["d"])
+    ev = [(e, w, i) for _, e, w, i in MAJOR_RELEASES]
+    econ = merge_events(fomc_events(), [{"d": str(bdays[min(len(bdays) - 1, 1 + 2 * i)]), "ev": e, "why": w, "imp": imp}
+                                        for i, (e, w, imp) in enumerate(ev)])
     return {
         "dist": {s: distribution_days(idx_frames.get(s)) for s in ("^GSPC", "^IXIC")},
         "earnings": earn, "econ": econ, "news": None,

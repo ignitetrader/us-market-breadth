@@ -378,6 +378,15 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     a20s = last > close.iloc[-20:].mean()
     import views
     setup = views.setups(close, high, low)
+    # trade-plan levels (only stored for candidates, to keep the file small)
+    prev_c = close.shift(1)
+    tr = pd.concat([high - low, (high - prev_c).abs(), (low - prev_c).abs()]).groupby(level=0).max().reindex(close.index)
+    atr14 = tr.iloc[-14:].mean()
+    hi10, lo10, lo5 = high.iloc[-10:].max(), low.iloc[-10:].min(), low.iloc[-5:].min()
+    ma20 = close.iloc[-20:].mean()
+    vdu = vol.iloc[-5:].mean() / vol.iloc[-50:].mean()
+    vtd = vol.iloc[-1] / vol.iloc[-50:].mean()
+    r2 = lambda v: None if pd.isna(v) else round(float(v), 2)  # noqa: E731
 
     stocks = []
     for t in close.columns:
@@ -407,6 +416,10 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             "rs": None if pd.isna(rs[t]) else int(rs[t]),
             "a50": bool(last[t] > ma50[t]), "a200": bool(last[t] > ma200[t]),
         })
+        if (pd.notna(rs[t]) and rs[t] >= 60 and last[t] > ma50[t]) or t in setup:
+            stocks[-1]["pl"] = {"hi": r2(high.iloc[-1][t]), "lo": r2(low.iloc[-1][t]), "hi10": r2(hi10[t]), "lo10": r2(lo10[t]),
+                                "lo5": r2(lo5[t]), "atr": r2(atr14[t]), "m20": r2(ma20[t]), "m50": r2(ma50[t]),
+                                "vdu": r2(vdu[t]), "vtd": r2(vtd[t])}
 
     rot = views.group_scores(close, high, meta["industry"])
     rot["tiers"] = views.cap_tiers(close, vol, meta["cap"] if "cap" in meta else pd.Series(dtype=float))

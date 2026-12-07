@@ -6,7 +6,8 @@ A free, static website that tracks how many US stocks are joining the market's m
 
 A switch at the top of the page toggles between:
 
-* **Overview**: the full breadth dashboard (verdict, breadth score, indexes, events, participation, highs vs lows, A/D line, sectors, ETFs, industry groups, RS rating, scanners, position sizer).
+* **Overview**: today's decision (exposure + eight checks), trade ideas, breadth score, indexes, events, participation, highs vs lows, sectors, ETFs, industry groups, a stock screener (RS leaders / near highs / momentum presets), position sizer. Advanced items (A/D line, McClellan, 60-session heatmap, put/call) appear when "Show advanced metrics" is ticked.
+* Each item is shown in one tab only; the other tabs link to it.
 * **Sector rotation**: a plain-language read, the top 7 industry groups (0-100 score, rank change, weeks in the top 7, leaders, setups, support), fresh highs vs lows, a session heatmap, money flow by company size (mega/large/mid/small cap, points out of 24), the strongest stocks in each top group, daily setups (tight / pullback), weekly "3 weeks tight" setups, and every group ranked.
 * **Breadth history**: today's readings compared with every session in the history (percentiles), a 4-week calendar (NYSE holidays + US data releases), what changed in the last 5 sessions, long-range charts (6M/1Y/3Y/All), sectors with their strongest stocks, the last 30 days, commodities/bonds/dollar/bitcoin trends, and CSV downloads.
 
@@ -36,7 +37,8 @@ A switch at the top of the page toggles between:
 | Distribution days (S&P 500, Nasdaq) | Computed from index price + volume (Yahoo) | No | Always on |
 | Earnings dates | Finnhub earnings calendar; falls back to Nasdaq's public calendar | Free Finnhub key recommended | Sign up at finnhub.io, add secret `FINNHUB_KEY` |
 | Market news | Finnhub general news | Free Finnhub key | Same `FINNHUB_KEY` |
-| Economic calendar (CPI, jobs, GDP, PCE, PPI, retail sales, JOLTS, FOMC) | FRED release dates (St. Louis Fed) | Free FRED key | Request a key at fredaccount.stlouisfed.org, add secret `FRED_KEY` |
+| Economic calendar (CPI, jobs, GDP, PCE, PPI, retail sales, JOLTS) | FRED release dates (St. Louis Fed), exact release names only | Free FRED key | Request a key at fredaccount.stlouisfed.org, add secret `FRED_KEY` |
+| Fed rate decisions (FOMC) | Official Fed meeting calendar, built into `pipeline/extras.py` (`FOMC_DECISIONS`) | None | Update the list once a year from federalreserve.gov/monetarypolicy/fomccalendars.htm |
 | Put/call ratios | Cboe daily market statistics page | No (unofficial, may break) | Always on |
 
 Add keys under **Settings > Secrets and variables > Actions > New repository secret**. Locally, run `export FINNHUB_KEY=... FRED_KEY=...` before `build_data.py`. Keys stay in the data job and never reach the browser.
@@ -119,6 +121,8 @@ site/index.html             page structure
 site/styles.css             design (light and dark follow the system setting)
 site/app.js                 overview view: charts, tables, filters, exports, position sizer
 site/views.js               sector rotation and breadth history views
+site/decide.js              decision box, section takeaways, "data as of" stamps, advanced toggle
+site/ideas.js               "Today's trade ideas": rule-based swing setups with entry, stop, targets and size
 site/data/us.json           generated data (demo data until the job runs)
 .github/workflows/update-data.yml
 ```

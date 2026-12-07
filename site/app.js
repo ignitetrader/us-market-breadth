@@ -168,7 +168,8 @@ function todayHL() {
 }
 
 /* ---------- verdict: rule-based signals ---------- */
-const SIGC = {good: 'var(--up)', warn: '#e0a100', bad: 'var(--dn)'};
+const SIGC = {good: 'var(--up)', warn: 'var(--neu)', bad: 'var(--dn)'};
+let SIG = null;
 const idx = sym => (D.indices ?? []).find(i => i.sym === sym);
 function signals() {
   const L = H.at(-1), W = H.at(-6) ?? H[0], P = H.at(-2) ?? L, out = [];
@@ -200,8 +201,9 @@ function signals() {
     `${fmt(vix.last)}: ${vix.last < 15 ? 'calm' : vix.last < 25 ? 'normal' : vix.last < 30 ? 'stressed' : 'panic'}.`);
   const pts = out.reduce((a, o) => a + (o.lvl === 'good' ? 2 : o.lvl === 'warn' ? 1 : 0), 0) / out.length;
   const env = pts >= 1.5 ? ['Favourable', 'var(--up)', 'Most checks are healthy. In conditions like this, traders typically act on breakouts from strong stocks with normal position sizes.']
-    : pts >= 0.9 ? ['Selective', '#c98a00', 'Signals are mixed. Traders typically trade smaller, stick to stocks with RS 80+ in leading groups, and take profits sooner.']
+    : pts >= 0.9 ? ['Selective', 'var(--neu-d)', 'Signals are mixed. Traders typically trade smaller, stick to stocks with RS 80+ in leading groups, and take profits sooner.']
     : ['Defensive', 'var(--dn)', 'Most checks are weak. Traders typically protect capital: fewer new buys, tighter stops, more cash until breadth improves.'];
+  SIG = {out, pts, env};
   const e = $('#env'); e.textContent = env[0]; e.style.background = env[1];
   $('#env-text').textContent = env[2] + ' Education, not advice.';
   $('#signals').innerHTML = out.map(o => `<li><i style="background:${SIGC[o.lvl]}"></i><b>${esc(o.name)}</b><span>${esc(o.text)}</span></li>`).join('');
@@ -380,13 +382,34 @@ function attachEarnings() {
   for (const e of X().earnings ?? []) if (!m[e.t] || e.d < m[e.t].d) m[e.t] = e;
   for (const s of S) { const e = m[s.t]; s.e = e?.d ?? null; s.ed = e ? daysTo(e.d) : null; s.ew = e?.when ?? ''; }
 }
+/* trading-day helpers for the calendar */
+const isHoliday = d => (window.NYSE_HOLIDAYS ?? []).some(h => h[0] === d && /closed/i.test(h[1]));
+const isoD = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+function tradingDaysAhead(n) {  // list of the next n trading days, today included if it is one
+  const out = [], d = parseD(todayStr());
+  while (out.length < n) { const s = isoD(d); if (d.getDay() > 0 && d.getDay() < 6 && !isHoliday(s)) out.push(s); d.setDate(d.getDate() + 1); }
+  return out;
+}
+const tdTo = s => { const t = tradingDaysAhead(40); const i = t.indexOf(s); return i < 0 ? null : i; };
+const dWk = s => parseD(s).toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'});
+const impTag = i => i ? `<span class="imp ${i === 'High' ? 'hi' : ''}">${esc(i)}</span>` : '';
+const whenTxt = s => { const k = tdTo(s); return k === 0 ? 'today' : k === 1 ? 'next trading day' : k != null ? `in ${k} trading days` : `in ${daysTo(s)} days`; };
+function upcoming(n = 10) {  // one row per event, next n trading days
+  const last = tradingDaysAhead(n).at(-1), seen = new Set();
+  return (X().econ ?? []).filter(e => daysTo(e.d) >= 0 && e.d <= last)
+    .filter(e => { const k = e.d + '|' + e.ev; if (seen.has(k)) return false; seen.add(k); return true; })
+    .map(e => ({...e, imp: e.imp ?? (/FOMC|CPI|Jobs|PCE/.test(e.ev) ? 'High' : 'Medium')}))
+    .sort((a, b) => a.d.localeCompare(b.d) || (a.imp === 'High' ? -1 : 1));
+}
 function events() {
-  const ec = (X().econ ?? []).filter(e => daysTo(e.d) >= 0);
-  $('#econ').innerHTML = ec.length ? ec.map(e => `<li class="${daysTo(e.d) <= 3 ? 'soon' : ''}"><time>${esc(dShort(e.d))}</time><span>${esc(e.ev)}<small>${esc(e.why)} · ${daysTo(e.d) === 0 ? 'today' : `in ${daysTo(e.d)} days`}</small></span></li>`).join('')
-    : `<li><span></span><span>No calendar loaded. Add a free FRED API key (FRED_KEY) to the data job to show CPI, jobs, GDP, PCE and Fed dates.</span></li>`;
-  if (ec.length && (D.extras?.sources?.econ ?? '').startsWith('demo')) $('#econ').insertAdjacentHTML('beforeend', '<li><span></span><span class="note">Sample schedule for the demo. Real dates come from FRED.</span></li>');
-  const nx = ec[0];
-  $('#econ-title').textContent = nx ? `Next big event: ${nx.ev}, ${dShort(nx.d)}` : 'Economic calendar';
+  const ec = upcoming(), lastTd = tradingDaysAhead(10).at(-1);
+  const hol = (window.NYSE_HOLIDAYS ?? []).filter(([d]) => daysTo(d) >= 0 && d <= lastTd).map(([d, t]) => ({d, ev: t, why: 'NYSE schedule', hol: true}));
+  const rows = [...ec, ...hol].sort((a, b) => a.d.localeCompare(b.d));
+  $('#econ').innerHTML = rows.length ? rows.map(e => `<li class="${e.imp === 'High' ? 'hi' : ''}${e.hol ? ' hol' : ''}"><time>${esc(dWk(e.d))}</time><span>${esc(e.ev)} ${impTag(e.imp)}<small>${esc(e.why)}${e.hol ? '' : ' · ' + whenTxt(e.d)}</small></span></li>`).join('')
+    : `<li><span></span><span>No Fed decisions or major US data in the next 10 trading days.</span></li>`;
+  if (ec.length && (D.extras?.sources?.econ ?? '').startsWith('demo')) $('#econ').insertAdjacentHTML('beforeend', '<li><span></span><span class="note">Sample data-release dates for the demo. Fed dates are the real schedule; live releases come from FRED.</span></li>');
+  const nx = ec.find(e => e.imp === 'High') ?? ec[0];
+  $('#econ-title').textContent = nx ? `Next big event: ${nx.ev}, ${dWk(nx.d)}` : 'Economic calendar';
   const byDay = {};
   for (const s of S) if (s.e && s.ed >= 0) (byDay[s.e] ??= []).push(s);
   const days = Object.keys(byDay).sort();
@@ -398,12 +421,12 @@ function events() {
 function idxExtras() {
   const dd = X().dist ?? {}, pc = X().putcall;
   const ddTxt = n => n == null ? '–' : n <= 3 ? 'normal' : n <= 5 ? 'caution' : 'heavy selling';
-  const box = (lbl, v, note, cls) => `<div class="rd"><span>${esc(lbl)}</span><b>${esc(v)}</b><em class="${cls}">${esc(note)}</em></div>`;
+  const box = (lbl, v, note, cls, w = '') => `<div class="rd ${w}"><span>${esc(lbl)}</span><b>${esc(v)}</b><em class="${cls}">${esc(note)}</em></div>`;
   $('#idx-extra').innerHTML =
     box('S&P 500 distribution days', dd['^GSPC']?.count ?? '–', `last 25 sessions: ${ddTxt(dd['^GSPC']?.count)}`, dd['^GSPC']?.count > 5 ? 'neg' : dd['^GSPC']?.count <= 3 ? 'pos' : '') +
     box('Nasdaq distribution days', dd['^IXIC']?.count ?? '–', `last 25 sessions: ${ddTxt(dd['^IXIC']?.count)}`, dd['^IXIC']?.count > 5 ? 'neg' : dd['^IXIC']?.count <= 3 ? 'pos' : '') +
-    box('Equity put/call', pc?.equity != null ? fmt(pc.equity, 2) : '–', pc?.equity == null ? 'not available' : pc.equity > 0.8 ? 'fearful (often near lows)' : pc.equity < 0.45 ? 'complacent' : 'normal', '') +
-    box('Total put/call', pc?.total != null ? fmt(pc.total, 2) : '–', pc?.total == null ? 'not available' : pc.total > 1.1 ? 'fearful' : pc.total < 0.75 ? 'complacent' : 'normal', '');
+    box('Equity put/call', pc?.equity != null ? fmt(pc.equity, 2) : '–', pc?.equity == null ? 'not available' : pc.equity > 0.8 ? 'fearful (often near lows)' : pc.equity < 0.45 ? 'complacent' : 'normal', '', 'adv') +
+    box('Total put/call', pc?.total != null ? fmt(pc.total, 2) : '–', pc?.total == null ? 'not available' : pc.total > 1.1 ? 'fearful' : pc.total < 0.75 ? 'complacent' : 'normal', '', 'adv');
 }
 function news() {
   const n = X().news;
@@ -524,16 +547,16 @@ load().then(data => {
   $$('.secsel').forEach(s => s.innerHTML = secOpts());
   restore(); bind(); hero(); buildCharts(); setRange([63, 126, 260].includes(range) ? range : 126);
   attachEarnings(); signals(); indexes(); idxExtras(); events(); news(); sectors(); etfs(); todayHL(); leaders(); momentum(); nearHighs(); rsList(); sessionLog(); sizer();
-  window.BP = {D, S, H, $, $$, esc, fmt, sgn, pctCls, tv, chip, fresh, rsBadge, med, spark, dShort, dLong, parseD, regColor, REG, niceStep, csv, toast, daysTo, todayStr, X};
+  window.BP = {D, S, H, $, $$, esc, fmt, sgn, pctCls, tv, chip, fresh, rsBadge, med, spark, dShort, dLong, parseD, regColor, REG, niceStep, csv, toast, daysTo, todayStr, X, sig: () => SIG, upcoming, dWk, whenTxt, impTag, tradingDaysAhead, isHoliday, store};
   const views = {main: '#v-main', rot: '#v-rot', hist: '#v-hist'}, built = {main: true};
   let curView = 'main';
-  const secsOf = v => [...$(views[v]).children].filter(e => e.tagName === 'SECTION');
+  const secsOf = v => [...$(views[v]).children].filter(e => e.tagName === 'SECTION' && !e.classList.contains('gone'));
   const showSection = (v, id, scrollTo) => {
     const secs = secsOf(v);
     if (id !== 'all' && !secs.some(x => x.id === id)) id = secs[0].id;
     secs.forEach(x => x.classList.toggle('off', id !== 'all' && x.id !== id));
     $$(`.side nav[data-for="${v}"] a`).forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + id));
-    const links = $$(`.side nav[data-for="${v}"] a:not(.all)`).filter(a => !a.dataset.goto), act = links.find(a => a.getAttribute('href') === '#' + id);
+    const links = $$(`.side nav[data-for="${v}"] a:not(.all)`).filter(a => !a.dataset.goto && !(a.classList.contains('adv') && !document.body.classList.contains('adv-on'))), act = links.find(a => a.getAttribute('href') === '#' + id);
     if (act) $('#side').scrollLeft = act.offsetLeft - 40;
     const i = links.indexOf(act), pv = links[i - 1], nx = links[i + 1];
     $('#secnav').innerHTML = id === 'all' || !act ? '' : `${pv ? `<a class="btn" href="${pv.getAttribute('href')}">&larr; ${esc(pv.textContent)}</a>` : '<span></span>'}${nx ? `<a class="btn" href="${nx.getAttribute('href')}">${esc(nx.textContent)} &rarr;</a>` : ''}`;
@@ -545,7 +568,7 @@ load().then(data => {
   const setView = (v, sec, scrollTo) => {
     if (!views[v]) v = 'main';
     curView = v;
-    if (!built[v]) { built[v] = true; try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } }
+    if (!built[v]) { built[v] = true; try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } try { window.BPTake?.(v); } catch (e) { console.error(e); } }
     for (const [k, sel] of Object.entries(views)) $(sel).hidden = k !== v;
     $$('.side nav').forEach(n => n.hidden = n.dataset.for !== v);
     $$('#viewsw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
@@ -558,9 +581,21 @@ load().then(data => {
     const el = document.getElementById(id); if (!el) return false;
     const v = Object.keys(views).find(k => el.closest(views[k])); if (!v) return false;
     const sec = el.closest('main > section');
+    const pane = el.closest('.scr-pane'); if (pane) window.BPScr?.(pane.dataset.p);
+    if (el.closest('.adv') && !document.body.classList.contains('adv-on')) setAdv(true);
     setView(v, sec.id, el !== sec ? el : null);
     return true;
   };
+  const setAdv = on => {
+    document.body.classList.toggle('adv-on', on); $('#adv-on').checked = on; store.set('adv', on);
+    const cur = $(`${views[curView]} > section:not(.off)`);
+    if (!on && cur?.classList.contains('adv') && secsOf(curView).filter(x => !x.classList.contains('off')).length === 1) showSection(curView, secsOf(curView)[0].id);
+    else if ($('#secnav').innerHTML) showSection(curView, store.get('sec.' + curView, secsOf(curView)[0].id), null);
+  };
+  document.body.classList.toggle('adv-on', !!store.get('adv', false)); $('#adv-on').checked = !!store.get('adv', false);
+  $('#adv-on').addEventListener('change', e => setAdv(e.target.checked));
+  try { window.BPClean?.(); window.BPIdeas?.(); window.BPDecide?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
+  ['#sz-acct', '#sz-cap'].forEach(q => $(q).addEventListener('change', () => { try { window.BPIdeas?.(); } catch (e) { console.error(e); } }));
   BP.setView = setView; BP.goTo = goTo;
   $$('#viewsw button').forEach(b => b.onclick = () => setView(b.dataset.view));
   document.addEventListener('click', e => {
