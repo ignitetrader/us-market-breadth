@@ -28,7 +28,7 @@
       <a href="#start">Verdict</a><a href="#ideas">Trade ideas</a><a href="#trend">Breadth score</a><a href="#indexes">Indexes</a><a href="#events">Events ahead</a><a href="#participation">Participation</a>
       <a href="#highs-lows">Highs vs lows</a><a href="#ad" class="adv">A/D line</a><a href="#sectors">Sectors</a><a href="#etfs">ETFs</a><a href="#leaders">Industry groups</a>
       <a href="#screener">Stock screener</a><a href="#sessions" class="adv">60 sessions</a>
-      <a href="#news">News</a><a href="#sizer">Position sizer</a><a href="#journal">Journal</a><a href="#glossary">Glossary</a>
+      <a href="#news">News</a><a href="#sizer">Position sizer</a><a href="#journal">Journal</a><a href="#glossary">Routine &amp; glossary</a>
       <a href="#all" class="all">All sections</a>
     </nav>
   <nav class="snav" aria-label="Sections" data-for="rot" hidden>
@@ -63,7 +63,7 @@
     <aside class="panel heavy" id="heavy">
       <div class="hv-head"><h2>Heavyweights</h2><p class="note" id="hv-sub">Stocks averaging $5B+ traded a day over the last 10 sessions: where the big money is.</p></div>
       <ol class="hv" id="hv-list"></ol>
-      <p class="note hv-key"><span class="vt good">Buy setup</span> passes the trade-idea rules · <span class="vt neu">Wait</span> strong but extended, no setup, or earnings soon · <span class="vt bad">Avoid</span> downtrend or weak RS.</p>
+      <p class="note hv-key"><span class="vt good">Buy setup</span> passes the trade-idea rules · <span class="vt short">Short / puts</span> weak stock with a short setup · <span class="vt neu">Wait</span> not ready, extended or earnings soon · <span class="vt bad">Avoid longs</span> downtrend, no short setup yet.</p>
     </aside>
     </div>
     <div class="reads" id="reads"></div>
@@ -351,6 +351,8 @@
       <details class="how"><summary>How to read this</summary><ul>
         <li><b>Group rank:</b> where the stock's industry ranks among all industry groups this week (#1 is strongest), from the same 0-100 score as Sector rotation. The arrow shows the move since last week; the small line is the group's score over 13 weeks.</li>
         <li><b>Best longs:</b> RS 80+, group in the top quarter, trend dots all green, and not more than 4 ATR above the 50-day. Big names in weak groups tend to lag even when the index rises.</li>
+        <li><b>Verdict:</b> <span class="vt good">Buy setup</span> strong stock, strong group, valid entry. <span class="vt short">Short / puts</span> weak stock (RS 40 or less, below its 50 and 200-day) in a bottom-half group with a short setup: a failed bounce into the falling 20-day average (sell below today's low) or a tight range breaking its 10-day low. It skips stocks already more than 4 ATR below the 50-day (too stretched to short) and anything with earnings within a week. <span class="vt neu">Wait</span> and <span class="vt bad">Avoid longs</span> give the reason; hover for detail.</li>
+        <li><b>Using puts instead of shorting:</b> buy puts 30 to 60 days out with a strike near the current price (about 0.50 delta). Size by premium: the total premium paid is the most you can lose, so keep it at or below your risk per trade. Exit if the stock closes above the stop, and take profits at the targets rather than holding to expiry, because time decay works against you.</li>
         <li><b>Why liquid megas:</b> tight spreads, easy to get in and out, and they move the indexes. Many swing traders keep a fixed list of these and trade them only when they set up.</li>
       </ul></details>
     </div></div>
@@ -475,7 +477,15 @@
 <!-- 15. GLOSSARY -->
 <section class="band" id="glossary" hidden>
   <div class="wrap panel">
-    <h2>Glossary</h2>
+    <h2>A daily routine with this site</h2>
+    <ol class="order routine">
+      <li><b>After the close (10 min):</b> read the <a href="#start">Verdict</a>, check <a href="#events">Events ahead</a>, then <a href="#ideas">Trade ideas</a>. Log the 1 to 3 plans in the <a href="#journal">journal</a>.</li>
+      <li><b>Before the open:</b> set price alerts at each entry. Drop any idea with earnings or a high-impact release before it triggers.</li>
+      <li><b>After the open:</b> wait about 30 minutes; act only on a break of the entry with good volume that hasn't already run 60% of its ATR. Never chase.</li>
+      <li><b>Managing:</b> staged stops, sell a third at 2R, trail the rest under the 10-day average, close the trade in the journal.</li>
+      <li><b>Sunday:</b> review the journal, <a href="#r-top">Sector rotation</a> and the <a href="#mega">liquid mega caps</a>.</li>
+    </ol>
+    <h2 style="margin-top:22px">Glossary</h2>
     <dl class="gloss">
       <dt>Breadth</dt><dd>How many stocks take part in a market move. Broad = most stocks rising; narrow = a few big stocks carry the index.</dd>
       <dt>Moving average (20d, 50d, 200d)</dt><dd>The average closing price over the last 20, 50 or 200 trading days. Price above it = uptrend on that timeframe.</dd>
@@ -489,6 +499,17 @@
       <dt>Equal weight (RSP)</dt><dd>A version of the S&amp;P 500 where every company counts the same, so it shows how the average stock is doing.</dd>
       <dt>Divergence</dt><dd>When the index and breadth point in different directions. Usually breadth turns first.</dd>
       <dt>Stop / R</dt><dd>Stop = the price where you exit a losing trade. R = the money lost if the stop is hit; profits are counted in multiples of R.</dd>
+      <dt>ATR</dt><dd>Average true range: a stock's typical daily move in dollars over 14 sessions. Used to place stops and to judge how stretched a stock is.</dd>
+      <dt>ATR over 50d</dt><dd>How many ATRs the price sits above its 50-day average. Above 4 is stretched: wait for a pause before buying.</dd>
+      <dt>ADR%</dt><dd>Average daily range (high to low) as a % of price over 20 sessions. Swing traders like 3% or more so a move can pay.</dd>
+      <dt>RVOL</dt><dd>Relative volume: today's volume divided by the 50-day average. 1.5× or more on a breakout shows real demand.</dd>
+      <dt>VARS</dt><dd>Volatility-adjusted relative strength, 1 to 99: 3-month return divided by how much the stock swings. High VARS = strong and orderly.</dd>
+      <dt>Group rank</dt><dd>Where an industry group ranks this week (#1 strongest) on a 0–100 score blending its stocks' returns, trend and new highs.</dd>
+      <dt>Distribution day</dt><dd>An index falls 0.2%+ on higher volume than the day before: a sign of big funds selling. 6+ in 25 sessions often precedes a correction.</dd>
+      <dt>Tight base / pullback</dt><dd>The two buy setups: a narrow 10-day range near highs (buy the breakout), or a strong stock dipping to its 20-day average (buy the turn up).</dd>
+      <dt>Failed bounce / breakdown</dt><dd>The two short setups: a weak stock rallying into its falling 20-day average then turning down, or a tight range breaking its 10-day low.</dd>
+      <dt>Put option</dt><dd>The right to sell 100 shares at the strike price before expiry. It gains when the stock falls; the premium paid is the most you can lose.</dd>
+      <dt>Expectancy</dt><dd>Average result per trade in R. Positive expectancy over many trades is what makes a process profitable.</dd>
     </dl>
   </div>
 </section>
@@ -635,7 +656,7 @@
   <div class="wrap panel">
     <h2>How this view works</h2>
     <dl class="gloss">
-      <dt>The universe</dt><dd>All liquid US stocks the overview uses (about 2,500 above $1B market cap, trading $20M+ a day), each counted equally.</dd>
+      <dt>The universe</dt><dd>All liquid US stocks the overview uses (US stocks above $1B market cap plus recent IPOs, trading $20M+ a day), each counted equally.</dd>
       <dt>Per 100 stocks</dt><dd>Counts are divided by the number of stocks that day, so readings stay comparable as the list changes.</dd>
       <dt>Percentile</dt><dd>Where today ranks among every session in the history: 90% means only 10 days in 100 were higher.</dd>
       <dt>Realized volatility</dt><dd>How much the S&amp;P 500 actually moved over the last 20 days, as a yearly %. Compare it with the VIX (expected moves).</dd>

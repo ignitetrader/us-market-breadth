@@ -429,7 +429,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             "adr": r2(adr[t]), "rv": r2(vtd[t]), "x50": r2(ext50[t]), "u200": bool(up200[t]) if pd.notna(m200.iloc[-21][t]) else None,
             "vars": None if pd.isna(vars_[t]) else int(vars_[t]),
         })
-        if (pd.notna(rs[t]) and rs[t] >= 60 and last[t] > ma50[t]) or t in setup:
+        if (pd.notna(rs[t]) and rs[t] >= 60 and last[t] > ma50[t]) or t in setup or (pd.notna(dv20[t]) and dv20[t] >= 1e8 and (last[t] < ma50[t] or (pd.notna(rs[t]) and rs[t] <= 40))):
             stocks[-1]["pl"] = {"hi": r2(high.iloc[-1][t]), "lo": r2(low.iloc[-1][t]), "hi10": r2(hi10[t]), "lo10": r2(lo10[t]),
                                 "lo5": r2(lo5[t]), "atr": r2(atr14[t]), "m20": r2(ma20[t]), "m50": r2(ma50[t]),
                                 "vdu": r2(vdu[t]), "vtd": r2(vtd[t]), "m10": r2(ma10[t])}

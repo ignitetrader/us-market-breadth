@@ -123,6 +123,7 @@ FOMC_WHY = "Interest-rate decision at 2:00 pm ET, press conference 2:30 pm; ofte
 FOMC_DECISIONS = [
     "2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09",
     "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-11-17",
+    "2028-01-26",  # tentative per the Fed's 2027 calendar release
 ]
 FOMC_OTHER = [("2027-10-27", "Fed strategy meeting (no rate decision)", "Policy-framework review; no decision announced", "Medium")]
 

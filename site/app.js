@@ -262,6 +262,7 @@ const COL = {
   vars: {h: 'VARS', num: 1, f: s => s.vars ?? '–'},
   adr: {h: 'ADR %', num: 1, f: s => fmt(s.adr, 1)},
   rv: {h: 'RVOL', num: 1, f: s => s.rv == null ? '–' : `<span class="${s.rv >= 1.5 ? 'pos' : ''}">${fmt(s.rv, 1)}×</span>`},
+  vds: {h: 'Verdict', f: s => s.vd ? `<span class="vt ${s.vd.lv}" title="${esc(s.vd.why)}">${esc(s.vd.v)}</span><small class="vwhy">${esc(s.vd.why)}</small>` : '–'},
   grp: {h: 'Group rank', num: 1, f: s => s.gr == null ? '–' : `<b>#${s.gr}</b> <small class="note">of ${s.gn}</small>${s.gmv ? ` <span class="${s.gmv > 0 ? 'pos' : 'neg'}">${s.gmv > 0 ? '▲' : '▼'}${Math.abs(s.gmv)}</span>` : ''}`},
   gs: {h: 'Group score', num: 1, f: s => s.gs == null ? '–' : `<span class="gsb"><i style="width:${s.gs}%;background:${s.gs >= 70 ? 'var(--up)' : s.gs >= 40 ? 'var(--neu)' : 'var(--dn)'}"></i></span>${fmt(s.gs, 0)}`},
   gtr: {h: 'Group, 13 wks', f: s => s.gh?.length > 1 ? spark(s.gh, s.gh.at(-1) >= s.gh[0]) : '–'},

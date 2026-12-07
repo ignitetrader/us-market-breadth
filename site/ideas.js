@@ -36,6 +36,54 @@ function plan(s) {
 }
 
 window.BPPlan = plan;
+/* ---------- short setups (stock short or buying puts) ---------- */
+function shortPlan(s) {
+  const p = s.pl; if (!p) return null;
+  const rng = (p.hi10 - p.lo10) / s.px;
+  let type, entry, stop, why;
+  if (!s.a50 && !s.a200 && s.r5 > 0 && Math.abs(s.px / p.m20 - 1) <= 0.03) {
+    type = 'Failed-bounce short';
+    entry = p.lo * 0.998;                                      // sell when it turns down through today's low
+    stop = Math.max(p.hi10, p.m20 + 0.5 * p.atr) * 1.005;      // above the bounce high / 20-day average
+    why = 'downtrend, bounced into its falling 20-day average';
+  } else if (!s.a50 && rng <= 0.10 && s.px <= p.lo10 * 1.03) {
+    type = 'Breakdown short';
+    entry = p.lo10 * 0.998;                                    // just under the 10-day low
+    stop = Math.min(p.hi10 * 1.005, entry + 2 * p.atr);
+    why = `tight ${(100 * rng).toFixed(1)}% range sitting on its 10-day low`;
+  } else return null;
+  const risk = 100 * (stop - entry) / entry;
+  if (!(risk >= 1.5 && risk <= 8)) return null;
+  const R = stop - entry;
+  return {type, entry, stop, risk, t1: entry - 2 * R, t2: entry - 3 * R, why, short: true};
+}
+window.BPShortPlan = shortPlan;
+
+/* One verdict per stock, long or short, used by Heavyweights and Liquid mega caps.
+   Returns {lv, v, why, plan}. lv: good (long setup), short (short setup), neu (wait), bad (avoid longs). */
+window.BPVerdict = s => {
+  const {D, fmt, dWk, sig} = B(), env = sig()?.env?.[0] ?? 'Selective';
+  const g = D.rotation?.groups ?? [], n = g.length || 1, gr = g.find(x => x.g === s.ind)?.rank ?? n;
+  const earn = s.ed != null && s.ed >= 0 && s.ed <= 7, $f = v => '$' + fmt(v, 2);
+  const weak = !s.a200 || s.u200 === false || (s.rs ?? 50) < 40;
+  if (weak) {
+    const sp = (s.rs ?? 50) <= 40 && !s.a50 && gr > n / 2 && (s.x50 == null || s.x50 > -4) ? shortPlan(s) : null;
+    if (sp && earn) return {lv: 'neu', v: 'Wait', why: `short setup, but earnings ${dWk(s.e)}`};
+    if (sp) return {lv: 'short', v: env === 'Favourable' ? 'Short setup, small' : 'Short / puts', plan: sp,
+      why: `${sp.type.toLowerCase()} below ${$f(sp.entry)}, stop ${$f(sp.stop)} (${fmt(sp.risk, 1)}%)`};
+    if (s.x50 != null && s.x50 <= -4) return {lv: 'bad', v: 'Avoid', why: `downtrend but oversold (${fmt(s.x50, 1)} ATR below 50-day): don't short into it`};
+    return {lv: 'bad', v: 'Avoid longs', why: !s.a200 ? 'below its 200-day' : (s.rs ?? 50) < 40 ? `weak RS ${s.rs}` : '200-day falling'};
+  }
+  const pl = s.pl ? plan(s) : null;
+  if (earn) return {lv: 'neu', v: 'Wait', why: `earnings ${dWk(s.e)}`};
+  if (s.x50 != null && s.x50 > 4) return {lv: 'neu', v: 'Wait', why: `stretched ${fmt(s.x50, 1)} ATR above 50-day`};
+  if (!s.a50) return {lv: 'neu', v: 'Wait', why: 'pulling back below its 50-day'};
+  if ((s.rs ?? 0) >= 70 && pl && gr <= n / 2) return {lv: 'good', v: env === 'Defensive' ? 'Buy setup, small' : 'Buy setup', plan: pl,
+    why: `${pl.type.toLowerCase()} above ${$f(pl.entry)}, stop ${$f(pl.stop)} (${fmt(pl.risk, 1)}%)`};
+  if ((s.rs ?? 0) >= 70) return {lv: 'neu', v: 'Wait', why: pl ? 'setup, but its group is weak' : 'strong, no setup yet'};
+  return {lv: 'neu', v: 'Wait', why: `middling RS ${s.rs}`};
+};
+
 window.BPIdeas = () => {
   const {D, S, esc, fmt, tv, sig, upcoming, whenTxt, dWk, rsBadge} = B(), G = sig();
   const box = $('#ideas-list'); if (!box || !G) return;
@@ -107,11 +155,12 @@ window.BPMega = () => {
   const cap = +$('#mega-cap').value, dv = +$('#mega-dv').value;
   const rows = S.filter(s => (s.cap ?? 0) >= cap && (s.dv ?? 0) >= dv).map(s => {
     const x = byG.get(s.ind);
-    return {...s, gr: x?.rank ?? null, gn: n, gs: x?.score ?? null, gmv: x?.prev != null ? x.prev - x.rank : 0, gh: x?.hist ?? []};
+    const vd = window.BPVerdict(s);
+    return {...s, gr: x?.rank ?? null, gn: n, gs: x?.score ?? null, gmv: x?.prev != null ? x.prev - x.rank : 0, gh: x?.hist ?? [], vd, vds: {good: 4, short: 3, neu: 2, bad: 1}[vd.lv]};
   });
   const dvTxt = dv >= 1000 ? `$${dv / 1000}B` : `$${dv}M`;
   $('#mega-count').innerHTML = `<b>${rows.length}</b> stocks worth $${cap}B+ trading ${dvTxt}+ a day.${rows.length < 10 && dv > 250 ? ' Loosen the daily-volume filter to see more.' : ''}`;
-  B().table('mega-tbl', rows, ['t', 'ind', 'grp', 'gs', 'gtr', 'px', 'c1', 'r20', 'r63', 'rs', 'vars', 'trd', 'x50', 'adr', 'rv', 'd52', 'ed'], 'gs');
+  B().table('mega-tbl', rows, ['t', 'vds', 'ind', 'grp', 'gs', 'gtr', 'px', 'c1', 'r20', 'r63', 'rs', 'vars', 'trd', 'x50', 'adr', 'rv', 'd52', 'ed'], 'gs');
   const inds = {};
   for (const r of rows) (inds[r.ind] ??= {g: byG.get(r.ind), a: []}).a.push(r);
   const list = Object.entries(inds).sort((a, b) => (a[1].g?.rank ?? 1e9) - (b[1].g?.rank ?? 1e9));

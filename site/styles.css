@@ -377,3 +377,7 @@ body:not(.adv-on) #idx-extra{grid-template-columns:repeat(2,minmax(0,1fr))}
 .dk-row .dk-grid{grid-template-columns:minmax(0,1fr);gap:16px}
 .dk-row .dk-exp{text-align:left}
 .dk-row .dk-head{align-items:flex-start}
+
+.vt.short{background:#7a2e8e}
+.vwhy{display:block;font-size:11.5px;color:var(--mute);max-width:26ch;white-space:normal;line-height:1.3;margin-top:2px}
+.vt.good{color:light-dark(#fff,#06140d)}

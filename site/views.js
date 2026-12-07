@@ -9,6 +9,8 @@ window.NYSE_HOLIDAYS = [
   ['2027-07-05', 'Independence Day (observed): market closed'], ['2027-09-06', 'Labor Day: market closed'],
   ['2027-11-25', 'Thanksgiving: market closed'], ['2027-11-26', 'Early close 1:00 pm ET'],
   ['2027-12-24', 'Christmas (observed): market closed'],
+  ['2028-01-17', 'Martin Luther King Jr. Day: market closed'], ['2028-02-21', "Presidents' Day: market closed"],
+  ['2028-04-14', 'Good Friday: market closed'],
 ].map(([d, t]) => [d, t]);
 
 const V = window.BPViews = {};

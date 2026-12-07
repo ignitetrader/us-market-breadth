@@ -6,10 +6,25 @@ A free, static website that tracks how many US stocks are joining the market's m
 
 A switch at the top of the page toggles between:
 
-* **Overview**: today's decision (exposure + eight checks), trade ideas, breadth score, indexes, events, participation, highs vs lows, sectors, ETFs, industry groups, a stock screener (RS leaders / near highs / momentum presets), position sizer. Advanced items (A/D line, McClellan, 60-session heatmap, put/call) appear when "Show advanced metrics" is ticked.
+* **Overview**:
+  * **Verdict**: today's decision (suggested exposure, the eight checks, what changed since yesterday, event warnings) and a **Heavyweights** card: every stock averaging $5B+ a day over 10 sessions with a long or short verdict.
+  * **Trade ideas**: up to 3 swing setups a day (tight-base breakout or pullback), filtered by hard rules (rising 200-day, not over 4 ATR above the 50-day, no biotech, no earnings within a week), each with entry, three staged stops, targets, a 10-day trailing exit, share count and a one-click link to the sizer and journal.
+  * Breadth score, indexes, events (Fed, data, holidays), participation, highs vs lows, sectors, ETFs, industry groups.
+  * **Stock screener** with four presets: RS leaders, near highs, momentum, and liquid mega caps (with industry-group rank and a long/short verdict on each).
+  * Position sizer, **trade journal** (browser-only, R multiples, win rate, expectancy, CSV import/export) and glossary.
+  * Advanced items (A/D line, McClellan, 60-session heatmap, put/call) appear when "Show advanced metrics" is ticked.
 * Each item is shown in one tab only; the other tabs link to it.
 * **Sector rotation**: a plain-language read, the top 7 industry groups (0-100 score, rank change, weeks in the top 7, leaders, setups, support), fresh highs vs lows, a session heatmap, money flow by company size (mega/large/mid/small cap, points out of 24), the strongest stocks in each top group, daily setups (tight / pullback), weekly "3 weeks tight" setups, and every group ranked.
-* **Breadth history**: today's readings compared with every session in the history (percentiles), a 4-week calendar (NYSE holidays + US data releases), what changed in the last 5 sessions, long-range charts (6M/1Y/3Y/All), sectors with their strongest stocks, the last 30 days, commodities/bonds/dollar/bitcoin trends, and CSV downloads.
+* **Breadth history**: today's readings compared with every session in the history (percentiles), what changed in the last 5 sessions, long-range charts (6M/1Y/3Y/All), the last 30 days, commodities/bonds/dollar/bitcoin trends, and CSV downloads.
+* Every section opens with a one-line takeaway (green = supportive, grey = mixed, red = caution) and a "data as of" stamp that turns red when the data is 2+ sessions old.
+
+## A daily routine with this site
+
+1. **After the close (10 min):** read the Verdict (exposure and what changed), check Events ahead, then Trade ideas. Note the 1 to 3 setups and log the plan in the journal.
+2. **Before the open:** set price alerts at each idea's entry (TradingView). Skip any idea with earnings or a high-impact release before the trigger.
+3. **After the open:** wait about 30 minutes, then act only if a stock breaks its entry with good volume and hasn't already run 60% of its ATR. Never chase a missed entry.
+4. **Managing trades:** staged stops, sell a third at 2R, trail the rest under the 10-day average. Close the trade in the journal.
+5. **Weekly (Sunday):** review the journal (expectancy, losses over 1R, which setups and grades work), Sector rotation (leading groups) and the Liquid mega caps list.
 
 ## How it is built
 
@@ -26,7 +41,7 @@ A switch at the top of the page toggles between:
 
 * **Data job** (`pipeline/build_data.py`, Python + pandas): downloads ~2 years of daily prices, drops illiquid names (median 50-day dollar volume < $20M) and computes everything once. The output is a single JSON file (~200–500 KB).
 * **Front end** (`site/`): plain HTML, CSS and JavaScript, no framework and no build step. Charts are hand-drawn SVG. All filters run in the browser, so the site needs no server.
-* **Schedule and hosting** (`.github/workflows/update-data.yml`): runs every 30 minutes during market hours plus once after the close, commits the new JSON, and deploys to GitHub Pages. If the free data source fails, the last good file stays live.
+* **Schedule and hosting** (`.github/workflows/update-data.yml`): runs every 30 minutes during market hours plus once after the close and deploys to GitHub Pages. Only the after-close and manual runs commit the JSON, so the repository stays small. If the free data source fails, the last good file stays live.
 
 ## Extra data: earnings, economic calendar, news, put/call, distribution days
 
@@ -132,6 +147,8 @@ site/data/us.json           generated data (demo data until the job runs)
 
 * An India or other-market page: add a universe loader (for example, NSE indices) and write `data/in.json`.
 * A breadth history archive (one JSON per day) for backtesting the regime signal.
-* Email or Telegram alerts when the regime changes, sent from the same GitHub Action.
+* Email or Telegram alerts when the regime changes or a trade idea triggers, sent from the same GitHub Action.
+* Intraday relative volume and opening-range checks (needs an intraday data feed; the free daily data can't do this).
+* A gap-resistance check (old unfilled gaps just above the entry), which today you still check on the chart.
 
 *Market information only, not investment advice.*
