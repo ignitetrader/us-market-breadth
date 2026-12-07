@@ -26,7 +26,9 @@ ETF_GROUPS = [
                             ("URA", "Uranium"), ("XME", "Metals & mining"), ("COPX", "Copper miners"),
                             ("GDX", "Gold miners")]),
     ("Commodities, bonds & crypto", [("GLD", "Gold"), ("SLV", "Silver"), ("USO", "Crude oil"),
-                                     ("TLT", "20+ year Treasuries"), ("IBIT", "Bitcoin")]),
+                                     ("CPER", "Copper"), ("UNG", "Natural gas"),
+                                     ("DBA", "Agriculture"), ("UUP", "US dollar"), ("TLT", "20+ year Treasuries"),
+                                     ("IBIT", "Bitcoin")]),
 ]
 ALL = [(s, n, g) for g, items in ETF_GROUPS for s, n in items]
 

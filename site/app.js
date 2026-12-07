@@ -56,7 +56,11 @@ function hero() {
     `<div class="rd"><span>Advancers / decliners</span><b>${last.adv} / ${last.dec}</b><em class="${pctCls(last.adv - last.dec)}">${fmt(100 * last.adv / Math.max(1, last.adv + last.dec), 0)}% advancing today</em></div>`;
   const span = ['65–100', '50–64', '35–49', '0–34'];
   $('#regime-legend').innerHTML = REG.map((r, i) => `<span><i style="background:${r.c}"></i>${esc(r.k)} (${span[i]})</span>`).join('');
-  $('#meta').innerHTML = `${esc(dLong(D.asOf))} · <span class="tag ${D.mode === 'live' ? 'live' : ''}">${D.mode === 'live' ? 'Live data' : 'Demo data'}</span>`;
+  const et = new Date(new Date().toLocaleString('en-US', {timeZone: 'America/New_York'})), mins = et.getHours() * 60 + et.getMinutes();
+  const etD = `${et.getFullYear()}-${String(et.getMonth() + 1).padStart(2, '0')}-${String(et.getDate()).padStart(2, '0')}`;
+  const isOpen = et.getDay() > 0 && et.getDay() < 6 && !(window.NYSE_HOLIDAYS ?? []).some(h => h[0] === etD) && mins >= 570 && mins < 960;
+  const ago = Math.round((Date.now() - new Date(D.generatedAt)) / 60000);
+  $('#meta').innerHTML = `<span title="Data built ${esc(new Date(D.generatedAt).toLocaleString())}">Market ${isOpen ? 'open' : 'closed'} · updated ${ago < 90 ? ago + ' min' : Math.round(ago / 60) + ' h'} ago</span> · ${esc(dLong(D.asOf))} · <span class="tag ${D.mode === 'live' ? 'live' : ''}">${D.mode === 'live' ? 'Live data' : 'Demo data'}</span>`;
   $('#src').textContent = `Source: ${D.source}. Built ${new Date(D.generatedAt).toLocaleString()}.`;
   const so = D.extras?.sources ?? {};
   $('#src2').textContent = `Earnings: ${so.earnings ?? 'not loaded'}. Economic calendar: ${so.econ ?? 'not loaded (needs free FRED key)'}. News: ${so.news ?? 'not loaded (needs free Finnhub key)'}. Put/call: Cboe daily statistics. Distribution days: computed from index price and volume.`;
@@ -67,6 +71,7 @@ function timeChart(box, opts) {
   const svg = $('svg', box), tip = $('.tip', box);
   const draw = () => {
     const W = box.clientWidth, Hh = box.clientHeight, rows = H.slice(-range);
+    if (!W || Hh < 60) return;
     const m = {l: 36, r: 8, t: 10, b: 24}, iw = W - m.l - m.r, ih = Hh - m.t - m.b;
     const [y0, y1] = opts.domain(rows);
     const y = v => m.t + ih - (v - y0) / (y1 - y0) * ih;
@@ -519,7 +524,26 @@ load().then(data => {
   $$('.secsel').forEach(s => s.innerHTML = secOpts());
   restore(); bind(); hero(); buildCharts(); setRange([63, 126, 260].includes(range) ? range : 126);
   attachEarnings(); signals(); indexes(); idxExtras(); events(); news(); sectors(); etfs(); todayHL(); leaders(); momentum(); nearHighs(); rsList(); sessionLog(); sizer();
-  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  window.BP = {D, S, H, $, $$, esc, fmt, sgn, pctCls, tv, chip, fresh, rsBadge, med, spark, dShort, dLong, parseD, regColor, REG, niceStep, csv, toast, daysTo, todayStr, X};
+  const views = {main: '#v-main', rot: '#v-rot', hist: '#v-hist'}, built = {main: true};
+  const setView = (v, keep) => {
+    if (!views[v]) v = 'main';
+    if (!built[v]) { built[v] = true; try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } }
+    for (const [k, sel] of Object.entries(views)) $(sel).hidden = k !== v;
+    $$('.top nav').forEach(n => n.hidden = n.dataset.for !== v);
+    $$('#viewsw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
+    store.set('view', v);
+    if (!keep) window.scrollTo(0, 0);
+    charts.forEach(f => f());
+    window.dispatchEvent(new Event('resize'));
+  };
+  BP.setView = setView;
+  $$('#viewsw button').forEach(b => b.onclick = () => setView(b.dataset.view));
+  document.addEventListener('click', e => { const a = e.target.closest('a[data-goto]'); if (a) { e.preventDefault(); setView(a.dataset.goto, true); document.querySelector(a.getAttribute('href'))?.scrollIntoView(); } });
+  const hashEl = location.hash ? document.getElementById(location.hash.slice(1)) : null;
+  const hv = hashEl ? Object.keys(views).find(k => hashEl.closest(views[k])) : null;
+  setView(hv ?? store.get('view', 'main'), true);
+  if (hashEl) hashEl.scrollIntoView();
 }).catch(err => {
   $('#loading').textContent = `Could not load data/us.json (${err.message}). Run "python pipeline/build_data.py --demo" to create it.`;
 });

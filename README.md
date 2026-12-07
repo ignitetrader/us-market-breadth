@@ -2,6 +2,14 @@
 
 A free, static website that tracks how many US stocks are joining the market's move. Sections are ordered by importance, starting with a plain-English verdict, and each one has a "How to read this" guide. It shows a daily breadth score, new highs vs new lows, a 60-session heatmap, how many stocks sit above their moving averages, which industries cluster at new highs, a momentum scanner, a near-highs list, a relative-strength (RS) rating and a position sizer.
 
+## Three views
+
+A switch at the top of the page toggles between:
+
+* **Overview**: the full breadth dashboard (verdict, breadth score, indexes, events, participation, highs vs lows, A/D line, sectors, ETFs, industry groups, RS rating, scanners, position sizer).
+* **Sector rotation**: a plain-language read, the top 7 industry groups (0-100 score, rank change, weeks in the top 7, leaders, setups, support), fresh highs vs lows, a session heatmap, money flow by company size (mega/large/mid/small cap, points out of 24), the strongest stocks in each top group, daily setups (tight / pullback), weekly "3 weeks tight" setups, and every group ranked.
+* **Breadth history**: today's readings compared with every session in the history (percentiles), a 4-week calendar (NYSE holidays + US data releases), what changed in the last 5 sessions, long-range charts (6M/1Y/3Y/All), sectors with their strongest stocks, the last 30 days, commodities/bonds/dollar/bitcoin trends, and CSV downloads.
+
 ## How it is built
 
 ```
@@ -74,6 +82,9 @@ Cloudflare Pages or Netlify work the same way: point them at `site/` and run the
 | Universe | `--universe us_all` (default): every US-listed common stock with market cap ≥ `--min-cap` ($1B), plus recent IPOs whose market cap isn't published yet, from Nasdaq's public screener, using Nasdaq's sector/industry names; falls back to the S&P 1500 (Wikipedia, GICS) if the screener fails. Then stocks trading under $20M a day are dropped |
 | ETFs | `pipeline/etfs.py`: 49 broad, sector, industry, commodity, bond and crypto ETFs (SPY, QQQ, SMH, IGV, XBI, KRE, ITA, XHB, IYT, XRT, XOP, GDX, IBIT…): returns 1D to YTD, 3M return vs SPY, % off high, trend vs 20/50/200d, RS rank among the ETFs. Edit `ETF_GROUPS` to change the list |
 | ETF holdings | Full daily holdings for State Street SPDR funds (SPY, XLK…XLU, XBI, KRE, XOP, XHB, XRT…) from ssga.com; top 10 holdings from Yahoo for other issuers. Shown in the ETF section's "Stocks by RS" view, sorted by RS and coloured by freshest high |
+| Group score (rotation view) | Per industry with 5+ stocks, percentile rank across groups of: median 1M return, median 3M return, % above 50d, % within 5% of 52w high, % in the top 20% of all stocks by 3M return; averaged ×100. Scored weekly for 13 weeks |
+| Money flow by size | Up-day dollar volume minus down-day dollar volume, 5 and 20 days, by market-cap tier; points = rank (1-4) on six measures, max 24 |
+| Setups | Daily tight: 10-day range < 8%, above rising 50d, within 15% of 52w high. Pullback: +15% in 3M, above 50d and 200d, down over 5 days, within 3% of 20d avg. Weekly: last 3 weekly closes within 1.5%, above 50d |
 | Industry groups | Stocks grouped by GICS sub-industry or sector; bar = share at fresh 3M highs (dark) and 1M highs (light); each ticker chip coloured by the freshest high it made today (52W > 6M > 3M > 1M > none) |
 | Distribution day | Index closes down ≥0.2% on higher volume than the prior session; counted over 25 sessions, removed once the index closes 5% above that day |
 | Monthly thrust | Stocks up 25%+ over 20 sessions minus stocks down 25%+ |
@@ -100,12 +111,14 @@ Yahoo's terms restrict data to personal use. If you publish the site publicly or
 
 ```
 pipeline/build_data.py      data job (live + --demo)
+pipeline/views.py           group scores, money flow by company size, chart setups
 pipeline/etfs.py            industry-group ETF list, performance and holdings
 pipeline/extras.py          earnings, economic calendar, news, put/call, distribution days
 pipeline/requirements.txt
 site/index.html             page structure
 site/styles.css             design (light and dark follow the system setting)
-site/app.js                 charts, tables, filters, exports, position sizer
+site/app.js                 overview view: charts, tables, filters, exports, position sizer
+site/views.js               sector rotation and breadth history views
 site/data/us.json           generated data (demo data until the job runs)
 .github/workflows/update-data.yml
 ```

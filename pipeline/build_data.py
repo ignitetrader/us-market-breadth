@@ -50,7 +50,7 @@ UNIVERSES = {
     "sp1500": ["sp500", "sp400", "sp600"],
 }
 
-HISTORY_DAYS = 260          # sessions of breadth history to publish
+HISTORY_DAYS = 1000         # max sessions of breadth history to publish (the main view shows up to 1 year)
 MIN_DOLLAR_VOL = 20e6       # liquidity filter: median 50-day $ volume
 WIN_1M, WIN_3M, WIN_6M, WIN_52W = 21, 63, 126, 252
 
@@ -82,6 +82,7 @@ def load_universe_nasdaq(min_cap: float) -> pd.DataFrame:
         "name": df["name"].astype(str).str.replace(r"\s+(Common Stock|Class [A-C] Common Stock|Ordinary Shares).*$", "", regex=True),
         "sector": df["sector"].replace("", "Other").fillna("Other").astype(str),
         "industry": df["industry"].replace("", "Other").fillna("Other").astype(str),
+        "cap": df["cap"].astype(float),
     }).drop_duplicates("ticker")
     print(f"[universe] {len(uni)} US stocks >= ${min_cap / 1e9:.1f}B market cap (plus recent IPOs) from Nasdaq screener")
     return uni.reset_index(drop=True)
@@ -129,7 +130,7 @@ def load_universe_wiki(name: str) -> pd.DataFrame:
 # --------------------------------------------------------------------------
 # Prices
 # --------------------------------------------------------------------------
-def load_prices_yahoo(tickers: list[str], period: str = "2y", batch: int = 150) -> dict[str, pd.DataFrame]:
+def load_prices_yahoo(tickers: list[str], period: str = "3y", batch: int = 150) -> dict[str, pd.DataFrame]:
     """Return dict of wide DataFrames (date x ticker): open/high/low/close/volume."""
     import yfinance as yf
 
@@ -162,7 +163,7 @@ def load_prices_yahoo(tickers: list[str], period: str = "2y", batch: int = 150) 
     return out
 
 
-def make_demo_prices(n_stocks: int = 600, n_days: int = 520, seed: int = 7):
+def make_demo_prices(n_stocks: int = 600, n_days: int = 780, seed: int = 7):
     """Synthetic universe + correlated random-walk prices with market regimes."""
     rng = np.random.default_rng(seed)
     sectors = {
@@ -188,7 +189,8 @@ def make_demo_prices(n_stocks: int = 600, n_days: int = 520, seed: int = 7):
             continue
         seen.add(t)
         s, ind = pairs[rng.integers(len(pairs))]
-        rows.append({"ticker": t, "name": f"{t.title()} Demo Corp", "sector": s, "industry": ind})
+        rows.append({"ticker": t, "name": f"{t.title()} Demo Corp", "sector": s, "industry": ind,
+                     "cap": float(np.exp(rng.normal(np.log(12e9), 1.4)))})
     uni = pd.DataFrame(rows)
 
     dates = pd.bdate_range(end=pd.Timestamp.today().normalize(), periods=n_days)
@@ -218,10 +220,10 @@ INDEX_SYMBOLS = [  # (yahoo symbol, display name)
 ]
 
 
-def load_indices_yahoo() -> dict[str, pd.DataFrame]:
+def load_indices_yahoo(period: str = "3y") -> dict[str, pd.DataFrame]:
     """Return {symbol: DataFrame[close, volume]}."""
     import yfinance as yf
-    df = yf.download([s for s, _ in INDEX_SYMBOLS], period="2y", interval="1d",
+    df = yf.download([s for s, _ in INDEX_SYMBOLS], period=period, interval="1d",
                      auto_adjust=True, progress=False)
     out = {}
     for s, _ in INDEX_SYMBOLS:
@@ -234,7 +236,7 @@ def make_demo_indices(px: dict[str, pd.DataFrame], seed: int = 11) -> dict[str, 
     """Synthetic index series built from the demo stocks (cap-weighted, equal-weighted, etc.)."""
     rng = np.random.default_rng(seed)
     ret = px["close"].pct_change(fill_method=None).fillna(0)
-    caps = pd.Series(rng.pareto(1.2, ret.shape[1]) + 0.05, index=ret.columns)
+    caps = pd.Series(rng.uniform(0.5, 3.0, ret.shape[1]), index=ret.columns)
     small = caps.rank(pct=True) < 0.4
     def idx(w, base):
         return base * (1 + (ret * (w / w.sum())).sum(axis=1)).cumprod()
@@ -296,7 +298,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     liquid = dvol[dvol >= MIN_DOLLAR_VOL].index
     if len(liquid) < 50:                       # keep something usable on tiny universes
         liquid = dvol.dropna().index
-    close, high, low = close[liquid], high[liquid], low[liquid]
+    close, high, low, vol = close[liquid], high[liquid], low[liquid], vol[liquid]
     valid = close.notna()
 
     chg = close.pct_change(fill_method=None)
@@ -322,6 +324,8 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     r20 = close / close.shift(20) - 1
     th_up = (r20 >= 0.25).sum(axis=1)
     th_dn = (r20 <= -0.25).sum(axis=1)
+    up50 = (r20 >= 0.50).sum(axis=1)
+    nval = valid.sum(axis=1)
 
     ad_share = 100 * (adv / (adv + dec).replace(0, np.nan)).rolling(10, min_periods=1).mean()
     hl_share = 100 * ((nh1 + 1) / (nh1 + nl1 + 2)).rolling(5, min_periods=1).mean()
@@ -335,7 +339,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     hist = pd.DataFrame({
         "score": score, "adv": adv, "dec": dec, "p20": p20, "p50": p50, "p200": p200,
         "nh1m": nh1, "nl1m": nl1, "nh6m": nh6, "nl6m": nl6, "nh52": nh52, "nl52": nl52,
-        "thUp": th_up, "thDn": th_dn, "adl": ad_line, "mcc": mcc,
+        "thUp": th_up, "thDn": th_dn, "adl": ad_line, "mcc": mcc, "up50": up50, "n": nval,
     }).dropna(subset=["p200"]).tail(HISTORY_DAYS)
 
     history = []
@@ -370,6 +374,10 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     ma200 = close.iloc[-200:].mean()
     meta = uni.drop_duplicates("ticker").set_index("ticker")
     nobs = valid.sum()
+    dv20 = (close * vol).iloc[-20:].mean()
+    a20s = last > close.iloc[-20:].mean()
+    import views
+    setup = views.setups(close, high, low)
 
     stocks = []
     for t in close.columns:
@@ -392,11 +400,18 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             "h6m": bool(nobs[t] > WIN_6M * 0.9 and today_hi[t] > ph6[t]),
             "h52": bool(nobs[t] > WIN_52W * 0.9 and today_hi[t] > ph52[t]),
             "age": int(nobs[t]),
+            "cap": round(float(m["cap"]) / 1e9, 2) if "cap" in m and pd.notna(m["cap"]) and m["cap"] > 0 else None,
+            "dv": round(float(dv20[t]) / 1e6, 1) if pd.notna(dv20[t]) else None,
+            "a20": bool(a20s[t]),
+            "sd": setup.get(t, {}).get("sd"), "sw": setup.get(t, {}).get("sw", False),
             "rs": None if pd.isna(rs[t]) else int(rs[t]),
             "a50": bool(last[t] > ma50[t]), "a200": bool(last[t] > ma200[t]),
         })
 
+    rot = views.group_scores(close, high, meta["industry"])
+    rot["tiers"] = views.cap_tiers(close, vol, meta["cap"] if "cap" in meta else pd.Series(dtype=float))
     return {
+        "rotation": rot,
         "asOf": close.index[-1].strftime("%Y-%m-%d"),
         "universe": len(stocks),
         "history": history,
@@ -409,6 +424,7 @@ def main() -> None:
     ap.add_argument("--demo", action="store_true", help="synthetic data, no network")
     ap.add_argument("--universe", default="us_all", choices=list(UNIVERSES))
     ap.add_argument("--min-cap", type=float, default=1e9, help="us_all: minimum market cap in $")
+    ap.add_argument("--years", type=int, default=3, help="years of price history to download (longer = longer breadth history)")
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     a = ap.parse_args()
 
@@ -418,9 +434,9 @@ def main() -> None:
         source = "Demo data (synthetic prices, not real stocks)"
     else:
         uni = load_universe(a.universe, a.min_cap)
-        px = load_prices_yahoo(uni.ticker.tolist())
+        px = load_prices_yahoo(uni.ticker.tolist(), period=f"{a.years}y")
         try:
-            idx = load_indices_yahoo()
+            idx = load_indices_yahoo(period=f"{a.years}y")
         except Exception as exc:  # noqa: BLE001
             print(f"[indices] failed: {exc}")
             idx = {}
@@ -428,6 +444,13 @@ def main() -> None:
 
     data = compute(uni, px)
     data["indices"] = index_snapshot(idx)
+    for key, sym in (("spx", "^GSPC"), ("rut", "^RUT"), ("vix", "^VIX")):
+        if sym in idx:
+            ser = idx[sym]["close"]
+            ser.index = ser.index.strftime("%Y-%m-%d")
+            for row in data["history"]:
+                v = ser.get(row["d"])
+                row[key] = round(float(v), 2) if v is not None and pd.notna(v) else None
     import etfs
     try:
         data["etfs"] = etfs.etf_snapshot(etfs.make_demo_etfs(px) if a.demo else etfs.load_etfs_yahoo())

@@ -11,19 +11,32 @@
 </head>
 <body>
 <header class="top">
-  <div class="wrap">
+  <div class="wrap row1">
     <div class="brand"><i></i>Breadth Pulse <span style="color:var(--mute);font-weight:400">US</span></div>
-    <nav class="nav" aria-label="Sections">
+    <div class="seg views" id="viewsw" role="tablist" aria-label="Dashboard view">
+      <button data-view="main" role="tab" aria-pressed="true">Overview</button><button data-view="rot" role="tab" aria-pressed="false">Sector rotation</button><button data-view="hist" role="tab" aria-pressed="false">Breadth history</button>
+    </div>
+    <span class="meta" id="meta"></span>
+  </div>
+  <div class="wrap row2">
+    <nav class="nav" aria-label="Sections" data-for="main">
       <a href="#start">Verdict</a><a href="#trend">Breadth score</a><a href="#indexes">Indexes</a><a href="#events">Events ahead</a><a href="#participation">Participation</a>
       <a href="#highs-lows">Highs vs lows</a><a href="#ad">A/D line</a><a href="#sectors">Sectors</a><a href="#etfs">ETFs</a><a href="#leaders">Industry groups</a>
       <a href="#rs">RS rating</a><a href="#near-highs">Near highs</a><a href="#momentum">Momentum</a><a href="#sessions">60 sessions</a>
       <a href="#news">News</a><a href="#log">Log</a><a href="#sizer">Position sizer</a><a href="#glossary">Glossary</a>
     </nav>
-    <span class="meta" id="meta"></span>
+    <nav class="nav" aria-label="Sections" data-for="rot" hidden>
+      <a href="#r-read">The read</a><a href="#r-top">Top 7 groups</a><a href="#r-hl">Highs vs lows</a><a href="#r-sessions">Sessions</a><a href="#r-flow">Money flow</a>
+      <a href="#r-strong">Strongest stocks</a><a href="#r-daily">Daily setups</a><a href="#r-weekly">Weekly setups</a><a href="#r-rank">All groups</a><a href="#sizer" data-goto="main">Position sizer</a>
+    </nav>
+    <nav class="nav" aria-label="Sections" data-for="hist" hidden>
+      <a href="#h-now">Today vs history</a><a href="#h-changed">What changed</a><a href="#h-charts">Charts</a><a href="#h-sectors">Sectors</a><a href="#h-30">Last 30 days</a>
+      <a href="#h-commod">Commodities</a><a href="#h-how">How it works</a><a href="#h-data">Data</a>
+    </nav>
   </div>
 </header>
 
-<main>
+<main id="v-main">
 <div id="loading">Loading market data…</div>
 
 <!-- 1. VERDICT -->
@@ -390,10 +403,171 @@
 </section>
 </main>
 
+<!-- ===================== VIEW 2: SECTOR ROTATION ===================== -->
+<main id="v-rot" hidden>
+<section class="band" id="r-read">
+  <div class="wrap hero">
+    <div><h1 id="r-title">Sector rotation</h1><p class="lede">Which industry groups lead, where money is moving by company size, and which stocks are setting up. Updated with the same data as the overview.</p></div>
+    <div class="panel"><h2>The read</h2><div id="r-readtext" class="readtext"></div><div class="strip" id="r-strip"></div></div>
+  </div>
+</section>
+<section class="band" id="r-top">
+  <div class="wrap panel">
+    <div class="phead"><div><h2 id="r-top-title">Top 7 industry groups</h2><p>Groups ranked by a 0–100 score, re-scored every week. Arrows show the change from last week's rank.</p></div>
+      <div class="btns"><button class="btn" data-rcopy="top7">Copy Top 7 names for TradingView</button></div></div>
+    <div class="scroll" id="r-top7"></div>
+    <textarea class="copybox" readonly aria-label="Copied text"></textarea>
+    <div class="how"><b>How to read this</b><ul>
+      <li><b>Score:</b> each group is ranked against all others on five things: 1-month return, 3-month return, share of stocks above the 50-day average, share within 5% of a 52-week high, and share of market leaders (top 20% by 3-month return). 100 = best on all five.</li>
+      <li><b>Weeks in top 7:</b> leadership that lasts several weeks is more reliable than a one-week spike. New entries (▲ from far down) are early rotation.</li>
+      <li><b>Leaders / near high / setups:</b> how many of the group's stocks are strong, close to breaking out, or forming a buyable pattern. <b>Support</b> = how many of its stocks are above the 50-day average (strong 70%+, some 50–70%, thin below 50%).</li>
+    </ul></div>
+  </div>
+</section>
+<section class="band" id="r-hl">
+  <div class="wrap grid2">
+    <div class="panel">
+      <div class="phead"><div><h2 id="r-hl-title">Fresh highs against fresh lows</h2><p>Stocks whose intraday high (low) beat the prior window today.</p></div></div>
+      <div class="scroll" id="r-hltbl"></div>
+      <div class="how"><b>How to read this</b><ul><li>Positive and rising "Net" on all three rows is a healthy market. Watch for the 1-month row turning negative first; it is the earliest warning.</li></ul></div>
+    </div>
+    <div class="panel" id="r-sessions">
+      <div class="phead"><div><h2 id="r-heat-title">The last sessions</h2><p>One square per day, oldest at top left. Green = broad strength, red = broad weakness.</p></div>
+        <div class="seg" id="r-heat-rng" role="group" aria-label="Range"><button data-n="126" aria-pressed="true">6M</button><button data-n="252" aria-pressed="false">1Y</button></div></div>
+      <div class="heat small" id="r-heat"></div>
+      <div class="legend" id="r-heat-legend"></div>
+    </div>
+  </div>
+</section>
+<section class="band" id="r-flow">
+  <div class="wrap panel">
+    <div class="phead"><div><h2 id="r-flow-title">Where the money is flowing</h2><p>Stocks grouped by company size. Money flow = dollar volume on up days minus dollar volume on down days.</p></div></div>
+    <div class="scroll" id="r-flowtbl"></div>
+    <div class="how"><b>How to read this</b><ul>
+      <li><b>Points (out of 24):</b> each size group is ranked 1–4 on six measures (1-week and 1-month return, 5 and 20-day money flow, share above the 20-day average, change in share of trading). The leader is highlighted.</li>
+      <li><b>Healthy:</b> mid and small caps scoring well means investors are taking risk broadly. <b>Caution:</b> only mega caps attracting money is a narrow, defensive market.</li>
+    </ul></div>
+  </div>
+</section>
+<section class="band" id="r-strong">
+  <div class="wrap panel">
+    <div class="phead"><div><h2>Strongest stocks in the Top 7</h2><p>The six highest-RS stocks in each top group.</p></div>
+      <div class="btns"><button class="btn" data-rcopy="strong">Copy all for TradingView</button></div></div>
+    <div class="cards3" id="r-strongtbl"></div>
+    <textarea class="copybox" readonly aria-label="Copied text"></textarea>
+  </div>
+</section>
+<section class="band" id="r-daily">
+  <div class="wrap panel">
+    <div class="phead"><div><h2 id="r-daily-title">Daily setups</h2><p>Stocks forming a tight base or a pullback in an uptrend, grouped by industry. Top 7 groups come first.</p></div>
+      <div class="btns"><button class="btn" data-rcopy="daily">Copy for TradingView</button></div></div>
+    <div class="legend" style="margin:0 0 8px"><span><b>T</b> = tight: 10-day range under 8%, above a rising 50-day, within 15% of the 52-week high</span><span><b>P</b> = pullback: up 15%+ in 3 months, above 50 and 200-day, dipped back to the 20-day average</span></div>
+    <div id="r-dailylist"></div>
+    <textarea class="copybox" readonly aria-label="Copied text"></textarea>
+    <div class="how"><b>How to read this</b><ul><li>A setup is a place where risk is small: the stop can sit just under the base or the 20-day average. Prefer setups in Top 7 groups with RS 80+, then size the trade with the <a href="#sizer" data-goto="main">position sizer</a>.</li></ul></div>
+  </div>
+</section>
+<section class="band" id="r-weekly">
+  <div class="wrap panel">
+    <div class="phead"><div><h2 id="r-weekly-title">Weekly setups</h2><p>Three weekly closes within 1.5% of each other ("3 weeks tight") while above the 10-week average. Top 7 groups first.</p></div>
+      <div class="btns"><button class="btn" data-rcopy="weekly">Copy for TradingView</button></div></div>
+    <ol class="wklist" id="r-weeklylist"></ol>
+    <textarea class="copybox" readonly aria-label="Copied text"></textarea>
+    <div class="how"><b>How to read this</b><ul><li>Weekly setups suit people who check charts once a week. Tight weekly closes show big holders are not selling; a move above the highest of the three weeks is the usual trigger.</li></ul></div>
+  </div>
+</section>
+<section class="band" id="r-rank">
+  <div class="wrap panel">
+    <div class="phead"><div><h2>All industry groups, ranked</h2><p>Every group with 5 or more stocks. Medians of its stocks' returns.</p></div>
+      <label class="f">Find a group<input type="text" id="r-find" placeholder="e.g. semiconductors" autocomplete="off"></label></div>
+    <div class="tbl" id="r-ranktbl"></div>
+  </div>
+</section>
+</main>
+
+<!-- ===================== VIEW 3: BREADTH HISTORY ===================== -->
+<main id="v-hist" hidden>
+<section class="band" id="h-now">
+  <div class="wrap">
+    <h1 id="h-title">Today against history</h1>
+    <p class="lede" id="h-lede"></p>
+    <div class="hgrid">
+      <aside class="panel cal"><h2>Next 4 weeks</h2><p class="note">Market holidays, early closes and scheduled US data.</p><ul class="evlist" id="h-cal"></ul><p class="note">Holiday dates from the NYSE schedule; check nyse.com for late changes.</p></aside>
+      <div class="hcards" id="h-cards"></div>
+    </div>
+    <div class="how" style="margin-top:16px"><b>How to read the cards</b><ul>
+      <li>Each card compares today's reading with <b>every session in the history</b>. "Higher than 92% of days" means today is unusually high; "lower than 95%" means unusually low. Extremes in either direction often come near turning points.</li>
+      <li>The small numbers show the change from 1 week, 1 month and 3 months ago, so you can see the direction.</li>
+    </ul></div>
+  </div>
+</section>
+<section class="band" id="h-changed">
+  <div class="wrap panel">
+    <h2 id="h-changed-title">What changed in the last 5 sessions</h2>
+    <ul class="changes" id="h-changes"></ul>
+  </div>
+</section>
+<section class="band" id="h-charts">
+  <div class="wrap panel">
+    <div class="phead"><div><h2>Charts</h2><p>Hover or tap a chart to read any day.</p></div>
+      <div class="seg" id="h-rng" role="group" aria-label="Range"><button data-n="126">6M</button><button data-n="252" aria-pressed="true">1Y</button><button data-n="756">3Y</button><button data-n="99999">All</button></div></div>
+    <div class="grid2">
+      <div><h3 class="ch">S&amp;P 500 <span style="color:var(--mute)">(black)</span> and Russell 2000 <span style="color:var(--acc)">(orange)</span> <small>both start at 100</small></h3><div class="fig short" id="hc-idx"><svg></svg><div class="tip"></div></div></div>
+      <div><h3 class="ch">52-week highs minus lows <small>(per 100 stocks)</small></h3><div class="fig short" id="hc-hl"><svg></svg><div class="tip"></div></div></div>
+      <div><h3 class="ch">Stocks above their 50-day average <small>(%)</small></h3><div class="fig short" id="hc-50"><svg></svg><div class="tip"></div></div></div>
+      <div><h3 class="ch">Rising minus falling stocks <small>(per 100, 10-day average)</small></h3><div class="fig short" id="hc-ad"><svg></svg><div class="tip"></div></div></div>
+    </div>
+    <div class="how"><b>How to read this</b><ul><li>Compare the index chart with the three breadth charts. When the index makes a new high but the breadth lines make lower highs, fewer stocks are carrying the market (a divergence). When breadth turns up first from deep lows, a new advance is often starting.</li></ul></div>
+  </div>
+</section>
+<section class="band" id="h-sectors">
+  <div class="wrap panel">
+    <div class="phead"><div><h2 id="h-sec-title">Sectors: where the strength is</h2><p>Tap a sector to see its strongest stocks.</p></div></div>
+    <div id="h-sectbl"></div>
+    <div class="how"><b>How to read this</b><ul><li><b>vs average stock:</b> the sector's median 3-month return minus the median of all stocks. Positive = leading. The top three are tagged as leaders.</li></ul></div>
+  </div>
+</section>
+<section class="band" id="h-30">
+  <div class="wrap panel">
+    <div class="phead"><div><h2>The last 30 days</h2><p>Day-by-day readings, newest first.</p></div><label class="chk"><input type="checkbox" id="h-30all"> Show all 30 days</label></div>
+    <div class="scroll" id="h-30tbl"></div>
+  </div>
+</section>
+<section class="band" id="h-commod">
+  <div class="wrap panel">
+    <div class="phead"><div><h2 id="h-com-title">Commodities, bonds, dollar and bitcoin</h2><p>Trend of each, from its ETF.</p></div></div>
+    <div class="scroll" id="h-comtbl"></div>
+    <div class="how"><b>How to read this</b><ul><li><b>Uptrend</b> = above both the 50 and 200-day averages; <b>downtrend</b> = below both. A rising dollar and rising Treasuries (TLT) together usually mean investors are cautious; rising copper and oil usually mean they expect growth.</li></ul></div>
+  </div>
+</section>
+<section class="band" id="h-how">
+  <div class="wrap panel">
+    <h2>How this view works</h2>
+    <dl class="gloss">
+      <dt>The universe</dt><dd>All liquid US stocks the overview uses (about 2,500 above $1B market cap, trading $20M+ a day), each counted equally.</dd>
+      <dt>Per 100 stocks</dt><dd>Counts are divided by the number of stocks that day, so readings stay comparable as the list changes.</dd>
+      <dt>Percentile</dt><dd>Where today ranks among every session in the history: 90% means only 10 days in 100 were higher.</dd>
+      <dt>Realized volatility</dt><dd>How much the S&amp;P 500 actually moved over the last 20 days, as a yearly %. Compare it with the VIX (expected moves).</dd>
+      <dt>Up 25% in a month</dt><dd>Stocks up 25% or more over 20 sessions, per 100 stocks. Bursts mark powerful rallies.</dd>
+      <dt>History length</dt><dd>Set by the data job's --years setting (3 years by default; the first ~200 days are used to warm up the 200-day average).</dd>
+    </dl>
+  </div>
+</section>
+<section class="band" id="h-data">
+  <div class="wrap panel">
+    <h2>Data</h2>
+    <p id="h-datatext" class="note"></p>
+    <div class="btns"><button class="btn" data-hdl="breadth">Download breadth history (CSV)</button><button class="btn" data-hdl="sectors">Download sector table (CSV)</button></div>
+    <textarea class="copybox" readonly aria-label="Copied text"></textarea>
+  </div>
+</section>
+</main>
+
+
 <footer class="band">
   <div class="wrap cols">
     <div>
-      <p><b style="color:var(--ink);font-weight:500">How it works.</b> A Python job downloads daily prices for the S&amp;P 1500, keeps stocks trading at least $20M a day, and writes one JSON file. This page reads that file and does all filtering in your browser. <span id="src"></span></p>
+      <p><b style="color:var(--ink);font-weight:500">How it works.</b> A Python job downloads daily prices for all US stocks above $1B market cap (plus recent IPOs), keeps those trading at least $20M a day, and writes one JSON file. This page reads that file and does all filtering in your browser. <span id="src"></span></p>
       <p id="src2"></p>
     </div>
     <div>
@@ -403,5 +577,6 @@
 </footer>
 <div class="toast" id="toast"></div>
 <script src="app.js"></script>
+<script src="views.js"></script>
 </body>
 </html>
