@@ -199,6 +199,10 @@ function signals() {
   const vix = idx('^VIX');
   if (vix) add('Fear gauge (VIX)', vix.last < 25 ? 'good' : vix.last < 30 ? 'warn' : 'bad',
     `${fmt(vix.last)}: ${vix.last < 15 ? 'calm' : vix.last < 25 ? 'normal' : vix.last < 30 ? 'stressed' : 'panic'}.`);
+  const hh = H.slice(-10), u10 = hh.reduce((a, x) => a + (x.up4 ?? 0), 0), d10 = hh.reduce((a, x) => a + (x.dn4 ?? 0), 0);
+  if (L.up4 != null) { const r = d10 ? u10 / d10 : (u10 ? 99 : 1);
+    add('Breakout odds', r >= 2 ? 'good' : r > 0.5 ? 'warn' : 'bad',
+      `${u10} stocks burst up 4%+ vs ${d10} down over 10 sessions (ratio ${fmt(r, 2)})${r >= 2 ? ': breakouts are following through' : r > 0.5 ? ': choppy, breakouts often fail' : ': breakdowns are winning'}.`); }
   const pts = out.reduce((a, o) => a + (o.lvl === 'good' ? 2 : o.lvl === 'warn' ? 1 : 0), 0) / out.length;
   const env = pts >= 1.5 ? ['Favourable', 'var(--up)', 'Most checks are healthy. In conditions like this, traders typically act on breakouts from strong stocks with normal position sizes.']
     : pts >= 0.9 ? ['Selective', 'var(--neu-d)', 'Signals are mixed. Traders typically trade smaller, stick to stocks with RS 80+ in leading groups, and take profits sooner.']
@@ -263,6 +267,10 @@ const COL = {
   adr: {h: 'ADR %', num: 1, f: s => fmt(s.adr, 1)},
   rv: {h: 'RVOL', num: 1, f: s => s.rv == null ? '–' : `<span class="${s.rv >= 1.5 ? 'pos' : ''}">${fmt(s.rv, 1)}×</span>`},
   vds: {h: 'Verdict', f: s => s.vd ? `<span class="vt ${s.vd.lv}" title="${esc(s.vd.why)}">${esc(s.vd.v)}</span><small class="vwhy">${esc(s.vd.why)}</small>` : '–'},
+  mbq: {h: '2LYNCH', num: 1, f: s => `<span class="lynch">${s.mb.chk.map((ok, i) => `<i class="${ok ? 'ok' : ''}" title="${['Not up 2 days in a row', 'Linear prior move or flat base', 'Young move (≤2 earlier bursts in 30 days)', 'Prior day down or narrow', 'Tight base on drying volume', 'Closed near the high/low'][i]}: ${ok ? 'pass' : 'fail'}">${'2LYNCH'[i]}</i>`).join('')}</span> <b>${s.mb.n}</b>/6`},
+  mbvr: {h: 'Volume vs avg', num: 1, f: s => s.mbvr == null ? '–' : `<span class="${s.mbvr >= 1.5 ? 'pos' : ''}">${fmt(s.mbvr, 1)}×</span>`},
+  mbti: {h: 'TI65', num: 1, f: s => s.mbti == null ? '–' : `<span class="${s.mb.d === 'up' ? (s.mbti >= 1.05 ? 'pos' : '') : (s.mbti <= 0.95 ? 'neg' : '')}">${fmt(s.mbti, 2)}</span>`},
+  mbplan: {h: 'Plan (next day)', f: s => `${s.mb.d === 'up' ? 'Buy above' : 'Short / puts below'} <b>$${fmt(s.mbe, 2)}</b>, stop $${fmt(s.mbs, 2)} <small class="note">(${fmt(s.mbr, 1)}%)</small>`},
   grp: {h: 'Group rank', num: 1, f: s => s.gr == null ? '–' : `<b>#${s.gr}</b> <small class="note">of ${s.gn}</small>${s.gmv ? ` <span class="${s.gmv > 0 ? 'pos' : 'neg'}">${s.gmv > 0 ? '▲' : '▼'}${Math.abs(s.gmv)}</span>` : ''}`},
   gs: {h: 'Group score', num: 1, f: s => s.gs == null ? '–' : `<span class="gsb"><i style="width:${s.gs}%;background:${s.gs >= 70 ? 'var(--up)' : s.gs >= 40 ? 'var(--neu)' : 'var(--dn)'}"></i></span>${fmt(s.gs, 0)}`},
   gtr: {h: 'Group, 13 wks', f: s => s.gh?.length > 1 ? spark(s.gh, s.gh.at(-1) >= s.gh[0]) : '–'},
@@ -557,7 +565,7 @@ load().then(data => {
   restore(); bind(); hero(); buildCharts(); setRange([63, 126, 260].includes(range) ? range : 126);
   attachEarnings(); signals(); indexes(); idxExtras(); events(); news(); sectors(); etfs(); todayHL(); leaders(); momentum(); nearHighs(); rsList(); sessionLog(); sizer();
   window.BP = {D, S, H, $, $$, esc, fmt, sgn, pctCls, tv, chip, fresh, rsBadge, med, spark, dShort, dLong, parseD, regColor, REG, niceStep, csv, toast, daysTo, todayStr, X, table, sig: () => SIG, upcoming, dWk, whenTxt, impTag, tradingDaysAhead, isHoliday, store};
-  const views = {main: '#v-main', rot: '#v-rot', hist: '#v-hist'}, built = {main: true};
+  const views = {main: '#v-main'}, built = {main: true};   // one page: rotation and history live in the main page
   let curView = 'main';
   const secsOf = v => [...$(views[v]).children].filter(e => e.tagName === 'SECTION' && !e.classList.contains('gone'));
   const showSection = (v, id, scrollTo) => {
@@ -603,7 +611,8 @@ load().then(data => {
   };
   document.body.classList.toggle('adv-on', !!store.get('adv', false)); $('#adv-on').checked = !!store.get('adv', false);
   $('#adv-on').addEventListener('change', e => setAdv(e.target.checked));
-  try { window.BPClean?.(); window.BPJournal?.(); window.BPMega?.(); window.BPIdeas?.(); window.BPDecide?.(); window.BPHeavy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
+  for (const v of ['rot', 'hist']) { try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } }
+  try { window.BPClean?.(); window.BPJournal?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPIdeas?.(); window.BPDecide?.(); window.BPHeavy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
   ['#sz-acct', '#sz-cap'].forEach(q => $(q).addEventListener('change', () => { try { window.BPIdeas?.(); } catch (e) { console.error(e); } }));
   BP.setView = setView; BP.goTo = goTo;
   $$('#viewsw button').forEach(b => b.onclick = () => setView(b.dataset.view));

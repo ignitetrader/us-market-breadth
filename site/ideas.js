@@ -177,6 +177,62 @@ window.BPMega = () => {
   };
 };
 
+
+/* ---------- Market Monitor (Stockbee-style) ---------- */
+const mmRatio = (rows, i, n) => { let u = 0, d = 0; for (let k = Math.max(0, i - n + 1); k <= i; k++) { u += rows[k].up4 ?? 0; d += rows[k].dn4 ?? 0; } return d ? u / d : (u ? 99 : null); };
+window.BPMonitor = (nShow) => {
+  const {H, fmt, esc, dShort, store} = B(); if (!H.at(-1) || H.at(-1).up4 == null) { $('#mm-tbl').innerHTML = '<div class="empty">Run the updated data job to fill the Market Monitor.</div>'; return; }
+  nShow = nShow ?? store.get('mm.n', 20);
+  document.querySelectorAll('#mm-n button').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.n === nShow); b.onclick = () => { store.set('mm.n', +b.dataset.n); window.BPMonitor(+b.dataset.n); }; });
+  const L = H.length - 1, r5 = mmRatio(H, L, 5), r10 = mmRatio(H, L, 10), last = H[L];
+  const rc = r => r == null ? '' : r >= 2 ? 'g' : r <= 0.5 ? 'r' : 'n';
+  const pair = (u, d) => [u > d ? 'g' : '', d > u ? 'r' : ''];
+  const box = (l, v, note, cls = '') => `<div class="rd"><span>${l}</span><b class="${cls}">${v}</b><em>${note}</em></div>`;
+  const sum = (k, n) => H.slice(-n).reduce((a, x) => a + (x[k] ?? 0), 0);
+  $('#mm-reads').innerHTML =
+    box('10-day ratio', r10 == null ? '–' : fmt(r10, 2), r10 >= 2 ? 'breakouts working' : r10 <= 0.5 ? 'breakdowns working' : 'choppy: be selective', r10 >= 2 ? 'pos' : r10 <= 0.5 ? 'neg' : '') +
+    box('5-day ratio', r5 == null ? '–' : fmt(r5, 2), r5 > r10 ? 'improving' : r5 < r10 ? 'fading' : 'steady', r5 >= 2 ? 'pos' : r5 <= 0.5 ? 'neg' : '') +
+    box('Bursts, 10 days', `${sum('up4', 10)} / ${sum('dn4', 10)}`, 'up 4% vs down 4%') +
+    box('Quarter trend', `${last.u25q} / ${last.d25q}`, last.u25q > last.d25q ? 'up 25% beats down 25%: bull phase' : 'down 25% beats up 25%: bear phase', last.u25q > last.d25q ? 'pos' : 'neg');
+  const rows = H.slice(-nShow).map((x, j) => ({x, i: H.length - nShow + j})).reverse();
+  const big = x => x.n && x.up4 >= 0.04 * x.n;
+  const th = ['Date', 'Up 4%', 'Down 4%', '5-day ratio', '10-day ratio', 'Up 25% qtr', 'Down 25% qtr', 'Up 25% mo', 'Down 25% mo', 'Up 50% mo', 'Down 50% mo', 'Up 13% 34d', 'Down 13% 34d', '% above 40d', 'S&P 500'];
+  $('#mm-tbl').innerHTML = `<table><thead><tr>${th.map((h, k) => `<th class="${k ? 'num' : ''}" style="cursor:default">${h}</th>`).join('')}</tr></thead><tbody>` + rows.map(({x, i}) => {
+    const a = mmRatio(H, i, 5), b = mmRatio(H, i, 10), [u4, d4] = pair(x.up4, x.dn4), [uq, dq] = pair(x.u25q, x.d25q), [um, dm] = pair(x.thUp, x.thDn), [u5, d5] = pair(x.up50, x.d50m), [u13, d13] = pair(x.u13, x.d13);
+    const t = x.t40 <= 20 ? 'g' : x.t40 >= 80 ? 'r' : '';
+    const sp = i > 0 && H[i - 1].spx ? 100 * (x.spx / H[i - 1].spx - 1) : null;
+    return `<tr><td>${esc(dShort(x.d))}</td><td class="num mc ${u4}${big(x) ? ' big' : ''}">${x.up4}</td><td class="num mc ${d4}">${x.dn4}</td><td class="num mc ${rc(a)}">${a == null ? '–' : fmt(a, 2)}</td><td class="num mc ${rc(b)}">${b == null ? '–' : fmt(b, 2)}</td>` +
+      `<td class="num mc ${uq}">${x.u25q}</td><td class="num mc ${dq}">${x.d25q}</td><td class="num mc ${um}">${x.thUp}</td><td class="num mc ${dm}">${x.thDn}</td><td class="num mc ${u5}">${x.up50}</td><td class="num mc ${d5}">${x.d50m}</td>` +
+      `<td class="num mc ${u13}">${x.u13}</td><td class="num mc ${d13}">${x.d13}</td><td class="num mc ${t}">${fmt(x.t40, 0)}%</td><td class="num"><span class="${sp > 0 ? 'pos' : sp < 0 ? 'neg' : ''}">${sp == null ? '–' : (sp > 0 ? '+' : '') + fmt(sp, 2) + '%'}</span></td></tr>`;
+  }).join('') + '</tbody></table>';
+  $('#mm-title').textContent = r10 == null ? 'Market Monitor' : r10 >= 2 ? `Market Monitor: breakouts are working (10-day ratio ${fmt(r10, 2)})` : r10 <= 0.5 ? `Market Monitor: breakdowns are winning (10-day ratio ${fmt(r10, 2)})` : `Market Monitor: choppy, 10-day ratio ${fmt(r10, 2)}`;
+  window.BPMM = {r5, r10};
+};
+
+/* ---------- Momentum bursts scanner ---------- */
+const LYNCH = ['2', 'L', 'Y', 'N', 'C', 'H'];
+window.BPBursts = () => {
+  const {D, S, esc, fmt, tv, store, sig} = B(), env = sig()?.env?.[0] ?? 'Selective', mm = window.BPMM ?? {};
+  const g = D.rotation?.groups ?? [], byG = new Map(g.map(x => [x.g, x])), n = g.length;
+  if (!window.__mbInit) { window.__mbInit = true;
+    $('#mb-min').value = store.get('mb.min', '5');
+    $('#mb-min').addEventListener('input', () => { store.set('mb.min', $('#mb-min').value); window.BPBursts(); });
+    document.querySelectorAll('#mb-side button').forEach(b => b.onclick = () => { store.set('mb.side', b.dataset.s); window.BPBursts(); }); }
+  const side = store.get('mb.side', 'up'), min = +$('#mb-min').value, up = side === 'up';
+  document.querySelectorAll('#mb-side button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === side));
+  const all = S.filter(s => s.mb?.d === side), rows = all.filter(s => s.mb.n >= min).map(s => {
+    const e = up ? s.mb.hi * 1.001 : s.mb.lo * 0.999, st = up ? s.mb.lo * 0.999 : s.mb.hi * 1.001, risk = 100 * Math.abs(e - st) / e, x = byG.get(s.ind);
+    return {...s, mbn: s.mb.n, mbti: s.mb.ti, mbvr: s.mb.vr, mbe: e, mbs: st, mbr: risk, gr: x?.rank ?? null, gn: n, gs: x?.score ?? null, gmv: x?.prev != null ? x.prev - x.rank : 0, gh: x?.hist ?? []};
+  });
+  const r10 = mm.r10, fit = r10 == null ? 'neu' : up ? (r10 >= 2 ? 'good' : r10 <= 0.5 ? 'bad' : 'neu') : (r10 <= 0.5 ? 'good' : r10 >= 2 ? 'bad' : 'neu');
+  $('#mb-play').innerHTML = `<b>${up ? 'Bullish' : 'Bearish'} bursts in a ${esc(env.toLowerCase())} market, 10-day ratio ${r10 == null ? '–' : fmt(r10, 2)}.</b> ` +
+    (fit === 'good' ? 'Conditions favour this side: act on the best-scoring names.' : fit === 'bad' ? 'Conditions work against this side: most of these will fail. Skip or trade very small.' : 'Mixed conditions: only 6-of-6 setups, smaller size, quick profits.');
+  $('#mb-count').innerHTML = `<b>${rows.length}</b> of ${all.length} ${up ? 'bullish' : 'bearish'} bursts today score ${min || 'any'}${min ? '+ on 2LYNCH' : ''}.`;
+  B().table('mb-tbl', rows, ['t', 'mbq', 'ind', 'grp', 'c1', 'mbvr', 'mbti', 'rs', 'mbplan', 'ed'], 'mbn');
+  $('#mb-title').textContent = all.length ? `Momentum bursts: ${S.filter(s => s.mb?.d === 'up').length} bullish, ${S.filter(s => s.mb?.d === 'dn').length} bearish today` : 'Momentum bursts';
+  $('#mb-tv').onclick = () => { const t = rows.map(s => s.t).join(','); navigator.clipboard?.writeText(t).then(() => B().toast(`Copied ${rows.length} tickers`), () => B().toast(t)); };
+};
+
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-size]'); if (!b) return;
   const [en, st, rk] = b.dataset.size.split(',');

@@ -207,9 +207,10 @@ def make_demo_prices(n_stocks: int = 600, n_days: int = 780, seed: int = 7):
         px = rng.uniform(15, 400) * np.exp(np.cumsum(ret))
         rngd = np.abs(rng.normal(0, 0.012, n_days))
         closes[r.ticker] = px
-        highs[r.ticker] = px * (1 + rngd)
-        lows[r.ticker] = px * (1 - rngd)
-        vols[r.ticker] = rng.uniform(3e5, 8e6) * np.exp(rng.normal(0, 0.3, n_days))
+        skew = np.clip(ret / 0.03, -1, 1)                 # up days close near the high, down days near the low
+        highs[r.ticker] = px * (1 + rngd * (1 - 0.8 * skew))
+        lows[r.ticker] = px * (1 - rngd * (1 + 0.8 * skew))
+        vols[r.ticker] = rng.uniform(3e5, 8e6) * np.exp(rng.normal(0, 0.3, n_days)) * (1 + 15 * np.abs(ret))
     mk = lambda d: pd.DataFrame(d, index=dates)  # noqa: E731
     return uni, {"close": mk(closes), "high": mk(highs), "low": mk(lows), "volume": mk(vols)}
 
@@ -287,6 +288,58 @@ def regime_label(score: float) -> str:
     return "Broad weakness"
 
 
+def momentum_bursts(close: pd.DataFrame, high: pd.DataFrame, low: pd.DataFrame, vol: pd.DataFrame) -> dict:
+    """Stockbee-style momentum bursts on the latest session.
+    Bullish: close up 4%+ on higher volume than the day before (100k+ shares), closing in the top 30% of the range.
+    Bearish: the mirror image (down 4%+, closing in the bottom 30%).
+    2LYNCH checks (proxies built from daily data):
+      2  not up (down) two days in a row before today
+      L  linear prior move: 30-day closes track a straight line (|correlation with time| >= 0.6) in the burst direction,
+         or a flat orderly base
+      Y  young move: at most 2 earlier bursts in the same direction over the last 30 sessions
+      N  prior day was negative (positive, for bearish) or a narrow range (< 70% of the 20-day average range)
+      C  consolidation: prior 10-day range under 15% of price and prior 5-day volume below the 50-day average
+      H  close near the high (low): top (bottom) 30% of today's range"""
+    if len(close) < 70:
+        return {}
+    chg = close.pct_change(fill_method=None)
+    rng = (high - low)
+    pos = (close - low) / rng.replace(0, np.nan)               # 0 = closed at low, 1 = at high
+    vup = vol > vol.shift(1)
+    bull = (chg >= 0.04) & vup & (vol >= 100_000) & (pos >= 0.7)
+    bear = (chg <= -0.04) & vup & (vol >= 100_000) & (pos <= 0.3)
+    up4_any, dn4_any = (chg >= 0.04) & vup, (chg <= -0.04) & vup
+    last = close.iloc[-1]
+    tt = np.arange(30)
+    seg = close.iloc[-31:-1]
+    corr = seg.apply(lambda c: np.corrcoef(tt, c.values)[0, 1] if c.notna().all() and c.std() > 0 else np.nan)
+    flat = (seg.max() / seg.min() - 1) <= 0.12
+    prior_rng = rng.iloc[-2] / rng.iloc[-22:-2].mean()
+    hi10, lo10 = high.iloc[-11:-1].max(), low.iloc[-11:-1].min()
+    base_tight = (hi10 - lo10) / last <= 0.15
+    dry = vol.iloc[-6:-1].mean() < vol.iloc[-51:-1].mean()
+    ti65 = close.iloc[-7:].mean() / close.iloc[-65:].mean()
+    out = {}
+    for t in close.columns:
+        side = "up" if bool(bull.iloc[-1].get(t, False)) else "dn" if bool(bear.iloc[-1].get(t, False)) else None
+        if not side:
+            continue
+        up = side == "up"
+        c2 = (chg[t].iloc[-2] <= 0 or chg[t].iloc[-3] <= 0) if up else (chg[t].iloc[-2] >= 0 or chg[t].iloc[-3] >= 0)
+        cl = bool(pd.notna(corr[t]) and ((corr[t] >= 0.6) if up else (corr[t] <= -0.6))) or bool(flat[t])
+        prev = (up4_any if up else dn4_any)[t].iloc[-31:-1].sum()
+        cy = prev <= 2
+        cn = bool((chg[t].iloc[-2] <= 0) if up else (chg[t].iloc[-2] >= 0)) or bool(prior_rng[t] < 0.7)
+        cc = bool(base_tight[t]) and bool(dry[t])
+        ch = True
+        chk = [bool(c2), bool(cl), bool(cy), bool(cn), bool(cc), ch]
+        out[t] = {"d": side, "chk": chk, "n": int(sum(chk)),
+                  "hi": round(float(high[t].iloc[-1]), 2), "lo": round(float(low[t].iloc[-1]), 2),
+                  "vr": round(float(vol[t].iloc[-1] / vol[t].iloc[-51:-1].mean()), 2) if vol[t].iloc[-51:-1].mean() > 0 else None,
+                  "ti": round(float(ti65[t]), 3) if pd.notna(ti65[t]) else None}
+    return out
+
+
 def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     close, high, low, vol = px["close"], px["high"], px["low"], px["volume"]
     close = close.dropna(how="all")
@@ -327,6 +380,18 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     up50 = (r20 >= 0.50).sum(axis=1)
     nval = valid.sum(axis=1)
 
+    # Stockbee-style Market Monitor: 4% movers on rising volume, and big movers over 20/34/65 days
+    vup = vol > vol.shift(1)
+    big_vol = vol >= 100_000
+    up4 = ((chg >= 0.04) & vup & big_vol).sum(axis=1)
+    dn4 = ((chg <= -0.04) & vup & big_vol).sum(axis=1)
+    r65 = close / close.shift(65) - 1
+    r34 = close / close.shift(34) - 1
+    u25q, d25q = (r65 >= 0.25).sum(axis=1), (r65 <= -0.25).sum(axis=1)
+    d50m = (r20 <= -0.50).sum(axis=1)
+    u13, d13 = (r34 >= 0.13).sum(axis=1), (r34 <= -0.13).sum(axis=1)
+    t40 = pct_above(40)
+
     ad_share = 100 * (adv / (adv + dec).replace(0, np.nan)).rolling(10, min_periods=1).mean()
     hl_share = 100 * ((nh1 + 1) / (nh1 + nl1 + 2)).rolling(5, min_periods=1).mean()
     score = pd.concat([p20, p50, p200, ad_share, hl_share], axis=1).mean(axis=1)
@@ -340,13 +405,14 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
         "score": score, "adv": adv, "dec": dec, "p20": p20, "p50": p50, "p200": p200,
         "nh1m": nh1, "nl1m": nl1, "nh6m": nh6, "nl6m": nl6, "nh52": nh52, "nl52": nl52,
         "thUp": th_up, "thDn": th_dn, "adl": ad_line, "mcc": mcc, "up50": up50, "n": nval,
+        "up4": up4, "dn4": dn4, "u25q": u25q, "d25q": d25q, "d50m": d50m, "u13": u13, "d13": d13, "t40": t40,
     }).dropna(subset=["p200"]).tail(HISTORY_DAYS)
 
     history = []
     for d, r in hist.iterrows():
         row = {"d": d.strftime("%Y-%m-%d")}
         for k, v in r.items():
-            row[k] = round(float(v), 1) if k in ("score", "p20", "p50", "p200", "mcc") else int(v)
+            row[k] = round(float(v), 1) if k in ("score", "p20", "p50", "p200", "mcc", "t40") else int(v)
         row["thrust"] = row["thUp"] - row["thDn"]
         row["regime"] = regime_label(row["score"])
         history.append(row)
@@ -388,6 +454,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     vdu = vol.iloc[-5:].mean() / vol.iloc[-50:].mean()
     vtd = vol.iloc[-1] / vol.iloc[-50:].mean()
     r2 = lambda v: None if pd.isna(v) else round(float(v), 2)  # noqa: E731
+    bursts = momentum_bursts(close, high, low, vol)
     # Jeff Sun-style swing metrics
     adr = ((high / low - 1).iloc[-20:].mean() * 100)                    # ADR%: average daily range, 20 sessions
     ext50 = (last - close.iloc[-50:].mean()) / atr14                     # ATR multiples above the 50-day average
@@ -429,6 +496,8 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             "adr": r2(adr[t]), "rv": r2(vtd[t]), "x50": r2(ext50[t]), "u200": bool(up200[t]) if pd.notna(m200.iloc[-21][t]) else None,
             "vars": None if pd.isna(vars_[t]) else int(vars_[t]),
         })
+        if t in bursts:
+            stocks[-1]["mb"] = bursts[t]
         if (pd.notna(rs[t]) and rs[t] >= 60 and last[t] > ma50[t]) or t in setup or (pd.notna(dv20[t]) and dv20[t] >= 1e8 and (last[t] < ma50[t] or (pd.notna(rs[t]) and rs[t] <= 40))):
             stocks[-1]["pl"] = {"hi": r2(high.iloc[-1][t]), "lo": r2(low.iloc[-1][t]), "hi10": r2(hi10[t]), "lo10": r2(lo10[t]),
                                 "lo5": r2(lo5[t]), "atr": r2(atr14[t]), "m20": r2(ma20[t]), "m50": r2(ma50[t]),

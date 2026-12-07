@@ -381,3 +381,24 @@ body:not(.adv-on) #idx-extra{grid-template-columns:repeat(2,minmax(0,1fr))}
 .vt.short{background:#7a2e8e}
 .vwhy{display:block;font-size:11.5px;color:var(--mute);max-width:26ch;white-space:normal;line-height:1.3;margin-top:2px}
 .vt.good{color:light-dark(#fff,#06140d)}
+
+/* ---- Market Monitor + bursts ---- */
+.mm table{font-variant-numeric:tabular-nums}
+.mm td.mc{font-weight:500}
+.mm td.mc.g{background:color-mix(in srgb,var(--up) 22%,transparent)}
+.mm td.mc.r{background:color-mix(in srgb,var(--dn) 22%,transparent)}
+.mm td.mc.n{background:color-mix(in srgb,var(--neu) 18%,transparent)}
+.mm td.mc.big{background:color-mix(in srgb,var(--up) 50%,transparent);font-weight:700}
+#mm-reads{margin-bottom:14px}
+.lynch{display:inline-flex;gap:2px;vertical-align:1px}
+.lynch i{font-style:normal;font-size:11px;font-weight:700;width:15px;height:17px;display:inline-grid;place-items:center;border-radius:3px;background:color-mix(in srgb,var(--rule) 70%,transparent);color:var(--mute)}
+.lynch i.ok{background:var(--up);color:light-dark(#fff,#06140d)}
+#mb-side{margin-right:8px}
+
+/* ---- one page: grouped sidebar, merged sections ---- */
+.sgh{font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--mute);padding:14px 12px 4px}
+.snav .sgh:first-child{padding-top:4px}
+.side .advtog{padding:0 12px 10px;border-bottom:1px solid var(--rule);margin-bottom:6px}
+.sub{margin-top:clamp(18px,2.4vw,28px)}
+h2.big{font-size:clamp(24px,3vw,34px)}
+@media(max-width:900px){.sgh{display:none}.side .advtog{border:0;margin:0}}

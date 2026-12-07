@@ -54,7 +54,7 @@ window.BPDecide = () => {
   const [, exp, lv] = bands.find(b => G.pts >= b[0]);
   $('#dk-exp').textContent = exp + ' invested'; $('#dk-exp').className = lv;
   $('#dk-title').textContent = `${G.env[0]}: ${G.env[0] === 'Favourable' ? 'conditions support buying strong stocks' : G.env[0] === 'Selective' ? 'buy only the strongest setups, smaller size' : 'protect capital, few new buys'}`;
-  const pick = ['Breadth score', 'Long-term trend', 'S&P 500 trend', 'Big-money selling', 'Fear gauge (VIX)'];
+  const pick = ['Breadth score', 'Breakout odds', 'Long-term trend', 'S&P 500 trend', 'Big-money selling', 'Fear gauge (VIX)'];
   const key = [...pick.map(n => G.out.find(o => o.name === n)).filter(Boolean), ...G.out.filter(o => !pick.includes(o.name))];
   $('#dk-sig').innerHTML = key.map(o => `<li><i class="lg ${LV[o.lvl]}"></i><b>${esc(o.name)}</b><span>${esc(o.text)}</span></li>`).join('');
   // what changed since the previous session
@@ -121,6 +121,8 @@ const T = {
     return [pc >= 15 ? 'good' : pc < 5 ? 'bad' : 'neu', `${n} stocks (${fmt(pc, 0)}%) are within 5% of a 52-week high. ${pc >= 15 ? 'Plenty of breakout candidates.' : pc < 5 ? 'Few stocks near highs: breakouts are scarce.' : 'A moderate number of candidates.'}`]; },
   momentum() { const {S, fmt} = B(), n = S.filter(s => s.r20 >= 20).length, pc = 100 * n / S.length;
     return [pc >= 8 ? 'good' : pc < 2 ? 'bad' : 'neu', `${n} stocks (${fmt(pc, 1)}%) are up 20% or more in a month. ${pc >= 8 ? 'Strong momentum environment.' : pc < 2 ? 'Momentum is thin.' : 'Momentum is selective.'}`]; },
+  monitor() { const M = window.BPMM; if (!M || M.r10 == null) return null; const {fmt} = B();
+    return [M.r10 >= 2 ? 'good' : M.r10 <= 0.5 ? 'bad' : 'neu', `10-day burst ratio ${fmt(M.r10, 2)} (5-day ${fmt(M.r5, 2)}). ${M.r10 >= 2 ? 'Breakouts are following through: favour long momentum bursts.' : M.r10 <= 0.5 ? 'Breakdowns dominate: favour shorts or puts, keep longs small.' : 'Choppy: only the best setups, take profits quickly.'}`]; },
   sessions() { const {H} = B(), n = H.slice(-60).filter(x => x.score >= 50).length, n10 = H.slice(-10).filter(x => x.score >= 50).length;
     return [n10 >= 7 ? 'good' : n10 <= 3 ? 'bad' : 'neu', `${n} of the last 60 sessions and ${n10} of the last 10 had breadth of 50 or more.`]; },
   'r-top'() { const {D} = B(), g = (D.rotation?.groups ?? []).slice(0, 7); if (!g.length) return null; const nw = g.filter(x => x.prev == null || x.prev > 7).length;
@@ -134,6 +136,8 @@ const T = {
     const a = 100 * (L.spx / M.spx - 1), b = 100 * (L.rut / M.rut - 1);
     return [b > a ? 'good' : 'neu', `Over 3 months the Russell 2000 is ${b >= 0 ? '+' : ''}${fmt(b)}% vs the S&P 500 ${a >= 0 ? '+' : ''}${fmt(a)}%: small caps are ${b > a ? 'leading (broad market)' : 'lagging (narrow market)'}.`]; },
   'h-sectors'() { return T.sectors(); },
+  history() { return T['h-now'](); },
+  flow() { return T['r-flow'](); },
   'h-commod'() { const {D} = B(), E = (D.etfs ?? []).filter(e => /Commodit/.test(e.grp)); if (!E.length) return null; const up = E.filter(e => e.a50 && e.a200);
     return ['neu', `${up.length} of ${E.length} in uptrends${up.length ? `: ${up.slice(0, 5).map(e => e.sym).join(', ')}` : ''}.`]; },
 };

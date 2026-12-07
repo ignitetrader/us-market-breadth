@@ -2,21 +2,19 @@
 
 A free, static website that tracks how many US stocks are joining the market's move. Sections are ordered by importance, starting with a plain-English verdict, and each one has a "How to read this" guide. It shows a daily breadth score, new highs vs new lows, a 60-session heatmap, how many stocks sit above their moving averages, which industries cluster at new highs, a momentum scanner, a near-highs list, a relative-strength (RS) rating and a position sizer.
 
-## Three views
+## One page, grouped sidebar
 
-A switch at the top of the page toggles between:
+Everything lives on one page. The left sidebar has 16 items in five groups; clicking one shows only that section ("All sections" shows the whole page). Old links such as `#r-top` or `#h-30` still jump to the right place.
 
-* **Overview**:
-  * **Verdict**: today's decision (suggested exposure, the eight checks, what changed since yesterday, event warnings) and a **Heavyweights** card: every stock averaging $5B+ a day over 10 sessions with a long or short verdict.
-  * **Trade ideas**: up to 3 swing setups a day (tight-base breakout or pullback), filtered by hard rules (rising 200-day, not over 4 ATR above the 50-day, no biotech, no earnings within a week), each with entry, three staged stops, targets, a 10-day trailing exit, share count and a one-click link to the sizer and journal.
-  * Breadth score, indexes, events (Fed, data, holidays), participation, highs vs lows, sectors, ETFs, industry groups.
-  * **Stock screener** with four presets: RS leaders, near highs, momentum, and liquid mega caps (with industry-group rank and a long/short verdict on each).
-  * Position sizer, **trade journal** (browser-only, R multiples, win rate, expectancy, CSV import/export) and glossary.
-  * Advanced items (A/D line, McClellan, 60-session heatmap, put/call) appear when "Show advanced metrics" is ticked.
-* Each item is shown in one tab only; the other tabs link to it.
-* **Sector rotation**: a plain-language read, the top 7 industry groups (0-100 score, rank change, weeks in the top 7, leaders, setups, support), fresh highs vs lows, a session heatmap, money flow by company size (mega/large/mid/small cap, points out of 24), the strongest stocks in each top group, daily setups (tight / pullback), weekly "3 weeks tight" setups, and every group ranked.
-* **Breadth history**: today's readings compared with every session in the history (percentiles), what changed in the last 5 sessions, long-range charts (6M/1Y/3Y/All), the last 30 days, commodities/bonds/dollar/bitcoin trends, and CSV downloads.
-* Every section opens with a one-line takeaway (green = supportive, grey = mixed, red = caution) and a "data as of" stamp that turns red when the data is 2+ sessions old.
+* **Today**
+  * **Start here (Verdict)**: suggested exposure, the nine checks, what changed since yesterday, event warnings, and a **Heavyweights** card (every stock averaging $5B+ a day over 10 sessions, with a long or short verdict).
+  * **Trade ideas**: up to 3 swing setups a day (tight-base breakout or pullback), filtered by hard rules (rising 200-day, not over 4 ATR above the 50-day, no biotech, no earnings within a week), each with entry, three staged stops, targets, a 10-day trailing exit and share count.
+  * **Events & news**: Fed decisions, major data releases, holidays and earnings for the next 10 trading days.
+* **Market health**: breadth trend, indexes, participation (with highs vs lows), A/D line and McClellan (advanced), Stockbee-style Market Monitor, session heatmap (advanced) and breadth history (percentiles vs all history, what changed, long-range charts, last 30 days, CSV downloads).
+* **Where the money is**: sectors (with the plain-language rotation read), leading industry groups (top 7 and the strongest stocks in each), money flow by company size, and ETFs (holdings by RS, plus commodities, bonds, dollar and bitcoin).
+* **Find trades**: the stock screener with six presets: RS leaders, near highs, momentum, liquid mega caps (industry rank and long/short verdict), momentum bursts (bullish / bearish, 2LYNCH score, next-day plan) and setups (daily tight / pullback and weekly "3 weeks tight").
+* **Tools**: position sizer, trade journal (browser-only, R multiples, expectancy, CSV import/export), and routine, glossary & data notes.
+* Every section opens with a one-line takeaway (green = supportive, grey = mixed, red = caution) and a "data as of" stamp that turns red when the data is 2+ sessions old. Advanced items appear when "Show advanced metrics" is ticked.
 
 ## A daily routine with this site
 
@@ -24,7 +22,7 @@ A switch at the top of the page toggles between:
 2. **Before the open:** set price alerts at each idea's entry (TradingView). Skip any idea with earnings or a high-impact release before the trigger.
 3. **After the open:** wait about 30 minutes, then act only if a stock breaks its entry with good volume and hasn't already run 60% of its ATR. Never chase a missed entry.
 4. **Managing trades:** staged stops, sell a third at 2R, trail the rest under the 10-day average. Close the trade in the journal.
-5. **Weekly (Sunday):** review the journal (expectancy, losses over 1R, which setups and grades work), Sector rotation (leading groups) and the Liquid mega caps list.
+5. **Weekly (Sunday):** review the journal (expectancy, losses over 1R, which setups and grades work), Where the money is (leading groups) and the Liquid mega caps list.
 
 ## How it is built
 
@@ -91,7 +89,9 @@ Cloudflare Pages or Netlify work the same way: point them at `site/` and run the
 | Breadth score (0–100) | Average of: % above 20-day MA, % above 50-day MA, % above 200-day MA, 10-day average share of advancers, 5-day average share of 1-month new highs among highs+lows |
 | Regime | 65+ broad strength · 50–64 constructive · 35–49 mixed · below 35 broad weakness |
 | New high / low (1M, 6M, 52W) | Today's intraday high (low) is above (below) the highest high (lowest low) of the prior 21 / 126 / 252 sessions |
-| Verdict | Seven rule-based checks (score, % above 200d, McClellan, 52w highs vs lows, S&P 500 trend, equal-weight vs cap-weight, VIX) scored green/amber/red and averaged into Favourable / Selective / Defensive |
+| Verdict | Nine rule-based checks (score, % above 200d, McClellan, 52w highs vs lows, S&P 500 trend, equal-weight vs cap-weight, distribution days, VIX, 10-day momentum-burst ratio) scored green/grey/red and averaged into Favourable / Selective / Defensive, which sets the suggested exposure |
+| Market Monitor | Stockbee-style: stocks up/down 4%+ on higher volume each day, 5- and 10-day up/down ratios (above 2 = breakouts working, below 0.5 = breakdowns working), up/down 25% in a quarter and a month, up/down 50% in a month, up/down 13% in 34 days, % above the 40-day average |
+| Momentum burst | Close up (down) 4%+ on higher volume than the day before, 100k+ shares, closing in the top (bottom) 30% of the range; scored on 2LYNCH proxies (not up 2 days, linear move or flat base, young move, prior day down or narrow, tight base on drying volume, close near the high); TI65 = 7-day / 65-day average price |
 | A/D line | Cumulative sum of advancers minus decliners |
 | McClellan oscillator | 19-day EMA minus 39-day EMA of ratio-adjusted net advances (1000 × (adv−dec)/(adv+dec)) |
 | Indexes | S&P 500, Nasdaq, Russell 2000, RSP, SPY, VIX from Yahoo: last, returns, % off 52w high, above 50d/200d |
@@ -135,7 +135,7 @@ pipeline/requirements.txt
 site/index.html             page structure
 site/styles.css             design (light and dark follow the system setting)
 site/app.js                 overview view: charts, tables, filters, exports, position sizer
-site/views.js               sector rotation and breadth history views
+site/views.js               sector rotation and breadth history sections
 site/decide.js              decision box, section takeaways, "data as of" stamps, advanced toggle
 site/ideas.js               "Today's trade ideas": rule-based swing setups with entry, stop, targets and size
 site/journal.js             trade journal (browser storage, R multiples, expectancy, CSV import/export)
