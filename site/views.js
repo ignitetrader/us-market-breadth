@@ -146,7 +146,7 @@ V.hist = () => {
   });
   const L = rows.at(-1), first = rows[0];
   // ---- charts
-  let rng = 252;
+  let rng = 378;
   const line = (box, sets, opts = {}) => {
     const svg = $('svg', box), tip = $('.tip', box);
     const draw = () => {
@@ -159,6 +159,7 @@ V.hist = () => {
       const x = i => m.l + iw * i / Math.max(1, rr.length - 1), y = v => m.t + ih - (v - y0) / (y1 - y0) * ih;
       const st = B().niceStep((y1 - y0) / 1.5); let g = '';
       for (let t = Math.ceil(y0 / st) * st; t <= y1; t += st) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="${Math.abs(t) < 1e-9 && opts.zero ? 'var(--mute)' : 'var(--rule)'}"/><text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end">${+t.toFixed(1)}</text>`;
+      for (const r of (opts.refs ? opts.refs(rr) : [])) if (r.v >= y0 && r.v <= y1) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(r.v)}" y2="${y(r.v)}" stroke="${r.c}" stroke-width="1.5" opacity=".85"/>`;
       let lastX = -99, lastLbl = '';
       rr.forEach((r, i) => { const dd = parseD(r.d), lbl = rr.length > 400 ? String(dd.getFullYear()) : dd.toLocaleDateString('en-US', {month: 'short'}); if (lbl !== lastLbl && x(i) - lastX > 50) { g += `<text x="${x(i)}" y="${Hh - 5}">${lbl}</text>`; lastX = x(i); } lastLbl = lbl; });
       for (const s of ser) { let d = '', pen = false; s.v.forEach((v, i) => { if (v == null || !isFinite(v)) { pen = false; return; } d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; }); g += `<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.w ?? 1.6}"/>`; }
@@ -173,13 +174,12 @@ V.hist = () => {
   };
   const norm = k => rr => { const b = rr.find(r => r[k] != null)?.[k]; return rr.map(r => r[k] != null && b ? 100 * r[k] / b : null); };
   const draws = [
-    line($('#hc-idx'), [{name: 'S&P 500', c: 'var(--ink)', f: norm('spx'), w: 2}, {name: 'Nasdaq', c: '#4f8ff7', f: norm('ndx')}, {name: 'Russell 2000', c: 'var(--acc)', f: norm('rut')}]),
-    line($('#hc-hl'), [{name: 'Net highs per 100', c: 'var(--up)', f: rr => rr.map(r => r.hl52)}], {zero: true}),
-    line($('#hc-50'), [{name: '% above 50-day', c: 'var(--up)', f: rr => rr.map(r => r.p50)}], {fixed: [0, 100]}),
-    line($('#hc-ad'), [{name: 'Net rising per 100', c: 'var(--ink)', f: rr => rr.map(r => r.ad10)}], {zero: true}),
+    line($('#hc-a20'), [{name: 'Above 20 DMA', c: '#4fb3e8', f: rr => rr.map(r => r.a20 ?? null), w: 1.8}], {zero: true, refs: rr => { const L = rr.at(-1), t = (L.a20 ?? 0) + (L.b20 ?? 0); return t ? [0.8, 0.5, 0.2].map((f, i) => ({v: f * t, c: ['#e5508f', '#8b8fe8', '#4caf7a'][i]})) : []; }}),
+    line($('#hc-a50'), [{name: 'Above 50 DMA', c: '#4fb3e8', f: rr => rr.map(r => r.a50 ?? null), w: 1.8}], {zero: true, refs: rr => { const L = rr.at(-1), t = (L.a50 ?? 0) + (L.b50 ?? 0); return t ? [0.8, 0.5, 0.2].map((f, i) => ({v: f * t, c: ['#e5508f', '#8b8fe8', '#4caf7a'][i]})) : []; }}),
+    line($('#hc-pct'), [{name: '% above 50 DMA', c: '#2bb3a3', f: rr => rr.map(r => r.p50), w: 1.8}, {name: '% above 20 DMA', c: '#e5508f', f: rr => rr.map(r => r.p20), w: 1.5}], {fixed: [0, 100], refs: () => [80, 50, 20].map((x, i) => ({v: x, c: ['#e5508f', '#8b8fe8', '#4caf7a'][i]}))}),
   ];
   const setR = n => { rng = n; $$('#h-rng button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === n)); draws.forEach(f => f()); };
-  $$('#h-rng button').forEach(b => b.onclick = () => setR(+b.dataset.n)); setR(252);
+  $$('#h-rng button').forEach(b => b.onclick = () => setR(+b.dataset.n)); setR(378);
 
   // ---- sectors
   const allMed = median(S.map(s => s.r63));
@@ -190,13 +190,24 @@ V.hist = () => {
     secs.map((x, i) => `<details class="sect"><summary><span>${esc(x.k)}${i < 3 ? '<span class="tag7">Leader</span>' : ''}</span><span class="num">${x.n}</span><div class="gbar" title="${fmt(x.a50, 0)}%"><i style="width:${x.a50}%;background:${x.a50 >= 60 ? 'var(--up)' : x.a50 >= 40 ? 'var(--mid)' : 'var(--dn)'}"></i></div><span class="num ${pctCls(x.rel)}">${sgn(x.rel)} pts</span><span class="num ${pctCls(x.r20)}">${sgn(x.r20)}%</span></summary>` +
       `<div class="chips">${[...x.a].filter(s => s.rs != null).sort((a, b) => b.rs - a.rs).slice(0, 30).map(s => chip(s).replace(/<\/a>$/, `<span class="r">${s.rs}</span></a>`)).join('')}</div></details>`).join('');
 
-  // ---- last 30 days
+  // ---- market breadth table (colour-coded against the past year)
+  const BTC = [['d', 'Date'], ['u45', 'Up 4.5%+ today', 'g'], ['d45', 'Down 4.5%+ today', 'r'], ['u20w', 'Up 20%+ in 5d', 'g'], ['d20w', 'Down 20%+ in 5d', 'r'],
+    ['a20', 'Above 20dma', 'g'], ['b20', 'Below 20dma', 'r'], ['a50', 'Above 50dma', 'g'], ['b50', 'Below 50dma', 'r']];
+  const yr = rows.slice(-252), rank = {};
+  for (const [k, , t] of BTC) if (t) { const a = yr.map(r => r[k]).filter(x => x != null); rank[k] = x => a.length ? a.filter(y => y < x).length / a.length : 0.5; }
+  const shade = (k, t, x) => { if (x == null || !rank[k]) return ''; const s = Math.max(0, (rank[k](x) - 0.5) * 2); if (s < 0.15) return ''; const c = t === 'g' ? '43,170,110' : '229,72,110'; return `background:rgba(${c},${(0.1 + 0.55 * s).toFixed(2)})`; };
+  let btSort = null, btDir = -1;
   const r30 = () => {
-    const n = $('#h-30all').checked ? 30 : 10, rr = rows.slice(-n).reverse();
-    $('#h-30tbl').innerHTML = `<table><thead><tr>${['Date', 'S&P 500', 'Nasdaq', '>50-day', '>200-day', 'Net 52W highs /100', 'Net rising /100', 'Up 25% /100', 'VIX'].map((h, i) => `<th class="${i ? 'num' : ''}" style="cursor:default">${h}</th>`).join('')}</tr></thead><tbody>` +
-      rr.map(r => { const i = rows.indexOf(r), pv = rows[i - 1], sc = r.spx != null && pv?.spx ? 100 * (r.spx / pv.spx - 1) : null, nc = r.ndx != null && pv?.ndx ? 100 * (r.ndx / pv.ndx - 1) : null; return `<tr><td>${esc(dShort(r.d))}</td><td class="num"><span class="${pctCls(sc)}">${sc == null ? '–' : sgn(sc) + '%'}</span></td><td class="num"><span class="${pctCls(nc)}">${nc == null ? '–' : sgn(nc) + '%'}</span></td><td class="num">${fmt(r.p50, 0)}%</td><td class="num">${fmt(r.p200, 0)}%</td><td class="num"><span class="${pctCls(r.hl52)}">${sgn(r.hl52)}</span></td><td class="num"><span class="${pctCls(r.n ? 100 * (r.adv - r.dec) / r.n : 0)}">${r.n ? sgn(100 * (r.adv - r.dec) / r.n, 0) : '–'}</span></td><td class="num">${fmt(r.up25)}</td><td class="num">${r.vix == null ? '–' : fmt(r.vix)}</td></tr>`; }).join('') + '</tbody></table>';
+    const n = $('#h-30all').checked ? 30 : 10;
+    let rr = rows.slice(-n).reverse();
+    if (btSort) rr = [...rr].sort((a, b) => { const x = a[btSort] ?? -1e9, y = b[btSort] ?? -1e9; return btDir * ((x > y) - (x < y)); });
+    $('#h-30tbl').innerHTML = `<table><thead><tr>${BTC.map(([k, l], i) => `<th class="${i ? 'num' : ''}" data-k="${k}">${l}${btSort === k ? (btDir < 0 ? ' ↓' : ' ↑') : ' <span class="srt">↕</span>'}</th>`).join('')}</tr></thead><tbody>` +
+      rr.map(r => `<tr>${BTC.map(([k, , t]) => k === 'd' ? `<td>${esc(dShort(r.d))} '${esc(String(parseD(r.d).getFullYear()).slice(2))}</td>` :
+        `<td class="num" style="${shade(k, t, r[k])}">${r[k] == null ? '–' : r[k].toLocaleString()}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
+    $$('#h-30tbl th').forEach(th => th.onclick = () => { const k = th.dataset.k; if (btSort === k) btDir = -btDir; else { btSort = k; btDir = -1; } r30(); });
   };
   $('#h-30all').addEventListener('input', r30); r30();
+  if (L.a20 != null) $('#bt-title').textContent = `Breadth table: ${L.u45} up 4.5%+ vs ${L.d45} down; ${fmt(100 * L.a50 / Math.max(1, L.a50 + L.b50), 0)}% above the 50-day`;
 
   // ---- commodities
   const C = (D.etfs ?? []).filter(e => e.grp === 'Commodities, bonds & crypto');

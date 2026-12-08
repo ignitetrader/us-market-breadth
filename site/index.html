@@ -24,7 +24,7 @@
     <a href="#start">Verdict</a><a href="#ideas">Trade ideas</a><a href="#events">Events ahead</a>
     </div>
     <div class="sg sg-health"><div class="sgh">Market health</div>
-    <a href="#breadth">Market breadth</a><a href="#indexes">Indexes &amp; VIX</a><a href="#monitor">Market Monitor</a><a href="#history">Breadth history</a>
+    <a href="#breadth">Market breadth</a><a href="#indexes">Indexes &amp; VIX</a><a href="#history">Breadth table &amp; charts</a>
     </div>
     <div class="sg sg-money"><div class="sgh">Where the money is</div>
     <a href="#sectors">Sectors &amp; rotation</a><a href="#leaders">Industry groups</a><a href="#flow">Money flow by size</a><a href="#etfs">ETFs &amp; commodities</a>
@@ -158,7 +158,7 @@
       <li><b>Stage analysis</b> (Stan Weinstein) uses the 30-week (150-day) average: Stage 1 is above a falling average (basing), Stage 2 above a rising one (advancing, the stage to buy), Stage 3 below a still-rising one (topping) and Stage 4 below a falling one (declining, avoid longs). More than half in Stage 2 is a strong market; more than half in Stage 4 is a bear market.</li>
       <li><b>Up from open vs down from open:</b> stocks trading above against below today's opening price. It shows whether buyers or sellers controlled the session after the open.</li>
       <li><b>Up on volume vs down on volume:</b> stocks up (down) on at least twice their 50-day average volume: where institutions are buying or selling hard.</li>
-      <li><b>Up 4% vs down 4%:</b> every stock that moved 4% or more today. The Market Monitor counts only those on rising volume, so its numbers are smaller.</li>
+      <li><b>Up 4% vs down 4%:</b> every stock that moved 4% or more today.</li>
       <li>During market hours these use the latest delayed prices, so volume-based counts grow through the day.</li>
     </ul></details>
   </div>
@@ -182,43 +182,40 @@
 
 
 
-<section class="band" id="monitor" hidden>
-  <div class="wrap panel">
-    <div class="phead"><div><h2 id="mm-title">Market Monitor</h2><p>Stockbee-style momentum breadth: how many stocks make big moves each day. It answers one question: are breakouts likely to work right now?</p></div>
-      <div class="seg" id="mm-n" role="group" aria-label="Sessions"><button data-n="10" aria-pressed="false">10 days</button><button data-n="20" aria-pressed="true">20 days</button><button data-n="40" aria-pressed="false">40 days</button></div></div>
-    <div class="reads mini" id="mm-reads"></div>
-    <div class="scroll mm" id="mm-tbl"></div>
-    <details class="how"><summary>How to read this</summary><ul>
-      <li><b>Up 4% / Down 4%:</b> stocks that closed up (down) 4% or more on higher volume than the day before. These are the daily "momentum bursts". A green cell means up-bursts beat down-bursts that day; a big day (4%+ of all stocks bursting up) is bold and often marks a thrust off a low.</li>
-      <li><b>5-day and 10-day ratio:</b> up-bursts divided by down-bursts over the window. Above 2 (green): breakouts tend to follow through, be aggressive. Below 0.5 (red): breakdowns work better, stay light or short. In between (grey): choppy, be selective.</li>
-      <li><b>Up/Down 25% in a quarter:</b> the primary trend. More stocks up 25% than down 25% in 65 days = a bull phase.</li>
-      <li><b>Up/Down 25% and 50% in a month, 13% in 34 days:</b> how strong and how widespread the medium-term moves are. Many stocks up 50% in a month marks a speculative, late-stage market.</li>
-      <li><b>% above 40-day:</b> the share of stocks above their 40-day average (like the T2108 indicator). Below 20% is washed out (look for long setups); above 80% is overbought (tighten stops).</li>
-      <li>Counts depend on how many stocks the dashboard covers, so compare up against down rather than with other websites' numbers.</li>
-    </ul></details>
-  </div>
-</section>
 
 
 <section class="band" id="history" hidden>
-<span id="h-now"></span><span id="h-changed"></span>
-<div class="sub" id="h-charts">
-  <div class="wrap panel">
-    <div class="phead"><div><h2 id="hc-title" class="big">Breadth history</h2><p>Index trends against breadth over time. Hover or tap a chart to read any day.</p></div>
-      <div class="seg" id="h-rng" role="group" aria-label="Range"><button data-n="126">6M</button><button data-n="252" aria-pressed="true">1Y</button><button data-n="756">3Y</button><button data-n="99999">All</button></div></div>
-    <div class="grid2">
-      <div><h3 class="ch">S&amp;P 500 <span style="color:var(--mute)">(black)</span>, Nasdaq <span style="color:#4f8ff7">(blue)</span> and Russell 2000 <span style="color:var(--acc)">(orange)</span> <small>all start at 100</small></h3><div class="fig short" id="hc-idx"><svg></svg><div class="tip"></div></div></div>
-      <div><h3 class="ch">52-week highs minus lows <small>(per 100 stocks)</small></h3><div class="fig short" id="hc-hl"><svg></svg><div class="tip"></div></div></div>
-      <div><h3 class="ch">Stocks above their 50-day average <small>(%)</small></h3><div class="fig short" id="hc-50"><svg></svg><div class="tip"></div></div></div>
-      <div><h3 class="ch">Rising minus falling stocks <small>(per 100, 10-day average)</small></h3><div class="fig short" id="hc-ad"><svg></svg><div class="tip"></div></div></div>
-    </div>
-    <details class="how"><summary>How to read this</summary><ul><li>Nasdaq above the S&amp;P 500 means tech and growth are leading; the Russell 2000 above both means small caps and the broad market are joining in. Compare the index chart with the three breadth charts. When the index makes a new high but the breadth lines make lower highs, fewer stocks are carrying the market (a divergence). When breadth turns up first from deep lows, a new advance is often starting.</li></ul></details>
-  </div>
-</div>
+<span id="h-now"></span><span id="h-changed"></span><span id="monitor"></span>
 <div class="sub" id="h-30">
   <div class="wrap panel">
-    <div class="phead"><div><h2>The last 30 days</h2><p>Day-by-day readings, newest first.</p></div><label class="chk"><input type="checkbox" id="h-30all"> Show all 30 days</label></div>
-    <div class="scroll" id="h-30tbl"></div>
+    <div class="phead"><div><h2 id="bt-title" class="big">Breadth table</h2>
+      <p>Every US stock above $1B that trades at least $20M a day. Darker cells are more extreme against the past year: green for strength, red for weakness.</p></div>
+      <label class="chk"><input type="checkbox" id="h-30all"> Show 30 days</label></div>
+    <div class="scroll bt" id="h-30tbl"></div>
+    <details class="how"><summary>How to read this</summary><ul>
+      <li><b>Up / Down 4.5%+ today:</b> stocks that moved 4.5% or more. More up than down, especially 2 to 1 or better, means buyers are pushing breakouts.</li>
+      <li><b>Up / Down 20%+ in 5d:</b> short-term momentum leaders and losers. A cluster of up moves after a low often starts a new rally.</li>
+      <li><b>Above / Below 20dma and 50dma:</b> how many stocks sit above or below their 20-day and 50-day average. The 20-day turns first; the 50-day confirms.</li>
+      <li><b>Colours:</b> each cell is shaded by where its number ranks against the past 252 sessions in that column. Deep green or deep red marks an extreme.</li>
+      <li>Click a column header to sort.</li>
+    </ul></details>
+  </div>
+</div>
+<div class="sub" id="h-charts">
+  <div class="wrap panel">
+    <div class="phead"><div><h2 id="hc-title">Breadth charts</h2><p>Hover or tap a chart to read any day.</p></div>
+      <div class="seg" id="h-rng" role="group" aria-label="Range"><button data-n="126">6M</button><button data-n="252">1Y</button><button data-n="378" aria-pressed="true">18M</button><button data-n="756">3Y</button><button data-n="99999">All</button></div></div>
+    <div class="grid2">
+      <div><h3 class="ch">Stocks above 20 DMA <small>(count; lines at <span style="color:#e5508f">80%</span>, <span style="color:#8b8fe8">50%</span> and <span style="color:#4caf7a">20%</span> of stocks)</small></h3><div class="fig" id="hc-a20"><svg></svg><div class="tip"></div></div></div>
+      <div><h3 class="ch">Stocks above 50 DMA <small>(count; same lines)</small></h3><div class="fig" id="hc-a50"><svg></svg><div class="tip"></div></div></div>
+      <div class="span2"><h3 class="ch">% of stocks above the <span style="color:#2bb3a3">50 DMA</span> and <span style="color:#e5508f">20 DMA</span> <small>(lines at 80%, 50% and 20%)</small></h3><div class="fig" id="hc-pct"><svg></svg><div class="tip"></div></div></div>
+    </div>
+    <details class="how"><summary>How to read this</summary><ul>
+      <li><b>Above 80%</b> of stocks over their 20-day or 50-day average: overbought. Rallies often pause and new buys get worse odds.</li>
+      <li><b>Below 20%:</b> washed out. The best swing entries often come as the line turns back up from here.</li>
+      <li><b>Crossing 50%:</b> the 20-day line crossing above the 50-day line, and both rising through 50%, marks a broadening rally; the reverse marks a weakening market.</li>
+      <li>The count charts show the same thing in numbers of stocks; the lines are drawn at 80%, 50% and 20% of today's total.</li>
+    </ul></details>
   </div>
 </div>
 </section>
@@ -406,7 +403,7 @@
         <li><b>2LYNCH</b> (each green letter is a pass): <b>2</b> not up two days in a row before today; <b>L</b> the prior move is linear or a flat, orderly base; <b>Y</b> a young move (no more than 2 earlier bursts in 30 sessions); <b>N</b> yesterday was down or a narrow-range day; <b>C</b> a tight 10-day consolidation on drying volume; <b>H</b> closed near the high. These are approximations from daily data; check the chart.</li>
         <li><b>TI65</b> (trend intensity) = 7-day average price divided by the 65-day average. 1.05 or more means a strong existing trend (bearish: 0.95 or less).</li>
         <li><b>Plan:</b> buy above today's high the next day (bearish: sell or buy puts below today's low). Stop at the other end of today's bar. Take profits into strength after 3 to 5 days or at +8 to 20%; don't hold a burst that stalls.</li>
-        <li><b>Use the Market Monitor first:</b> bullish bursts work best when the 10-day ratio is above 2; bearish bursts when it is below 0.5.</li>
+        <li><b>Check the burst ratio first</b> (the Verdict's "Breakout odds" check): bullish bursts work best when the 10-day ratio of 4% up to 4% down movers is above 2; bearish bursts when it is below 0.5.</li>
       </ul></details>
     </div></div>
     <div class="scr-pane" data-p="mom" id="momentum" hidden><div class="grid3">
@@ -524,7 +521,7 @@
       <li><b>Before the open:</b> set price alerts at each entry. Drop any idea with earnings or a high-impact release before it triggers.</li>
       <li><b>After the open:</b> wait about 30 minutes; act only on a break of the entry with good volume that hasn't already run 60% of its ATR. Never chase.</li>
       <li><b>Managing:</b> staged stops, sell a third at 2R, trail the rest under the 10-day average, close the trade in the journal.</li>
-      <li><b>Momentum bursts (optional, 3 to 5 day trades):</b> after the close, check the <a href="#monitor">Market Monitor</a> ratio, then the <a href="#bursts">bursts</a> list on the side it favours.</li>
+      <li><b>Momentum bursts (optional, 3 to 5 day trades):</b> after the close, check the <a href="#start">Verdict</a>'s "Breakout odds" ratio, then the <a href="#bursts">bursts</a> list on the side it favours.</li>
       <li><b>Sunday:</b> review the journal, <a href="#r-top">Sector rotation</a> and the <a href="#mega">liquid mega caps</a>.</li>
     </ol>
     <h2 style="margin-top:22px">Glossary</h2>

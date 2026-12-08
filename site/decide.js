@@ -142,7 +142,9 @@ const T = {
     const lead = n == null ? '' : n > a ? ' Nasdaq is ahead of the S&P 500, so tech and growth lead.' : ' Nasdaq trails the S&P 500, so tech and growth are lagging.';
     return [b > a && (n == null || n >= a) ? 'good' : b < a && n != null && n < a ? 'bad' : 'neu', `Over 3 months: S&P 500 ${f(a)}${n == null ? '' : `, Nasdaq ${f(n)}`}, Russell 2000 ${f(b)}. Small caps are ${b > a ? 'leading (broad market)' : 'lagging (narrow market)'}.${lead}`]; },
   'h-sectors'() { return T.sectors(); },
-  history() { return T['h-charts'](); },
+  history() { const {H, fmt} = B(), L = H.at(-1); if (L.a20 == null) return null; const t20 = L.a20 + L.b20, t50 = L.a50 + L.b50, p20 = t20 ? 100 * L.a20 / t20 : 0, p50 = t50 ? 100 * L.a50 / t50 : 0;
+    const st = p20 >= 80 || p50 >= 80 ? 'overbought: rallies often pause here' : p20 <= 20 || p50 <= 20 ? 'washed out: watch for the 20-day line to turn up' : p20 > p50 ? 'short-term breadth is improving' : 'short-term breadth is weaker than medium-term';
+    return [L.u45 >= 2 * Math.max(1, L.d45) && p50 >= 50 ? 'good' : L.d45 >= 2 * Math.max(1, L.u45) && p50 < 50 ? 'bad' : 'neu', `${L.u45} stocks up 4.5%+ vs ${L.d45} down; ${fmt(p20, 0)}% above the 20-day and ${fmt(p50, 0)}% above the 50-day: ${st}.`]; },
   flow() { return T['r-flow'](); },
   'h-commod'() { const {D} = B(), E = (D.etfs ?? []).filter(e => /Commodit/.test(e.grp)); if (!E.length) return null; const up = E.filter(e => e.a50 && e.a200);
     return ['neu', `${up.length} of ${E.length} in uptrends${up.length ? `: ${up.slice(0, 5).map(e => e.sym).join(', ')}` : ''}.`]; },

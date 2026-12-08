@@ -181,10 +181,11 @@ window.BPMega = () => {
 /* ---------- Market Monitor (Stockbee-style) ---------- */
 const mmRatio = (rows, i, n) => { let u = 0, d = 0; for (let k = Math.max(0, i - n + 1); k <= i; k++) { u += rows[k].up4 ?? 0; d += rows[k].dn4 ?? 0; } return d ? u / d : (u ? 99 : null); };
 window.BPMonitor = (nShow) => {
-  const {H, fmt, esc, dShort, store} = B(); if (!H.at(-1) || H.at(-1).up4 == null) { $('#mm-tbl').innerHTML = '<div class="empty">Run the updated data job to fill the Market Monitor.</div>'; return; }
+  const {H, fmt, esc, dShort, store} = B(); if (!H.at(-1) || H.at(-1).up4 == null) { if (!document.querySelector('#mm-tbl')) return; $('#mm-tbl').innerHTML = '<div class="empty">Run the updated data job to fill the Market Monitor.</div>'; return; }
   nShow = nShow ?? store.get('mm.n', 20);
   document.querySelectorAll('#mm-n button').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.n === nShow); b.onclick = () => { store.set('mm.n', +b.dataset.n); window.BPMonitor(+b.dataset.n); }; });
   const L = H.length - 1, r5 = mmRatio(H, L, 5), r10 = mmRatio(H, L, 10), last = H[L];
+  if (!document.querySelector('#mm-tbl')) { window.BPMM = {r5, r10}; return; }
   const rc = r => r == null ? '' : r >= 2 ? 'g' : r <= 0.5 ? 'r' : 'n';
   const pair = (u, d) => [u > d ? 'g' : '', d > u ? 'r' : ''];
   const box = (l, v, note, cls = '') => `<div class="rd"><span>${l}</span><b class="${cls}">${v}</b><em>${note}</em></div>`;

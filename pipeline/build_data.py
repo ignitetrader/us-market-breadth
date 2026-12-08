@@ -403,6 +403,17 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     u_vol, d_vol = ((chg > 0) & heavy).sum(axis=1), ((chg < 0) & heavy).sum(axis=1)
     u4a, d4a = (chg >= 0.04).sum(axis=1), (chg <= -0.04).sum(axis=1)
 
+    # Daily breadth table: 4.5% movers, 20% moves in 5 sessions, counts above/below the 20- and 50-day
+    u45, d45 = (chg >= 0.045).sum(axis=1), (chg <= -0.045).sum(axis=1)
+    r5 = close / close.shift(5) - 1
+    u20w, d20w = (r5 >= 0.20).sum(axis=1), (r5 <= -0.20).sum(axis=1)
+    def above_below(n):
+        ma = close.rolling(n, min_periods=n).mean()
+        has = ma.notna() & valid
+        return ((close > ma) & has).sum(axis=1), ((close <= ma) & has).sum(axis=1)
+    a20, b20 = above_below(20)
+    a50, b50 = above_below(50)
+
     # Weinstein stage analysis on the 30-week (150-day) average and its 4-week slope
     ma150 = close.rolling(150, min_periods=150).mean()
     rising = ma150 > ma150.shift(20)
@@ -429,6 +440,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
         "up4": up4, "dn4": dn4, "u25q": u25q, "d25q": d25q, "d50m": d50m, "u13": u13, "d13": d13, "t40": t40,
         "uo": u_open, "do": d_open, "uv": u_vol, "dv": d_vol, "u4a": u4a, "d4a": d4a,
         "s1": st1, "s2": st2, "s3": st3, "s4": st4,
+        "u45": u45, "d45": d45, "u20w": u20w, "d20w": d20w, "a20": a20, "b20": b20, "a50": a50, "b50": b50,
     }).dropna(subset=["p200"]).tail(HISTORY_DAYS)
 
     history = []
