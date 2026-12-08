@@ -145,50 +145,6 @@ V.hist = () => {
     return {...r, hl52: per100(r, 'nh52') - per100(r, 'nl52'), ad10, up25: per100(r, 'thUp'), rv};
   });
   const L = rows.at(-1), first = rows[0];
-  $('#h-lede').textContent = `Each card compares the latest session (${dLong(L.d)}) with all ${rows.length.toLocaleString()} sessions since ${dLong(first.d)}.`;
-
-  // ---- cards with percentile
-  const pctile = (k, v) => { const a = rows.map(r => r[k]).filter(x => x != null); return a.length ? 100 * a.filter(x => x < v).length / a.length : null; };
-  const ago = (k, n) => rows.length > n && rows.at(-1 - n)[k] != null && L[k] != null ? L[k] - rows.at(-1 - n)[k] : null;
-  const CARDS = [
-    ['p50', 'Stocks above 50-day average', v => fmt(v, 0) + '%', 1], ['p200', 'Stocks above 200-day average', v => fmt(v, 0) + '%', 1],
-    ['p20', 'Stocks above 20-day average', v => fmt(v, 0) + '%', 1], ['hl52', '52-week highs minus lows, per 100', v => sgn(v, 1), 1],
-    ['ad10', 'Rising minus falling, per 100 (10-day avg)', v => sgn(v, 1), 1], ['up25', 'Up 25%+ in a month, per 100', v => fmt(v, 1), 1],
-    ['mcc', 'McClellan oscillator', v => sgn(v, 0), 0], ['vix', 'VIX (expected volatility)', v => fmt(v, 1), 1], ['rv', 'S&P 500 actual volatility (20-day)', v => fmt(v, 1) + '%', 1],
-  ].filter(([k]) => L[k] != null);
-  $('#h-title').textContent = `Today against history: ${fmt(L.p50, 0)}% of stocks above the 50-day, higher than ${fmt(pctile('p50', L.p50), 0)}% of sessions`;
-  $('#h-cards').innerHTML = CARDS.map(([k, label, f, dp]) => {
-    const p = pctile(k, L[k]);
-    const txt = p == null ? '' : p >= 50 ? `Higher than ${fmt(p, 0)}% of sessions` : `Lower than ${fmt(100 - p, 0)}% of sessions`;
-    const d = n => { const v = ago(k, n); return v == null ? '–' : (v > 0 ? '+' : '') + fmt(v, dp); };
-    return `<div class="hc"><span>${esc(label)}</span><b>${f(L[k])}</b><div class="pbar" title="Percentile ${fmt(p, 0)}"><i style="left:calc(${p ?? 50}% - 1px)"></i></div><div class="pct">${txt}</div><div class="dl"><span>1W ${d(5)}</span><span>1M ${d(21)}</span><span>3M ${d(63)}</span></div></div>`;
-  }).join('');
-
-  // ---- calendar
-  const t0 = todayStr(), lim = 28;
-  const {upcoming, impTag} = B(), seen = new Set();
-  const ev = [...(window.NYSE_HOLIDAYS ?? []).map(([d, t]) => ({d, t, k: 'h'})), ...upcoming(20).map(e => ({d: e.d, t: e.ev, k: 'e', imp: e.imp}))]
-    .filter(e => daysTo(e.d) >= 0 && daysTo(e.d) <= lim && !seen.has(e.d + e.t) && seen.add(e.d + e.t)).sort((a, b) => a.d.localeCompare(b.d));
-  $('#h-cal').innerHTML = ev.length ? ev.map(e => `<li class="${e.imp === 'High' ? 'hi' : ''}"><time>${esc(dShort(e.d))}</time><span>${esc(e.t)} ${impTag(e.imp)}<small>${e.k === 'h' ? 'NYSE schedule' : /FOMC|Fed/.test(e.t) ? 'Federal Reserve' : 'US economic data'}${(D.extras?.sources?.econ ?? '').startsWith('demo') && e.k === 'e' && !/Fed/.test(e.t) ? ' (sample date)' : ''}</small></span></li>`).join('') : '<li><span></span><span>Nothing scheduled.</span></li>';
-
-  // ---- what changed in the last 5 sessions
-  const ch = [];
-  const cross = (k, lvl, up, dn, inv) => { for (let i = rows.length - 5; i < rows.length; i++) { const a = rows[i - 1]?.[k], b = rows[i]?.[k]; if (a == null || b == null) continue; if (a < lvl && b >= lvl) ch.push([rows[i].d, inv ? 'dn' : 'up', up]); if (a >= lvl && b < lvl) ch.push([rows[i].d, inv ? 'up' : 'dn', dn]); } };
-  cross('p50', 50, 'Most stocks are back above their 50-day average (crossed 50%)', 'Fewer than half of stocks are now above their 50-day average');
-  cross('p200', 50, 'Most stocks are back above their 200-day average', 'Fewer than half of stocks are now above their 200-day average');
-  cross('mcc', 0, 'McClellan oscillator turned positive (breadth momentum up)', 'McClellan oscillator turned negative (breadth momentum down)');
-  cross('hl52', 0, 'More 52-week highs than lows again', 'More 52-week lows than highs');
-  cross('vix', 20, 'VIX rose above 20 (investors more nervous)', 'VIX fell below 20 (fear easing)', true);
-  cross('p20', 80, 'Over 80% of stocks above the 20-day: short-term overbought', 'Dropped back under 80% above the 20-day');
-  cross('p20', 20, 'Recovered from oversold: back above 20% of stocks over the 20-day', 'Under 20% of stocks above the 20-day: short-term oversold');
-  const sp = rows.map(r => r.spx), sma50 = i => { const a = sp.slice(i - 49, i + 1); return a.length === 50 && a.every(x => x != null) ? a.reduce((x, y) => x + y) / 50 : null; };
-  for (let i = rows.length - 5; i < rows.length; i++) { const m0 = sma50(i - 1), m1 = sma50(i); if (m0 && m1 && sp[i - 1] != null && sp[i] != null) { if (sp[i - 1] < m0 && sp[i] >= m1) ch.push([rows[i].d, 'up', 'S&P 500 closed back above its 50-day average']); if (sp[i - 1] >= m0 && sp[i] < m1) ch.push([rows[i].d, 'dn', 'S&P 500 closed below its 50-day average']); } }
-  const last5 = rows.slice(-5), ex = last5.find(r => r.up25 >= 3);
-  if (ex) ch.push([ex.d, 'up', `Burst of momentum: ${fmt(ex.up25, 1)} in 100 stocks up 25%+ in a month`]);
-  ch.sort((a, b) => b[0].localeCompare(a[0]));
-  $('#h-changed-title').textContent = ch.length ? `What changed in the last 5 sessions: ${ch.length} signal${ch.length > 1 ? 's' : ''}` : 'What changed in the last 5 sessions: no key lines crossed';
-  $('#h-changes').innerHTML = ch.length ? ch.map(([d, k, t]) => `<li><i style="background:${k === 'up' ? 'var(--up)' : 'var(--dn)'}"></i><time>${esc(dShort(d))}</time><span>${esc(t)}</span></li>`).join('') : `<li><i style="background:var(--mid)"></i><time></time><span>No breadth line crossed a key level. Readings are drifting within their recent range.</span></li>`;
-
   // ---- charts
   let rng = 252;
   const line = (box, sets, opts = {}) => {
@@ -217,7 +173,7 @@ V.hist = () => {
   };
   const norm = k => rr => { const b = rr.find(r => r[k] != null)?.[k]; return rr.map(r => r[k] != null && b ? 100 * r[k] / b : null); };
   const draws = [
-    line($('#hc-idx'), [{name: 'S&P 500', c: 'var(--ink)', f: norm('spx'), w: 2}, {name: 'Russell 2000', c: 'var(--acc)', f: norm('rut')}]),
+    line($('#hc-idx'), [{name: 'S&P 500', c: 'var(--ink)', f: norm('spx'), w: 2}, {name: 'Nasdaq', c: '#4f8ff7', f: norm('ndx')}, {name: 'Russell 2000', c: 'var(--acc)', f: norm('rut')}]),
     line($('#hc-hl'), [{name: 'Net highs per 100', c: 'var(--up)', f: rr => rr.map(r => r.hl52)}], {zero: true}),
     line($('#hc-50'), [{name: '% above 50-day', c: 'var(--up)', f: rr => rr.map(r => r.p50)}], {fixed: [0, 100]}),
     line($('#hc-ad'), [{name: 'Net rising per 100', c: 'var(--ink)', f: rr => rr.map(r => r.ad10)}], {zero: true}),
@@ -237,8 +193,8 @@ V.hist = () => {
   // ---- last 30 days
   const r30 = () => {
     const n = $('#h-30all').checked ? 30 : 10, rr = rows.slice(-n).reverse();
-    $('#h-30tbl').innerHTML = `<table><thead><tr>${['Date', 'S&P 500', '>50-day', '>200-day', 'Net 52W highs /100', 'Net rising /100', 'Up 25% /100', 'VIX'].map((h, i) => `<th class="${i ? 'num' : ''}" style="cursor:default">${h}</th>`).join('')}</tr></thead><tbody>` +
-      rr.map(r => { const i = rows.indexOf(r), pv = rows[i - 1], sc = r.spx != null && pv?.spx ? 100 * (r.spx / pv.spx - 1) : null; return `<tr><td>${esc(dShort(r.d))}</td><td class="num"><span class="${pctCls(sc)}">${sc == null ? '–' : sgn(sc) + '%'}</span></td><td class="num">${fmt(r.p50, 0)}%</td><td class="num">${fmt(r.p200, 0)}%</td><td class="num"><span class="${pctCls(r.hl52)}">${sgn(r.hl52)}</span></td><td class="num"><span class="${pctCls(r.n ? 100 * (r.adv - r.dec) / r.n : 0)}">${r.n ? sgn(100 * (r.adv - r.dec) / r.n, 0) : '–'}</span></td><td class="num">${fmt(r.up25)}</td><td class="num">${r.vix == null ? '–' : fmt(r.vix)}</td></tr>`; }).join('') + '</tbody></table>';
+    $('#h-30tbl').innerHTML = `<table><thead><tr>${['Date', 'S&P 500', 'Nasdaq', '>50-day', '>200-day', 'Net 52W highs /100', 'Net rising /100', 'Up 25% /100', 'VIX'].map((h, i) => `<th class="${i ? 'num' : ''}" style="cursor:default">${h}</th>`).join('')}</tr></thead><tbody>` +
+      rr.map(r => { const i = rows.indexOf(r), pv = rows[i - 1], sc = r.spx != null && pv?.spx ? 100 * (r.spx / pv.spx - 1) : null, nc = r.ndx != null && pv?.ndx ? 100 * (r.ndx / pv.ndx - 1) : null; return `<tr><td>${esc(dShort(r.d))}</td><td class="num"><span class="${pctCls(sc)}">${sc == null ? '–' : sgn(sc) + '%'}</span></td><td class="num"><span class="${pctCls(nc)}">${nc == null ? '–' : sgn(nc) + '%'}</span></td><td class="num">${fmt(r.p50, 0)}%</td><td class="num">${fmt(r.p200, 0)}%</td><td class="num"><span class="${pctCls(r.hl52)}">${sgn(r.hl52)}</span></td><td class="num"><span class="${pctCls(r.n ? 100 * (r.adv - r.dec) / r.n : 0)}">${r.n ? sgn(100 * (r.adv - r.dec) / r.n, 0) : '–'}</span></td><td class="num">${fmt(r.up25)}</td><td class="num">${r.vix == null ? '–' : fmt(r.vix)}</td></tr>`; }).join('') + '</tbody></table>';
   };
   $('#h-30all').addEventListener('input', r30); r30();
 
@@ -254,7 +210,7 @@ V.hist = () => {
   $('#h-datatext').textContent = `Breadth history: ${rows.length} sessions (${dLong(first.d)} to ${dLong(L.d)}), ${D.universe.toLocaleString()} stocks today, counted equally. Prices: ${D.source}. Downloads work on your own site; inside a preview window the file is copied instead.`;
   const files = {
     breadth: () => csv(rows.map(r => ({date: r.d, stocks: r.n, above20: r.p20, above50: r.p50, above200: r.p200, advancers: r.adv, decliners: r.dec, new_high_52w: r.nh52, new_low_52w: r.nl52, new_high_1m: r.nh1m, new_low_1m: r.nl1m, up25_1m: r.thUp, down25_1m: r.thDn, mcclellan: r.mcc, score: r.score, spx: r.spx, rut: r.rut, vix: r.vix})),
-      ['date', 'stocks', 'above20', 'above50', 'above200', 'advancers', 'decliners', 'new_high_52w', 'new_low_52w', 'new_high_1m', 'new_low_1m', 'up25_1m', 'down25_1m', 'mcclellan', 'score', 'spx', 'rut', 'vix']),
+      ['date', 'stocks', 'above20', 'above50', 'above200', 'advancers', 'decliners', 'new_high_52w', 'new_low_52w', 'new_high_1m', 'new_low_1m', 'up25_1m', 'down25_1m', 'mcclellan', 'score', 'spx', 'ndx', 'rut', 'vix']),
     sectors: () => csv(secs.map(x => ({sector: x.k, stocks: x.n, pct_above_50d: fmt(x.a50, 1), r3m_median: x.r63, r3m_vs_avg: fmt(x.rel, 2), r1m_median: x.r20})), ['sector', 'stocks', 'pct_above_50d', 'r3m_median', 'r3m_vs_avg', 'r1m_median']),
   };
   document.addEventListener('click', e => {

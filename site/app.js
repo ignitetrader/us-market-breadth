@@ -54,8 +54,6 @@ function hero() {
     rd(fmt(last.p50, 0), 'Above 50-day', last.p50 - wk.p50, '%') +
     rd(fmt(last.p200, 0), 'Above 200-day', last.p200 - wk.p200, '%') +
     `<div class="rd"><span>Advancers / decliners</span><b>${last.adv} / ${last.dec}</b><em class="${pctCls(last.adv - last.dec)}">${fmt(100 * last.adv / Math.max(1, last.adv + last.dec), 0)}% advancing today</em></div>`;
-  const span = ['65–100', '50–64', '35–49', '0–34'];
-  $('#regime-legend').innerHTML = REG.map((r, i) => `<span><i style="background:${r.c}"></i>${esc(r.k)} (${span[i]})</span>`).join('');
   const et = new Date(new Date().toLocaleString('en-US', {timeZone: 'America/New_York'})), mins = et.getHours() * 60 + et.getMinutes();
   const etD = `${et.getFullYear()}-${String(et.getMonth() + 1).padStart(2, '0')}-${String(et.getDate()).padStart(2, '0')}`;
   const isOpen = et.getDay() > 0 && et.getDay() < 6 && !(window.NYSE_HOLIDAYS ?? []).some(h => h[0] === etD) && mins >= 570 && mins < 960;
@@ -106,46 +104,39 @@ function timeChart(box, opts) {
 
 const charts = [];
 function buildCharts() {
-  charts.push(timeChart($('#fig-score'), {
-    domain: () => [0, 100], ticks: () => [0, 35, 50, 65, 100],
-    marks: (rows, {x, y, bw}) => rows.map((r, i) => `<rect x="${x(i) + bw * 0.12}" y="${y(r.score)}" width="${Math.max(1, bw * 0.76)}" height="${y(0) - y(r.score)}" fill="${regColor(r.score)}"/>`).join('') +
-      (() => { const r = rows.at(-1), cx = x(rows.length - 1) + bw / 2; return `<circle cx="${cx}" cy="${y(r.score)}" r="5" fill="var(--acc)"/><text x="${cx - 8}" y="${y(r.score) - 10}" text-anchor="end" style="fill:var(--ink);font-weight:600">${fmt(r.score, 0)}</text>`; })(),
-    tip: r => `${esc(dShort(r.d))} · <b>${fmt(r.score, 0)}</b> ${esc(r.regime)}<br>50d ${fmt(r.p50, 0)}% · 200d ${fmt(r.p200, 0)}% · A/D ${r.adv}/${r.dec}`,
-  }));
-  charts.push(timeChart($('#fig-net'), {
-    domain: rows => { const a = Math.max(10, ...rows.map(r => Math.abs(r.nh1m - r.nl1m))); return [-a, a]; },
-    ticks: (a, b) => { const s = niceStep(b); return [-2 * s, -s, 0, s, 2 * s].filter(t => t >= a && t <= b); },
-    marks: (rows, {x, y, bw}) => rows.map((r, i) => { const v = r.nh1m - r.nl1m; return `<rect x="${x(i) + bw * 0.12}" y="${Math.min(y(v), y(0))}" width="${Math.max(1, bw * 0.76)}" height="${Math.abs(y(v) - y(0))}" fill="${v >= 0 ? 'var(--up)' : 'var(--dn)'}"/>`; }).join(''),
-    tip: r => `${esc(dShort(r.d))} · net <b>${sgn(r.nh1m - r.nl1m, 0)}</b><br>1M ${r.nh1m}/${r.nl1m} · 52W ${r.nh52}/${r.nl52}`,
-  }));
-  charts.push(timeChart($('#fig-part'), {
-    domain: () => [0, 100], ticks: () => [0, 25, 50, 75, 100],
-    marks: (rows, {x, y, bw}) => [['p20', 'var(--acc)'], ['p50', 'var(--ink)'], ['p200', 'var(--up)']].map(([k, c]) =>
-      `<polyline fill="none" stroke="${c}" stroke-width="${k === 'p50' ? 2 : 1.6}" points="${rows.map((r, i) => `${(x(i) + bw / 2).toFixed(1)},${y(r[k]).toFixed(1)}`).join(' ')}"/>`).join(''),
-    tip: r => `${esc(dShort(r.d))}<br>20d ${fmt(r.p20, 0)}% · 50d ${fmt(r.p50, 0)}% · 200d ${fmt(r.p200, 0)}%`,
-  }));
 }
 const niceStep = a => { const raw = a / 2, p = 10 ** Math.floor(Math.log10(raw)), n = raw / p; return (n >= 5 ? 5 : n >= 2 ? 2 : 1) * p; };
 function setRange(n) {
   range = n; store.set('range', n);
   $$('#range button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === n));
   charts.forEach(f => f());
-  const rows = H.slice(-range), up = rows.filter(r => r.nh1m >= r.nl1m).length;
-  $('#hl-title').textContent = `New highs beat new lows in ${up} of the last ${rows.length} sessions`;
-  const last = H.at(-1), first = rows[0];
-  const dp = last.p200 - first.p200;
-  const sd = last.score - first.score;
-  $('#score-title').textContent = `Breadth score ${Math.abs(sd) < 3 ? 'is about flat' : sd > 0 ? `rose ${fmt(sd, 0)} points` : `fell ${fmt(-sd, 0)} points`} over this range, now ${fmt(last.score, 0)}`;
-  $('#part-title').textContent = `${fmt(last.p200, 0)}% of stocks hold above their 200-day average, ${Math.abs(dp) < 2 ? 'about where it was' : dp > 0 ? `up from ${fmt(first.p200, 0)}%` : `down from ${fmt(first.p200, 0)}%`} at the start of the range`;
 }
 
-/* ---------- highs vs lows today + heatmap ---------- */
-function todayHL() {
-  const r = H.at(-1), mx = Math.max(1, r.nh1m, r.nl1m, r.nh6m, r.nl6m, r.nh52, r.nl52);
-  $('#hl-today').innerHTML = [['1M', r.nh1m, r.nl1m], ['6M', r.nh6m, r.nl6m], ['52W', r.nh52, r.nl52]].map(([l, h, lo]) =>
-    `<div class="hlrow"><span>${l}</span><div class="trk left"><i style="width:${100 * lo / mx}%"></i></div><span class="l">${lo}</span><div class="trk right"><i style="width:${100 * h / mx}%"></i></div><span class="r">${h}</span></div>`).join('') +
-    `<div class="hlrow note"><span></span><span style="text-align:right">lows</span><span></span><span>highs</span><span></span></div>`;
-  $('#thrust-note').textContent = `Monthly thrust: ${r.thUp} stocks up 25%+ in 20 sessions, ${r.thDn} down 25%+ (net ${sgn(r.thrust, 0)}).`;
+/* ---------- market breadth today (index cards, breadth and momentum bars) ---------- */
+function breadthToday() {
+  const L = H.at(-1), E = Object.fromEntries((D.etfs ?? []).map(e => [e.sym, e]));
+  const spy = E.SPY ?? (D.indices ?? []).find(i => i.sym === 'SPY');
+  $('#bx-idx').innerHTML = [['SPY', spy], ['QQQ', E.QQQ], ['IWM', E.IWM]].map(([s, e]) => {
+    if (!e || e.last == null) return `<div class="bx-ic"><b>${s}</b><div class="bx-px">–</div></div>`;
+    const ch = e.c1 == null ? null : e.last - e.last / (1 + e.c1 / 100), c = (e.c1 ?? 0) >= 0 ? 'bx-up' : 'bx-dn';
+    return `<div class="bx-ic"><b>${s}</b><div class="bx-px">$${e.last.toFixed(2)}</div><div class="bx-ch ${c}"><span>${ch == null ? '' : (ch >= 0 ? '+' : '') + ch.toFixed(2)}</span><span>${e.c1 == null ? '' : (e.c1 >= 0 ? '+' : '') + e.c1.toFixed(2) + '%'}</span></div></div>`;
+  }).join('');
+  const bar = (title, u, d, lu, ld) => {
+    if (u == null || d == null) return `<div class="bx-row"><div class="bx-top"><b>${title}</b><span class="bx-na">updates with the next data refresh</span></div></div>`;
+    const p = u + d ? Math.round(100 * u / (u + d)) : 0, c = p >= 50 ? 'bx-up' : 'bx-dn';
+    return `<div class="bx-row"><div class="bx-top"><b>${title}</b><span class="${c}">${p}%</span></div>
+      <div class="bx-trk"><i class="${c}" style="width:${p}%"></i></div>
+      <div class="bx-sub"><span>${u.toLocaleString()} ${lu}</span><span>${d.toLocaleString()} ${ld}</span></div></div>`;
+  };
+  const st = [L.s1, L.s2, L.s3, L.s4], tot = st.reduce((x, y) => x + (y ?? 0), 0);
+  const stages = st.some(v => v == null) || !tot ? `<div class="bx-row"><div class="bx-top"><b>Stage Analysis</b><span class="bx-na">updates with the next data refresh</span></div></div>` :
+    `<div class="bx-row"><div class="bx-top"><b>Stage Analysis</b></div>
+      <div class="bx-stk">${st.map((v, i) => `<i class="bx-s${i + 1}" style="width:${100 * v / tot}%" title="Stage ${i + 1}: ${v}"></i>`).join('')}</div>
+      <div class="bx-leg">${st.map((v, i) => `<div><span><i class="bx-s${i + 1}"></i>Stage ${i + 1}</span><em>${v.toLocaleString()} · ${Math.round(100 * v / tot)}%</em></div>`).join('')}</div></div>`;
+  $('#bx-mkt').innerHTML = bar('New Highs vs New Lows', L.nh52, L.nl52, 'Highs', 'Lows') + bar('Advance vs Decline', L.adv, L.dec, 'Advance', 'Decline') + stages;
+  $('#bx-mom').innerHTML = bar('Up from Open vs Down from Open', L.uo, L.do, 'Up', 'Down') + bar('Up on Volume vs Down on Volume', L.uv, L.dv, 'Up', 'Down') + bar('Up 4% vs Down 4%', L.u4a, L.d4a, 'Up', 'Down');
+  const ap = Math.round(100 * L.adv / Math.max(1, L.adv + L.dec));
+  $('#bx-title').textContent = `${ap}% of stocks are up today${L.s2 != null && tot ? `; ${Math.round(100 * L.s2 / tot)}% are in a Stage 2 uptrend` : ''}`;
 }
 
 /* ---------- verdict: rule-based signals ---------- */
@@ -542,7 +533,7 @@ load().then(data => {
   $('#loading').remove(); $$('main section').forEach(s => s.hidden = false);
   $$('.secsel').forEach(s => s.innerHTML = secOpts());
   restore(); bind(); hero(); buildCharts(); setRange([63, 126, 260].includes(range) ? range : 126);
-  attachEarnings(); signals(); indexes(); idxExtras(); events(); news(); sectors(); etfs(); todayHL(); leaders(); momentum(); nearHighs(); rsList(); sessionLog(); sizer();
+  attachEarnings(); signals(); indexes(); idxExtras(); events(); news(); sectors(); etfs(); breadthToday(); leaders(); momentum(); nearHighs(); rsList(); sessionLog(); sizer();
   window.BP = {D, S, H, $, $$, esc, fmt, sgn, pctCls, tv, chip, fresh, rsBadge, med, spark, dShort, dLong, parseD, regColor, REG, niceStep, csv, toast, daysTo, todayStr, X, table, sig: () => SIG, upcoming, dWk, whenTxt, impTag, tradingDaysAhead, isHoliday, store};
   const views = {main: '#v-main'}, built = {main: true};   // one page: rotation and history live in the main page
   let curView = 'main';

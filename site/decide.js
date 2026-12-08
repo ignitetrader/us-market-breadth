@@ -86,6 +86,11 @@ const med = a => B().med(a);
 const T = {
   ideas() { const I = window.BPIdeasSummary; if (!I) return null;
     return [I.n ? (I.env === 'Favourable' ? 'good' : I.env === 'Defensive' ? 'bad' : 'neu') : 'neu', I.n ? `${I.n} setup${I.n > 1 ? 's' : ''} pass every rule${I.top.length ? `, led by ${I.top.join(', ')}` : ''}. ${I.env === 'Defensive' ? 'Weak market: watch first, small size only.' : I.env === 'Selective' ? 'Mixed market: half size.' : 'Healthy market: normal size.'}` : 'No stock passes every rule today: patience is the trade.']; },
+  breadth() { const {H} = B(), L = H.at(-1), ap = 100 * L.adv / Math.max(1, L.adv + L.dec), tot = (L.s1 ?? 0) + (L.s2 ?? 0) + (L.s3 ?? 0) + (L.s4 ?? 0);
+    const s2 = tot ? 100 * L.s2 / tot : null, s4 = tot ? 100 * L.s4 / tot : null, hl = L.nh52 - L.nl52;
+    const lv = ap >= 60 && hl > 0 && (s2 == null || s2 >= s4) ? 'good' : ap <= 40 && hl < 0 ? 'bad' : 'neu';
+    const st = s2 == null ? '' : s2 >= 50 ? ` Most stocks (${Math.round(s2)}%) are in Stage 2 uptrends: a healthy market.` : s4 >= 50 ? ` ${Math.round(s4)}% of stocks are in Stage 4 downtrends: a bear-market backdrop, so favour cash or shorts.` : ` Stage 2 ${Math.round(s2)}% vs Stage 4 ${Math.round(s4)}%: a mixed backdrop.`;
+    return [lv, `${Math.round(ap)}% of stocks are up today and new highs ${hl >= 0 ? 'lead' : 'trail'} new lows ${L.nh52} to ${L.nl52}.${st}`]; },
   trend() { const {H, fmt, sgn} = B(), L = H.at(-1), W = H.at(-6) ?? H[0], ch = L.score - W.score;
     return [L.score >= 50 && ch >= 0 ? 'good' : L.score < 35 || ch < -10 ? 'bad' : 'neu',
       `Breadth is ${fmt(L.score, 0)} (${L.regime.toLowerCase()}) and ${Math.abs(ch) < 2 ? 'flat' : ch > 0 ? 'rising' : 'falling'} (${sgn(ch, 0)} in a week). ${L.score >= 50 && ch >= 0 ? 'Most stocks are taking part.' : ch > 0 ? 'Improving, but not yet strong.' : 'Participation is weakening.'}`]; },
@@ -132,11 +137,12 @@ const T = {
     return [/Small|Mid/.test(s[0].tier) ? 'good' : 'neu', `Money is favouring ${s[0].tier.toLowerCase()} stocks most and ${s.at(-1).tier.toLowerCase()} least. ${/Small|Mid/.test(s[0].tier) ? 'Smaller stocks leading usually means a healthy, broad market.' : 'Big stocks leading means a narrower market.'}`]; },
   'h-now'() { const {H, fmt} = B(), L = H.at(-1), p = 100 * H.filter(x => x.score < L.score).length / H.length;
     return [p >= 60 ? 'good' : p <= 25 ? 'bad' : 'neu', `Today's breadth score is higher than ${fmt(p, 0)}% of the ${H.length} sessions on record.`]; },
-  'h-charts'() { const {H, fmt} = B(), L = H.at(-1), M = H.at(-64) ?? H[0]; if (!L.spx || !L.rut) return null;
-    const a = 100 * (L.spx / M.spx - 1), b = 100 * (L.rut / M.rut - 1);
-    return [b > a ? 'good' : 'neu', `Over 3 months the Russell 2000 is ${b >= 0 ? '+' : ''}${fmt(b)}% vs the S&P 500 ${a >= 0 ? '+' : ''}${fmt(a)}%: small caps are ${b > a ? 'leading (broad market)' : 'lagging (narrow market)'}.`]; },
+  'h-charts'() { const {H, fmt} = B(), L = H.at(-1), M = H.at(-64) ?? H[0]; if (!L.spx || !L.rut || !M.spx || !M.rut) return null;
+    const pc = k => L[k] && M[k] ? 100 * (L[k] / M[k] - 1) : null, a = pc('spx'), n = pc('ndx'), b = pc('rut'), f = v => (v >= 0 ? '+' : '') + fmt(v) + '%';
+    const lead = n == null ? '' : n > a ? ' Nasdaq is ahead of the S&P 500, so tech and growth lead.' : ' Nasdaq trails the S&P 500, so tech and growth are lagging.';
+    return [b > a && (n == null || n >= a) ? 'good' : b < a && n != null && n < a ? 'bad' : 'neu', `Over 3 months: S&P 500 ${f(a)}${n == null ? '' : `, Nasdaq ${f(n)}`}, Russell 2000 ${f(b)}. Small caps are ${b > a ? 'leading (broad market)' : 'lagging (narrow market)'}.${lead}`]; },
   'h-sectors'() { return T.sectors(); },
-  history() { return T['h-now'](); },
+  history() { return T['h-charts'](); },
   flow() { return T['r-flow'](); },
   'h-commod'() { const {D} = B(), E = (D.etfs ?? []).filter(e => /Commodit/.test(e.grp)); if (!E.length) return null; const up = E.filter(e => e.a50 && e.a200);
     return ['neu', `${up.length} of ${E.length} in uptrends${up.length ? `: ${up.slice(0, 5).map(e => e.sym).join(', ')}` : ''}.`]; },

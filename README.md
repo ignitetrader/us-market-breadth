@@ -10,7 +10,7 @@ Everything lives on one page. The left sidebar has 16 items in five groups; clic
   * **Start here (Verdict)**: suggested exposure, the nine checks, what changed since yesterday, event warnings, and a **Heavyweights** card (every stock averaging $5B+ a day over 10 sessions, with a long or short verdict).
   * **Trade ideas**: up to 3 swing setups a day (tight-base breakout or pullback), filtered by hard rules (rising 200-day, not over 4 ATR above the 50-day, no biotech, no earnings within a week), each with entry, three staged stops, targets, a 10-day trailing exit and share count.
   * **Events & news**: Fed decisions, major data releases, holidays and earnings for the next 10 trading days.
-* **Market health**: breadth trend, indexes, participation (with highs vs lows), Stockbee-style Market Monitor and breadth history (percentiles vs all history, what changed, long-range charts, last 30 days, CSV downloads).
+* **Market health**: market breadth today (SPY/QQQ/IWM cards; new highs vs lows, advance vs decline and Weinstein stage analysis; momentum breadth: up vs down from the open, up vs down on 2x volume, up vs down 4%), indexes, Stockbee-style Market Monitor and breadth history (S&P 500 vs Nasdaq vs Russell 2000 and breadth charts over 6M/1Y/3Y/All, and the last 30 days with S&P 500 and Nasdaq daily moves).
 * **Where the money is**: sectors (with the plain-language rotation read), leading industry groups (top 7 and the strongest stocks in each), money flow by company size, and ETFs (holdings by RS, plus commodities, bonds, dollar and bitcoin).
 * **Find trades**: the stock screener with six presets: RS leaders, near highs, momentum, liquid mega caps (industry rank and long/short verdict), momentum bursts (bullish / bearish, 2LYNCH score, next-day plan) and setups (daily tight / pullback and weekly "3 weeks tight").
 * **Tools**: position sizer, trade journal (browser-only, R multiples, expectancy, CSV import/export), and routine, glossary & data notes.
@@ -104,6 +104,9 @@ GitHub's own schedule is best-effort and on some repos never fires. A free outsi
 | Verdict | Nine rule-based checks (score, % above 200d, McClellan, 52w highs vs lows, S&P 500 trend, equal-weight vs cap-weight, distribution days, VIX, 10-day momentum-burst ratio) scored green/grey/red and averaged into Favourable / Selective / Defensive, which sets the suggested exposure |
 | Market Monitor | Stockbee-style: stocks up/down 4%+ on higher volume each day, 5- and 10-day up/down ratios (above 2 = breakouts working, below 0.5 = breakdowns working), up/down 25% in a quarter and a month, up/down 50% in a month, up/down 13% in 34 days, % above the 40-day average |
 | Momentum burst | Close up (down) 4%+ on higher volume than the day before, 100k+ shares, closing in the top (bottom) 30% of the range; scored on 2LYNCH proxies (not up 2 days, linear move or flat base, young move, prior day down or narrow, tight base on drying volume, close near the high); TI65 = 7-day / 65-day average price |
+| Stage analysis | 30-week (150-day) average and its 20-day slope: 1 = above a falling average, 2 = above a rising one, 3 = below a rising one, 4 = below a falling one |
+| Up from open | Close (or latest price) above today's open |
+| Up on volume | Up on the day with volume at least 2x the 50-day average (and 100k+ shares) |
 | A/D line | Cumulative sum of advancers minus decliners |
 | McClellan oscillator | 19-day EMA minus 39-day EMA of ratio-adjusted net advances (1000 × (adv−dec)/(adv+dec)) |
 | Indexes | S&P 500, Nasdaq, Russell 2000, RSP, SPY, VIX from Yahoo: last, returns, % off 52w high, above 50d/200d |

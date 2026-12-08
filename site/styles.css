@@ -419,3 +419,31 @@ h2.big{font-size:clamp(24px,3vw,34px)}
 }
 
 .refr b{font-weight:600;color:var(--ink)}
+
+/* market breadth today */
+#breadth{--bxu:light-dark(#0b7d55,#34c38f);--bxd:light-dark(#d6337f,#ec4899);--bxt:light-dark(#dfe2e7,#3a3f4b)}
+.bxh{font-size:18px;font-weight:600;margin:18px 0 10px}
+.bx-idx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.bx-ic{border:1px solid var(--rule);border-radius:12px;padding:16px 18px;background:var(--bg)}
+.bx-ic b{font-size:17px}
+.bx-px{font-size:24px;font-weight:600;margin:8px 0 6px;font-variant-numeric:tabular-nums}
+.bx-ch{display:flex;flex-wrap:wrap;gap:2px 10px;font-variant-numeric:tabular-nums;font-weight:500}
+.bx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.bx-card{border:1px solid var(--rule);border-radius:14px;padding:6px 20px 18px;background:var(--bg)}
+.bx-row{padding-top:16px}
+.bx-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:16px}
+.bx-top span{font-weight:600}
+.bx-na{color:var(--mute);font-weight:400!important;font-size:13px}
+.bx-trk{height:12px;border-radius:6px;background:var(--bxt);margin:10px 0 8px;overflow:hidden}
+.bx-trk i{display:block;height:100%;border-radius:6px}
+.bx-sub{display:flex;justify-content:space-between;color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
+.bx-up{color:var(--bxu)} .bx-dn{color:var(--bxd)}
+.bx-trk i.bx-up{background:var(--bxu)} .bx-trk i.bx-dn{background:var(--bxd)}
+.bx-stk{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:10px 0 10px;background:var(--bxt)}
+.bx-stk i{display:block;height:100%}
+.bx-s1{background:#6b7280}.bx-s2{background:#4f8ff7}.bx-s3{background:#d4a514}.bx-s4{background:var(--bxd)}
+.bx-leg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:14px}
+.bx-leg span{display:flex;align-items:center;gap:6px;font-weight:500}
+.bx-leg span i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.bx-leg em{font-style:normal;color:var(--mute);display:block;margin-top:4px;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.bx-grid{grid-template-columns:minmax(0,1fr)}.bx-idx{gap:8px}.bx-ic{padding:12px}.bx-px{font-size:19px}.bx-ch{font-size:13px}.bx-leg{grid-template-columns:repeat(2,minmax(0,1fr))}}

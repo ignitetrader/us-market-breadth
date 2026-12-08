@@ -199,7 +199,7 @@ def make_demo_prices(n_stocks: int = 600, n_days: int = 780, seed: int = 7):
     mkt = regime + rng.normal(0, 0.009, n_days)
     ind_idx = {p: k for k, p in enumerate(pairs)}
     ind_f = rng.normal(0, 0.006, (n_days, len(pairs))) + rng.normal(0, 0.0006, len(pairs))
-    closes, highs, lows, vols = {}, {}, {}, {}
+    closes, highs, lows, vols, opens = {}, {}, {}, {}, {}
     for _, r in uni.iterrows():
         beta = rng.uniform(0.6, 1.6)
         k = ind_idx[(r.sector, r.industry)]
@@ -211,8 +211,10 @@ def make_demo_prices(n_stocks: int = 600, n_days: int = 780, seed: int = 7):
         highs[r.ticker] = px * (1 + rngd * (1 - 0.8 * skew))
         lows[r.ticker] = px * (1 - rngd * (1 + 0.8 * skew))
         vols[r.ticker] = rng.uniform(3e5, 8e6) * np.exp(rng.normal(0, 0.3, n_days)) * (1 + 15 * np.abs(ret))
+        prev = np.concatenate([[px[0]], px[:-1]]) * (1 + rng.normal(0, 0.004, n_days))
+        opens[r.ticker] = np.clip(prev, lows[r.ticker], highs[r.ticker])
     mk = lambda d: pd.DataFrame(d, index=dates)  # noqa: E731
-    return uni, {"close": mk(closes), "high": mk(highs), "low": mk(lows), "volume": mk(vols)}
+    return uni, {"open": mk(opens), "close": mk(closes), "high": mk(highs), "low": mk(lows), "volume": mk(vols)}
 
 
 INDEX_SYMBOLS = [  # (yahoo symbol, display name)
@@ -345,13 +347,14 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     close = close.dropna(how="all")
     cols = [c for c in close.columns if c in set(uni.ticker)]
     close, high, low, vol = (d.reindex(index=close.index, columns=cols) for d in (close, high, low, vol))
+    opn = px.get("open", pd.DataFrame()).reindex(index=close.index, columns=cols)
 
     # liquidity filter on latest median dollar volume
     dvol = (close * vol).rolling(50, min_periods=3).median().iloc[-1]   # min 3 days so new IPOs count
     liquid = dvol[dvol >= MIN_DOLLAR_VOL].index
     if len(liquid) < 50:                       # keep something usable on tiny universes
         liquid = dvol.dropna().index
-    close, high, low, vol = close[liquid], high[liquid], low[liquid], vol[liquid]
+    close, high, low, vol, opn = close[liquid], high[liquid], low[liquid], vol[liquid], opn[liquid]
     valid = close.notna()
 
     chg = close.pct_change(fill_method=None)
@@ -392,6 +395,23 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     u13, d13 = (r34 >= 0.13).sum(axis=1), (r34 <= -0.13).sum(axis=1)
     t40 = pct_above(40)
 
+    # Momentum breadth (today's card): close vs open, big moves on heavy volume, plain 4% moves
+    u_open, d_open = (close > opn).sum(axis=1), (close < opn).sum(axis=1)
+    vavg = vol.shift(1).rolling(50, min_periods=20).mean()
+    heavy = (vol >= 2 * vavg) & big_vol
+    u_vol, d_vol = ((chg > 0) & heavy).sum(axis=1), ((chg < 0) & heavy).sum(axis=1)
+    u4a, d4a = (chg >= 0.04).sum(axis=1), (chg <= -0.04).sum(axis=1)
+
+    # Weinstein stage analysis on the 30-week (150-day) average and its 4-week slope
+    ma150 = close.rolling(150, min_periods=150).mean()
+    rising = ma150 > ma150.shift(20)
+    has150 = ma150.notna() & valid
+    above = close > ma150
+    st1 = (has150 & above & ~rising).sum(axis=1)     # basing / recovering: above a falling average
+    st2 = (has150 & above & rising).sum(axis=1)      # advancing: above a rising average
+    st3 = (has150 & ~above & rising).sum(axis=1)     # topping: below a still-rising average
+    st4 = (has150 & ~above & ~rising).sum(axis=1)    # declining: below a falling average
+
     ad_share = 100 * (adv / (adv + dec).replace(0, np.nan)).rolling(10, min_periods=1).mean()
     hl_share = 100 * ((nh1 + 1) / (nh1 + nl1 + 2)).rolling(5, min_periods=1).mean()
     score = pd.concat([p20, p50, p200, ad_share, hl_share], axis=1).mean(axis=1)
@@ -406,6 +426,8 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
         "nh1m": nh1, "nl1m": nl1, "nh6m": nh6, "nl6m": nl6, "nh52": nh52, "nl52": nl52,
         "thUp": th_up, "thDn": th_dn, "adl": ad_line, "mcc": mcc, "up50": up50, "n": nval,
         "up4": up4, "dn4": dn4, "u25q": u25q, "d25q": d25q, "d50m": d50m, "u13": u13, "d13": d13, "t40": t40,
+        "uo": u_open, "do": d_open, "uv": u_vol, "dv": d_vol, "u4a": u4a, "d4a": d4a,
+        "s1": st1, "s2": st2, "s3": st3, "s4": st4,
     }).dropna(subset=["p200"]).tail(HISTORY_DAYS)
 
     history = []
@@ -539,7 +561,7 @@ def main() -> None:
 
     data = compute(uni, px)
     data["indices"] = index_snapshot(idx)
-    for key, sym in (("spx", "^GSPC"), ("rut", "^RUT"), ("vix", "^VIX")):
+    for key, sym in (("spx", "^GSPC"), ("ndx", "^IXIC"), ("rut", "^RUT"), ("vix", "^VIX")):
         if sym in idx:
             ser = idx[sym]["close"]
             ser.index = ser.index.strftime("%Y-%m-%d")

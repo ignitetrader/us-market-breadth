@@ -24,7 +24,7 @@
     <a href="#start">Verdict</a><a href="#ideas">Trade ideas</a><a href="#events">Events ahead</a>
     </div>
     <div class="sg sg-health"><div class="sgh">Market health</div>
-    <a href="#trend">Breadth score</a><a href="#indexes">Indexes &amp; VIX</a><a href="#participation">Participation &amp; highs/lows</a><a href="#monitor">Market Monitor</a><a href="#history">Breadth history</a>
+    <a href="#breadth">Market breadth</a><a href="#indexes">Indexes &amp; VIX</a><a href="#monitor">Market Monitor</a><a href="#history">Breadth history</a>
     </div>
     <div class="sg sg-money"><div class="sgh">Where the money is</div>
     <a href="#sectors">Sectors &amp; rotation</a><a href="#leaders">Industry groups</a><a href="#flow">Money flow by size</a><a href="#etfs">ETFs &amp; commodities</a>
@@ -75,12 +75,11 @@
         <ol class="order">
           <li><a href="#start">Verdict</a>: the decision box above, then the nine checks.</li>
           <li><a href="#ideas">Trade ideas</a>: the day's best setups with entry, stop and size.</li>
-          <li><a href="#trend">Breadth score</a>: is participation rising or falling?</li>
+          <li><a href="#breadth">Market breadth</a>: are most stocks joining the move today?</li>
           <li><a href="#indexes">Indexes and VIX</a>: what the headline market, fear gauge and big-money selling say.</li>
           <li><a href="#events">Events ahead</a>: Fed, inflation, jobs and earnings dates that can move prices.</li>
-          <li><a href="#participation">Participation</a>: how many stocks are in uptrends.</li>
-          <li><a href="#highs-lows">Highs vs lows</a>: confirmation.</li>
-          <li><a href="#sectors">Sectors</a>, <a href="#etfs">ETFs</a> and <a href="#leaders">industry groups</a>: where the money is going.</li>
+          <li><a href="#breadth">Stage analysis</a>: how many stocks are in uptrends (Stage 2).</li>
+                    <li><a href="#sectors">Sectors</a>, <a href="#etfs">ETFs</a> and <a href="#leaders">industry groups</a>: where the money is going.</li>
           <li><a href="#rs">RS rating</a>, <a href="#near-highs">near highs</a>, <a href="#momentum">momentum</a>: stock ideas.</li>
           <li><a href="#sizer">Position sizer</a>: how much to buy.</li>
         </ol>
@@ -139,22 +138,26 @@
 </section>
 
 <!-- ===== MARKET HEALTH ===== -->
-<section class="band" id="trend" hidden>
+<section class="band" id="breadth" hidden>
   <div class="wrap panel">
-    <div class="phead">
-      <div><h2 id="score-title">Breadth score, session by session</h2>
-      <p>One bar per trading day, 0 to 100. Colour shows the regime.</p></div>
-      <div class="seg" id="range" role="group" aria-label="Range">
-        <button data-n="63" aria-pressed="false">3M</button><button data-n="126" aria-pressed="true">6M</button><button data-n="260" aria-pressed="false">1Y</button>
-      </div>
+    <div class="phead"><div><h2 id="bx-title">Market breadth today</h2>
+      <p>The three index ETFs, then how many stocks took part in today's move. Refreshes with every data update during market hours.</p></div></div>
+    <span id="trend"></span><span id="participation"></span><span id="highs-lows"></span>
+    <h3 class="bxh">Indexes</h3>
+    <div class="bx-idx" id="bx-idx"></div>
+    <div class="bx-grid">
+      <div><h3 class="bxh">Market Breadth</h3><div class="bx-card" id="bx-mkt"></div></div>
+      <div><h3 class="bxh">Momentum Breadth</h3><div class="bx-card" id="bx-mom"></div></div>
     </div>
-    <div class="fig tall" id="fig-score"><svg></svg><div class="tip"></div></div>
-    <div class="legend" id="regime-legend"></div>
     <details class="how"><summary>How to read this</summary><ul>
-      <li><b>What it is:</b> one number for how many stocks are healthy. It blends the share of stocks above their 20, 50 and 200-day averages, the share rising each day, and new highs versus new lows.</li>
-      <li><b>Good:</b> above 65 (dark green) and rising. Most stocks are taking part, so breakouts tend to work.</li>
-      <li><b>Warning:</b> below 35 (red), or a fast drop of 15+ points in a week. Most stocks are falling even if the index looks fine.</li>
-      <li><b>Use it:</b> watch the direction more than the level. A climb from red back above 50 often marks the start of a new uptrend. The range buttons also change the charts below.</li>
+      <li><b>Each bar</b> shows the bullish side's share. Above 50% (green) more stocks are on the bullish side; below 50% (pink) more are on the bearish side.</li>
+      <li><b>New highs vs new lows:</b> stocks trading at a 52-week high against those at a 52-week low today. Healthy uptrends keep highs well ahead of lows.</li>
+      <li><b>Advance vs decline:</b> stocks up against stocks down from yesterday's close.</li>
+      <li><b>Stage analysis</b> (Stan Weinstein) uses the 30-week (150-day) average: Stage 1 is above a falling average (basing), Stage 2 above a rising one (advancing, the stage to buy), Stage 3 below a still-rising one (topping) and Stage 4 below a falling one (declining, avoid longs). More than half in Stage 2 is a strong market; more than half in Stage 4 is a bear market.</li>
+      <li><b>Up from open vs down from open:</b> stocks trading above against below today's opening price. It shows whether buyers or sellers controlled the session after the open.</li>
+      <li><b>Up on volume vs down on volume:</b> stocks up (down) on at least twice their 50-day average volume: where institutions are buying or selling hard.</li>
+      <li><b>Up 4% vs down 4%:</b> every stock that moved 4% or more today. The Market Monitor counts only those on rising volume, so its numbers are smaller.</li>
+      <li>During market hours these use the latest delayed prices, so volume-based counts grow through the day.</li>
     </ul></details>
   </div>
 </section>
@@ -175,39 +178,6 @@
   </div>
 </section>
 
-<section class="band" id="participation" hidden>
-  <div class="wrap panel">
-    <div class="phead"><div><h2 id="part-title">Share of stocks above their moving averages</h2>
-      <p>% of stocks trading above their 20-day (short term), 50-day (medium) and 200-day (long term) average price.</p></div>
-      <div class="legend" style="margin:0"><span><i style="background:var(--acc)"></i>20-day</span><span><i style="background:var(--ink)"></i>50-day</span><span><i style="background:var(--up)"></i>200-day</span></div>
-    </div>
-    <div class="fig" id="fig-part"><svg></svg><div class="tip"></div></div>
-    <details class="how"><summary>How to read this</summary><ul>
-      <li><b>Good:</b> the 200-day line above 60% means most stocks are in long-term uptrends.</li>
-      <li><b>Warning:</b> the 200-day line below 40%, or the 50-day line falling while the index rises (a divergence).</li>
-      <li><b>Extremes:</b> the 20-day line above 85% often means short-term overbought (expect a pause). Below 15% often means oversold (a bounce is near).</li>
-    </ul></details>
-  </div>
-<div class="sub" id="highs-lows">
-  <div class="wrap grid3">
-    <div class="panel">
-      <div class="phead"><div><h2 id="hl-title">New highs against new lows</h2>
-        <p>Each bar: stocks at a 1-month high minus stocks at a 1-month low that day.</p></div></div>
-      <div class="fig" id="fig-net"><svg></svg><div class="tip"></div></div>
-    </div>
-    <div class="panel">
-      <div class="phead"><div><h2>Today</h2><p>Stocks whose high (low) today beat the prior 1 month, 6 months or 52 weeks.</p></div></div>
-      <div class="hl" id="hl-today"></div>
-      <p class="note" style="margin-top:14px" id="thrust-note"></p>
-    </div>
-  </div>
-  <div class="wrap how" style="margin-top:12px"><b>How to read this</b><ul>
-    <li><b>Good:</b> mostly green bars, and more 52-week highs than lows. Strong markets keep producing new leaders.</li>
-    <li><b>Warning:</b> red bars growing while the index is still near its high. That is a classic sign of a top.</li>
-    <li><b>Monthly thrust:</b> a jump in stocks up 25%+ in a month signals a powerful new rally; a jump in stocks down 25%+ signals a washout.</li>
-  </ul></div>
-</div>
-</section>
 
 
 <section class="band" id="monitor" hidden>
@@ -229,37 +199,18 @@
 
 
 <section class="band" id="history" hidden>
-<div class="sub" id="h-now">
-  <div class="wrap">
-    <h2 id="h-title" class="big">Today against history</h2>
-    <p class="lede" id="h-lede"></p>
-    <div class="hgrid">
-      <aside class="panel cal gone"><h2>Next 4 weeks</h2><p class="note">Market holidays, early closes, Fed decisions and major US data.</p><ul class="evlist" id="h-cal"></ul><p class="note">Holiday dates from the NYSE schedule; check nyse.com for late changes.</p></aside>
-      <div class="hcards" id="h-cards"></div>
-    </div>
-    <details class="how" style="margin-top:16px"><summary>How to read the cards</summary><ul>
-      <li>Each card compares today's reading with <b>every session in the history</b>. "Higher than 92% of days" means today is unusually high; "lower than 95%" means unusually low. Extremes in either direction often come near turning points.</li>
-      <li>The small numbers show the change from 1 week, 1 month and 3 months ago, so you can see the direction.</li>
-    </ul></details>
-  </div>
-</div>
-<div class="sub" id="h-changed">
-  <div class="wrap panel">
-    <h2 id="h-changed-title">What changed in the last 5 sessions</h2>
-    <ul class="changes" id="h-changes"></ul>
-  </div>
-</div>
+<span id="h-now"></span><span id="h-changed"></span>
 <div class="sub" id="h-charts">
   <div class="wrap panel">
-    <div class="phead"><div><h2>Charts</h2><p>Hover or tap a chart to read any day.</p></div>
+    <div class="phead"><div><h2 id="hc-title" class="big">Breadth history</h2><p>Index trends against breadth over time. Hover or tap a chart to read any day.</p></div>
       <div class="seg" id="h-rng" role="group" aria-label="Range"><button data-n="126">6M</button><button data-n="252" aria-pressed="true">1Y</button><button data-n="756">3Y</button><button data-n="99999">All</button></div></div>
     <div class="grid2">
-      <div><h3 class="ch">S&amp;P 500 <span style="color:var(--mute)">(black)</span> and Russell 2000 <span style="color:var(--acc)">(orange)</span> <small>both start at 100</small></h3><div class="fig short" id="hc-idx"><svg></svg><div class="tip"></div></div></div>
+      <div><h3 class="ch">S&amp;P 500 <span style="color:var(--mute)">(black)</span>, Nasdaq <span style="color:#4f8ff7">(blue)</span> and Russell 2000 <span style="color:var(--acc)">(orange)</span> <small>all start at 100</small></h3><div class="fig short" id="hc-idx"><svg></svg><div class="tip"></div></div></div>
       <div><h3 class="ch">52-week highs minus lows <small>(per 100 stocks)</small></h3><div class="fig short" id="hc-hl"><svg></svg><div class="tip"></div></div></div>
       <div><h3 class="ch">Stocks above their 50-day average <small>(%)</small></h3><div class="fig short" id="hc-50"><svg></svg><div class="tip"></div></div></div>
       <div><h3 class="ch">Rising minus falling stocks <small>(per 100, 10-day average)</small></h3><div class="fig short" id="hc-ad"><svg></svg><div class="tip"></div></div></div>
     </div>
-    <details class="how"><summary>How to read this</summary><ul><li>Compare the index chart with the three breadth charts. When the index makes a new high but the breadth lines make lower highs, fewer stocks are carrying the market (a divergence). When breadth turns up first from deep lows, a new advance is often starting.</li></ul></details>
+    <details class="how"><summary>How to read this</summary><ul><li>Nasdaq above the S&amp;P 500 means tech and growth are leading; the Russell 2000 above both means small caps and the broad market are joining in. Compare the index chart with the three breadth charts. When the index makes a new high but the breadth lines make lower highs, fewer stocks are carrying the market (a divergence). When breadth turns up first from deep lows, a new advance is often starting.</li></ul></details>
   </div>
 </div>
 <div class="sub" id="h-30">
@@ -580,6 +531,9 @@
       <dt>Moving average (20d, 50d, 200d)</dt><dd>The average closing price over the last 20, 50 or 200 trading days. Price above it = uptrend on that timeframe.</dd>
       <dt>New high / new low</dt><dd>The stock traded above (below) every price of the past 1 month, 6 months or 52 weeks.</dd>
       <dt>Advancers / decliners</dt><dd>Stocks that closed up / down versus the previous day.</dd>
+      <dt>Stage analysis</dt><dd>Stan Weinstein's four stages, judged on the 30-week (150-day) average: 1 basing, 2 advancing, 3 topping, 4 declining. Buy in Stage 2, avoid Stage 4.</dd>
+      <dt>Up from open</dt><dd>A stock trading above its opening price today: buyers controlled the session after the open.</dd>
+      <dt>Up on volume</dt><dd>A stock up on at least twice its 50-day average volume: heavy, likely institutional, buying.</dd>
       <dt>A/D line</dt><dd>Running total of advancers minus decliners. Its direction matters, not its level.</dd>
       <dt>McClellan oscillator</dt><dd>Difference between a fast (19-day) and slow (39-day) average of daily net advances. Measures breadth momentum.</dd>
       <dt>Monthly thrust</dt><dd>Stocks up 25%+ in 20 sessions minus stocks down 25%+.</dd>
