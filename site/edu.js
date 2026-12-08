@@ -118,14 +118,29 @@ function init() {
   // GitHub settings
   const s = $('#edu-gh');
   s.repo.value = cfg().repo; s.token.value = cfg().token ? '••••••••' : '';
+  const ghMsg = (t, ok) => { const m = $('#edu-ghmsg'); m.textContent = t; m.style.color = ok ? 'var(--up, #1a7f4b)' : 'var(--dn, #c0392b)'; $('#edu-status').textContent = t; };
   s.addEventListener('submit', async e => {
     e.preventDefault();
-    LS.set('repo', s.repo.value.trim());
-    if (s.token.value && !s.token.value.startsWith('•')) LS.set('token', s.token.value.trim());
-    try { await gh(`${PATH}?ref=${cfg().branch}`, {allow404: true}); $('#edu-status').textContent = 'Connected to GitHub.'; s.token.value = '••••••••'; await load(); }
-    catch (err) { $('#edu-status').textContent = `GitHub said: ${err.message}. Check the repo name and that the token has Contents: Read and write.`; }
+    const repo = s.repo.value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$|\/+$/g, '');
+    const typed = s.token.value.trim();
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return ghMsg('Repo should look like owner/name, for example ignitetrader/us-market-breadth.');
+    if (!typed && !cfg().token) return ghMsg('Paste your GitHub token first.');
+    if (typed && !typed.startsWith('•') && !/^(github_pat_|ghp_)[A-Za-z0-9_]+$/.test(typed)) return ghMsg('That does not look like a GitHub token. It should start with github_pat_ (or ghp_) and have no spaces.');
+    const token = typed && !typed.startsWith('•') ? typed : cfg().token;
+    ghMsg('Checking with GitHub…', true);
+    try {
+      const r = await fetch(`https://api.github.com/repos/${repo}`, {headers: {Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`}});
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) return ghMsg('GitHub rejected the token (401 Bad credentials). It may be mistyped, expired, or deleted. Generate a new one and paste it again.');
+      if (r.status === 403 || r.status === 404) return ghMsg(`GitHub said ${r.status}: ${j.message ?? ''}. The token can't see ${repo}. Edit the token: Repository access → Only select repositories → pick ${repo}.`);
+      if (!r.ok) return ghMsg(`GitHub said ${r.status}: ${j.message ?? r.statusText}`);
+      if (j.permissions && !j.permissions.push) return ghMsg(`The token can read ${repo} but can't write to it. Edit the token: Permissions → Repository permissions → Contents → Read and write, then save.`);
+      LS.set('repo', repo); LS.set('token', token); LS.set('branch', j.default_branch || 'main');
+      s.repo.value = repo; s.token.value = '••••••••';
+      ghMsg(`Connected to ${repo}. New entries will be saved to GitHub.`, true); await load();
+    } catch (err) { ghMsg(`Couldn't reach GitHub (${err.message}). Check your internet connection or ad blocker, then try again.`); }
   });
-  $('#edu-forget').onclick = () => { LS.del('token'); s.token.value = ''; $('#edu-status').textContent = 'Token removed from this browser.'; load(); };
+  $('#edu-forget').onclick = () => { LS.del('token'); s.token.value = ''; ghMsg('Token removed from this browser.', true); load(); };
   $('#edu-export').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({items}, null, 2)], {type: 'application/json'})); a.download = 'education.json'; a.click(); };
   load();
 }
