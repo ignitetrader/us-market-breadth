@@ -15,6 +15,10 @@ import numpy as np
 import pandas as pd
 
 UA = {"User-Agent": "Mozilla/5.0 (breadth-pulse personal dashboard)"}
+BROWSER = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+           "Accept": "text/csv,application/json,text/html;q=0.9,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9"}
+NASDAQ_HDR = {"User-Agent": "Mozilla/5.0", "Accept": "application/json",
+              "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.][A-Z])?$")
 IWM_CSV = ("https://www.ishares.com/us/products/239710/ishares-russell-2000-etf/1467271812596.ajax"
            "?fileType=csv&fileName=IWM_holdings&dataType=fund")
@@ -33,7 +37,10 @@ def _clean(tickers) -> list[str]:
 
 def _wiki_tickers(url: str) -> list[str]:
     import requests
-    html = requests.get(url, headers=UA, timeout=30).text
+    r = requests.get(url, headers=UA, timeout=30)
+    if r.status_code != 200:
+        print(f"[members] {url}: HTTP {r.status_code}")
+    html = r.text
     for tb in pd.read_html(io.StringIO(html)):
         col = next((c for c in tb.columns if str(c).strip() in ("Ticker", "Symbol", "Ticker symbol")), None)
         if col is not None and len(tb) >= 90:
@@ -53,13 +60,45 @@ def _spx() -> tuple[list[str], str]:
 
 
 def _ndx() -> tuple[list[str], str]:
+    import requests
+    try:
+        js = requests.get("https://api.nasdaq.com/api/quote/list-type/nasdaq100", headers=NASDAQ_HDR, timeout=30).json()
+        rows = (js.get("data") or {}).get("data", {}).get("rows") or []
+        t = _clean(r.get("symbol") for r in rows)
+        if len(t) >= 90:
+            return t, "Nasdaq.com Nasdaq-100 list"
+        print(f"[members] ndx nasdaq.com: {len(t)} rows")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[members] ndx nasdaq.com failed: {exc!r}")
     return _wiki_tickers(NDX_WIKI), "Wikipedia"
 
 
-def _rut() -> tuple[list[str], str]:
+def _rut_proxy() -> tuple[list[str], str]:
+    """Russell's own rule: the Russell 2000 is US stocks ranked 1,001-3,000 by market cap."""
     import requests
-    r = requests.get(IWM_CSV, headers=UA, timeout=60)
+    js = requests.get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true", headers=NASDAQ_HDR, timeout=60).json()
+    df = pd.DataFrame(js["data"]["rows"])
+    df["cap"] = pd.to_numeric(df["marketCap"].astype(str).str.replace(",", ""), errors="coerce").fillna(0)
+    df = df[~df["symbol"].astype(str).str.contains(r"[\^ ]") & (df["cap"] > 0)
+            & ~df["name"].astype(str).str.contains(r"warrant|right|unit|preferred|depositary|notes due|ETF|fund|trust", case=False)]
+    df = df.sort_values("cap", ascending=False).iloc[1000:3000]
+    return _clean(df["symbol"].astype(str).str.replace("/", ".")), "proxy: US stocks ranked 1,001-3,000 by market cap"
+
+
+def _rut() -> tuple[list[str], str]:
+    try:
+        return _rut_ishares()
+    except Exception as exc:  # noqa: BLE001
+        print(f"[members] rut iShares failed: {exc!r}")
+    return _rut_proxy()
+
+
+def _rut_ishares() -> tuple[list[str], str]:
+    import requests
+    r = requests.get(IWM_CSV, headers=BROWSER, timeout=60)
     r.raise_for_status()
+    if "Ticker" not in r.text[:5000]:
+        raise ValueError(f"no holdings table (HTTP {r.status_code}, {r.headers.get('content-type')}, {len(r.text)} bytes)")
     lines = r.text.splitlines()
     start = next(i for i, ln in enumerate(lines) if ln.lstrip('\ufeff"').startswith("Ticker"))
     df = pd.read_csv(io.StringIO("\n".join(lines[start:])), on_bad_lines="skip")
@@ -79,7 +118,7 @@ def load_members() -> tuple[dict[str, list[str]], dict[str, str]]:
             else:
                 print(f"[members] {key}: too few tickers ({len(t)}), skipped")
         except Exception as exc:  # noqa: BLE001
-            print(f"[members] {key} failed: {exc}")
+            print(f"[members] {key} failed: {exc!r}")
     return mem, src
 
 

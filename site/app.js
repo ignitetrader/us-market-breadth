@@ -130,7 +130,7 @@ function breadthToday() {
     })();
     return `<button type="button" class="bx-ic${on ? ' on' : ''}" data-k="${k}" ${ok ? '' : 'disabled'} aria-pressed="${on}"><span class="bx-nm"><b>${NAMES[k]}</b><small>${sub}</small></span>${body}</button>`;
   }).join('');
-  $('#bx-scope').innerHTML = `Breadth below: <b>${NAMES[bxSel]}</b>${bxSel === 'all' ? ` (${(H.at(-1).n ?? D.universe).toLocaleString()} US stocks above $1B)` : ` members (${L.n.toLocaleString()} of ${L.members.toLocaleString()} with prices)`}` +
+  $('#bx-scope').innerHTML = `Breadth below: <b>${NAMES[bxSel]}</b>${bxSel === 'all' ? ` (${(H.at(-1).n ?? D.universe).toLocaleString()} US stocks above $1B)` : ` members (${L.n.toLocaleString()} of ${L.members.toLocaleString()} with prices${/^proxy/.test(D.bxSrc?.[bxSel] ?? '') ? '; approximated as US stocks ranked 1,001 to 3,000 by market cap, the rule Russell uses' : ''})`}` +
     (bxSel === 'all' ? ' · click an index card to see only its stocks' : ' · <button type="button" class="linkbtn" data-k="all">show all stocks</button>');
   $$('#bx-idx [data-k], #bx-scope [data-k]').forEach(b => b.onclick = () => { bxSel = bxSel === b.dataset.k ? 'all' : b.dataset.k; store.set('bx.sel', bxSel); breadthToday(); });
   const bar = (title, u, d, lu, ld) => {
