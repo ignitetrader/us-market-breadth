@@ -331,7 +331,7 @@ function etfs() {
   $('#etf-title').textContent = best ? `${best.sym} (${best.name}) leads industry ETFs ${per === 'rs' ? 'on RS rating' : `over ${PER[per]}, ${sgn(best[per])}%`}; ${beat} of ${E.length - 1} funds beat SPY over 3 months` : 'Industry group ETFs';
   const dots = e => `<span class="tdots" title="Above 20d / 50d / 200d">${[e.a20, e.a50, e.a200].map(b => `<i style="background:${b == null ? 'var(--g0)' : b ? 'var(--up)' : 'var(--dn)'}"></i>`).join('')}</span>`;
   const pc = v => v == null ? '–' : `<span class="${pctCls(v)}">${sgn(v)}%</span>`;
-  $('#etf-minrs-l').hidden = $('#etf-open-l').hidden = $('#etf-legend').hidden = etfView !== 'hold';
+  $('#etf-minrs-l').hidden = $('#etf-find-l').hidden = $('#etf-open-l').hidden = $('#etf-legend').hidden = etfView !== 'hold';
   if (etfView === 'hold') return etfHoldings(E, per);
   if (etfView === 'rank') {
     const rows = [...E].filter(e => e[per] != null).sort((a, b) => b[per] - a[per]);
@@ -358,23 +358,23 @@ function etfs() {
 let etfHoldRows = [];
 function etfHoldings(E, per) {
   const HF = D.etfHold?.funds ?? {}, src = D.etfHold?.src ?? {}, minRs = +$('#etf-minrs').value, openAll = $('#etf-open').checked;
-  const byT = new Map(S.map(s => [s.t, s]));
-  const rows = E.filter(e => HF[e.sym]).sort((a, b) => (b[per] ?? -1e9) - (a[per] ?? -1e9));
+  const byT = new Map(S.map(s => [s.t, s])), find = $('#etf-find').value.trim().toUpperCase();
+  const rows = E.filter(e => HF[e.sym] && (!find || HF[e.sym].some(([t]) => t === find))).sort((a, b) => (b[per] ?? -1e9) - (a[per] ?? -1e9));
   etfHoldRows = [];
-  if (!rows.length) { $('#etf-body').innerHTML = '<div class="empty">Holdings were not available in this build.</div>'; return; }
+  if (!rows.length) { $('#etf-body').innerHTML = `<div class="empty">${find ? `None of these ETFs' listed holdings include ${esc(find)}.` : 'Holdings were not available in this build.'}</div>`; return; }
   $('#etf-body').innerHTML = rows.map((e, i) => {
     const held = HF[e.sym].map(([t, w]) => ({t, w, s: byT.get(t)}));
-    const tracked = held.filter(h => h.s), shown = tracked.filter(h => (h.s.rs ?? 0) >= minRs).sort((a, b) => (b.s.rs ?? -1) - (a.s.rs ?? -1) || fresh(b.s) - fresh(a.s));
+    const tracked = held.filter(h => h.s), shown = tracked.filter(h => (h.s.rs ?? 0) >= minRs || h.t === find).sort((a, b) => (b.s.rs ?? -1) - (a.s.rs ?? -1) || fresh(b.s) - fresh(a.s));
     etfHoldRows.push({e, shown});
     const medRs = med(tracked.map(h => h.s.rs)), at3 = tracked.filter(h => h.s.h3m).length;
-    const chips = shown.map(h => chip(h.s).replace(/<\/a>$/, `<span class="r">${h.s.rs ?? '–'}</span></a>`)).join('');
+    const chips = shown.map(h => chip(h.s, find).replace(/<\/a>$/, `<span class="r">${h.s.rs ?? '–'}</span></a>`)).join('');
     const hidden = tracked.length - shown.length, untr = held.length - tracked.length;
-    return `<details class="grp hgrp"${openAll || i < 5 ? ' open' : ''}><summary>
+    return `<details class="grp hgrp"${openAll || find || i < 5 ? ' open' : ''}><summary>
       <span class="nm"><b>${esc(e.sym)}</b> ${esc(e.name)} <small>· ${held.length} ${src[e.sym] === 'top10' ? 'top holdings' : 'holdings'} · median RS ${medRs == null ? '–' : Math.round(medRs)}</small></span>
       <span class="who" style="grid-column:auto;margin:0">${at3} of ${tracked.length} at 3-month highs</span>
       <span class="ret ${per === 'rs' ? '' : pctCls(e[per])}">${per === 'rs' ? 'RS ' + e.rs : sgn(e[per]) + '%'}</span>
     </summary><div class="chips">${chips || `<span class="note">No holdings with RS ${minRs}+.</span>`}${hidden ? `<span class="note" style="align-self:center">+${hidden} below RS ${minRs}</span>` : ''}${untr ? `<span class="note" style="align-self:center"> · ${untr} not tracked here (small or foreign)</span>` : ''}</div></details>`;
-  }).join('') + `<p class="note" style="margin-top:8px">ETFs are ordered by the selected period. Bond, commodity and crypto funds hold no stocks, so they're left out here.</p>`;
+  }).join('') + `<p class="note" style="margin-top:8px">${find ? `${rows.length} ETF${rows.length === 1 ? '' : 's'} hold ${esc(find)}. ` : ''}ETFs are ordered by the selected period. Bond, commodity and crypto funds hold no stocks, so they're left out here.</p>`;
 }
 
 /* ---------- events, extras, news ---------- */
@@ -527,7 +527,7 @@ function bind() {
   $$('#range button').forEach(b => b.onclick = () => setRange(+b.dataset.n));
   $$('#lead-group button').forEach(b => b.onclick = () => { leadGroup = b.dataset.g; $$('#lead-group button').forEach(x => x.setAttribute('aria-pressed', x === b)); leaders(); });
   $$('#etf-view button').forEach(b => b.onclick = () => { etfView = b.dataset.v; $$('#etf-view button').forEach(x => x.setAttribute('aria-pressed', x === b)); etfs(); });
-  ['#etf-per', '#etf-minrs', '#etf-open'].forEach(q => $(q).addEventListener('input', etfs));
+  ['#etf-per', '#etf-minrs', '#etf-find', '#etf-open'].forEach(q => $(q).addEventListener('input', etfs));
   ['#lead-sort', '#lead-find', '#lead-open'].forEach(q => $(q).addEventListener('input', leaders));
   $('#groups-btn').onclick = () => { groupsAll = true; leaders(); };
   ['#mom-lb', '#mom-th', '#mom-sec'].forEach(s => $(s).addEventListener('input', momentum));
