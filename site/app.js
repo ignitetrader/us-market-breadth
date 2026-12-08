@@ -355,14 +355,17 @@ function etfs() {
     `<p class="note" style="margin-top:8px">Within each group, funds are sorted by the selected period.</p>`;
 }
 
+let etfHoldRows = [];
 function etfHoldings(E, per) {
   const HF = D.etfHold?.funds ?? {}, src = D.etfHold?.src ?? {}, minRs = +$('#etf-minrs').value, openAll = $('#etf-open').checked;
   const byT = new Map(S.map(s => [s.t, s]));
   const rows = E.filter(e => HF[e.sym]).sort((a, b) => (b[per] ?? -1e9) - (a[per] ?? -1e9));
+  etfHoldRows = [];
   if (!rows.length) { $('#etf-body').innerHTML = '<div class="empty">Holdings were not available in this build.</div>'; return; }
   $('#etf-body').innerHTML = rows.map((e, i) => {
     const held = HF[e.sym].map(([t, w]) => ({t, w, s: byT.get(t)}));
     const tracked = held.filter(h => h.s), shown = tracked.filter(h => (h.s.rs ?? 0) >= minRs).sort((a, b) => (b.s.rs ?? -1) - (a.s.rs ?? -1) || fresh(b.s) - fresh(a.s));
+    etfHoldRows.push({e, shown});
     const medRs = med(tracked.map(h => h.s.rs)), at3 = tracked.filter(h => h.s.h3m).length;
     const chips = shown.map(h => chip(h.s).replace(/<\/a>$/, `<span class="r">${h.s.rs ?? '–'}</span></a>`)).join('');
     const hidden = tracked.length - shown.length, untr = held.length - tracked.length;
@@ -483,8 +486,8 @@ const EXPORTS = {
   'mom-csv': () => csv(tables['mom-tbl']?.sorted ?? [], STOCK_KEYS), 'mom-tv': () => (tables['mom-tbl']?.sorted ?? []).map(s => s.t).join(','),
   'nh-csv': () => csv(tables['nh-tbl']?.sorted ?? [], STOCK_KEYS), 'nh-tv': () => (tables['nh-tbl']?.sorted ?? []).map(s => s.t).join(','),
   'rs-csv': () => csv(tables['rs-tbl']?.sorted ?? [], STOCK_KEYS), 'rs-tv': () => (tables['rs-tbl']?.sorted ?? []).map(s => s.t).join(','),
-  'etf-csv': () => csv(D.etfs ?? [], ['grp', 'sym', 'name', 'last', 'c1', 'r5', 'r20', 'r63', 'r126', 'ytd', 'vs', 'd52', 'rs']),
-  'etf-tv': () => [...new Set((D.etfs ?? []).map(e => e.grp))].map(g => `###${g.replace(/,/g, ' ')},` + D.etfs.filter(e => e.grp === g).map(e => e.sym).join(',')).join(','),
+  'etf-csv': () => etfView === 'hold' ? csv(etfHoldRows.flatMap(({e, shown}) => shown.map(h => ({etf: e.sym, etf_name: e.name, ticker: h.t, name: h.s.n, weight: h.w ?? '', rs: h.s.rs, freshest_high: FRESH_TXT[fresh(h.s)], r20: h.s.r20, r63: h.s.r63, off_52w_high: h.s.d52}))), ['etf', 'etf_name', 'ticker', 'name', 'weight', 'rs', 'freshest_high', 'r20', 'r63', 'off_52w_high']) : csv(D.etfs ?? [], ['grp', 'sym', 'name', 'last', 'c1', 'r5', 'r20', 'r63', 'r126', 'ytd', 'vs', 'd52', 'rs']),
+  'etf-tv': () => etfView === 'hold' ? etfHoldRows.filter(r => r.shown.length).map(({e, shown}) => `###${(e.sym + ' ' + e.name).replace(/,/g, ' ')},${shown.map(h => h.t).join(',')}`).join(',') : [...new Set((D.etfs ?? []).map(e => e.grp))].map(g => `###${g.replace(/,/g, ' ')},` + D.etfs.filter(e => e.grp === g).map(e => e.sym).join(',')).join(','),
   'log-csv': () => csv(H.slice(-10).reverse(), LOGC.map(c => c[0])),
 };
 const toast = m => { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2200); };
