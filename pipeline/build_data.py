@@ -218,7 +218,7 @@ def make_demo_prices(n_stocks: int = 600, n_days: int = 780, seed: int = 7):
 
 
 INDEX_SYMBOLS = [  # (yahoo symbol, display name)
-    ("^GSPC", "S&P 500"), ("^IXIC", "Nasdaq Composite"), ("^RUT", "Russell 2000"),
+    ("^GSPC", "S&P 500"), ("^NDX", "Nasdaq 100"), ("^IXIC", "Nasdaq Composite"), ("^RUT", "Russell 2000"),
     ("RSP", "S&P 500 equal weight (RSP)"), ("SPY", "S&P 500 ETF (SPY)"), ("^VIX", "VIX volatility index"),
 ]
 
@@ -247,6 +247,7 @@ def make_demo_indices(px: dict[str, pd.DataFrame], seed: int = 11) -> dict[str, 
     out = {"^GSPC": spx, "^IXIC": idx(caps * rng.uniform(0.5, 2.0, len(caps)), 16000.0),
            "^RUT": idx(small.astype(float) + 1e-9, 2100.0), "RSP": idx(caps * 0 + 1, 160.0),
            "SPY": spx / 10}
+    out["^NDX"] = out["^IXIC"] * 1.35
     vol = spx.pct_change().rolling(20, min_periods=5).std() * np.sqrt(252) * 100
     out["^VIX"] = (vol * 1.15 + 3).bfill().clip(lower=9)
     frames = {}
@@ -568,6 +569,23 @@ def main() -> None:
             for row in data["history"]:
                 v = ser.get(row["d"])
                 row[key] = round(float(v), 2) if v is not None and pd.notna(v) else None
+    # Index members (S&P 500, Nasdaq 100, Russell 2000): today's breadth for each
+    import members
+    try:
+        mem, msrc = members.demo_members(data["stocks"]) if a.demo else members.load_members()
+        if not a.demo:
+            have = set(px["close"].columns)
+            extra = sorted({t for lst in mem.values() for t in lst} - have)
+            if extra:
+                print(f"[members] downloading {len(extra)} index members outside the main universe")
+                xp = load_prices_yahoo(extra, period="2y")
+                px = {k: pd.concat([px[k], xp[k]], axis=1) if k in xp and not xp[k].empty else px[k] for k in px}
+        data["bx"] = {k: members.index_counts(px, v) for k, v in mem.items()}
+        data["bxSrc"] = msrc
+    except Exception as exc:  # noqa: BLE001
+        print(f"[members] failed: {exc}")
+        data["bx"], data["bxSrc"] = {}, {}
+
     import etfs
     try:
         data["etfs"] = etfs.etf_snapshot(etfs.make_demo_etfs(px) if a.demo else etfs.load_etfs_yahoo())

@@ -113,19 +113,31 @@ function setRange(n) {
 }
 
 /* ---------- market breadth today (index cards, breadth and momentum bars) ---------- */
+let bxSel = store.get('bx.sel', 'all');
 function breadthToday() {
-  const L = H.at(-1), E = Object.fromEntries((D.etfs ?? []).map(e => [e.sym, e]));
-  const spy = E.SPY ?? (D.indices ?? []).find(i => i.sym === 'SPY');
-  $('#bx-idx').innerHTML = [['SPY', spy], ['QQQ', E.QQQ], ['IWM', E.IWM]].map(([s, e]) => {
-    if (!e || e.last == null) return `<div class="bx-ic"><b>${s}</b><div class="bx-px">–</div></div>`;
-    const ch = e.c1 == null ? null : e.last - e.last / (1 + e.c1 / 100), c = (e.c1 ?? 0) >= 0 ? 'bx-up' : 'bx-dn';
-    return `<div class="bx-ic"><b>${s}</b><div class="bx-px">$${e.last.toFixed(2)}</div><div class="bx-ch ${c}"><span>${ch == null ? '' : (ch >= 0 ? '+' : '') + ch.toFixed(2)}</span><span>${e.c1 == null ? '' : (e.c1 >= 0 ? '+' : '') + e.c1.toFixed(2) + '%'}</span></div></div>`;
+  const NAMES = {all: 'All stocks', spx: 'S&P 500', ndx: 'Nasdaq 100', rut: 'Russell 2000'};
+  const BX = D.bx ?? {};
+  if (bxSel !== 'all' && !BX[bxSel]) bxSel = 'all';
+  const L = bxSel === 'all' ? H.at(-1) : BX[bxSel];
+  const I = Object.fromEntries((D.indices ?? []).map(i => [i.sym, i]));
+  const cards = [['spx', '^GSPC'], ['ndx', '^NDX'], ['rut', '^RUT']];
+  $('#bx-idx').innerHTML = cards.map(([k, sym]) => {
+    const e = I[sym], on = bxSel === k, ok = !!BX[k];
+    const sub = ok ? `${BX[k].n.toLocaleString()} stocks` : 'members not available';
+    const body = !e || e.last == null ? '<div class="bx-px">–</div>' : (() => {
+      const ch = e.c1 == null ? null : e.last - e.last / (1 + e.c1 / 100), c = (e.c1 ?? 0) >= 0 ? 'bx-up' : 'bx-dn';
+      return `<div class="bx-px">${e.last.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div><div class="bx-ch ${c}"><span>${ch == null ? '' : (ch >= 0 ? '+' : '') + ch.toFixed(2)}</span><span>${e.c1 == null ? '' : (e.c1 >= 0 ? '+' : '') + e.c1.toFixed(2) + '%'}</span></div>`;
+    })();
+    return `<button type="button" class="bx-ic${on ? ' on' : ''}" data-k="${k}" ${ok ? '' : 'disabled'} aria-pressed="${on}"><span class="bx-nm"><b>${NAMES[k]}</b><small>${sub}</small></span>${body}</button>`;
   }).join('');
+  $('#bx-scope').innerHTML = `Breadth below: <b>${NAMES[bxSel]}</b>${bxSel === 'all' ? ` (${(H.at(-1).n ?? D.universe).toLocaleString()} US stocks above $1B)` : ` members (${L.n.toLocaleString()} of ${L.members.toLocaleString()} with prices)`}` +
+    (bxSel === 'all' ? ' · click an index card to see only its stocks' : ' · <button type="button" class="linkbtn" data-k="all">show all stocks</button>');
+  $$('#bx-idx [data-k], #bx-scope [data-k]').forEach(b => b.onclick = () => { bxSel = bxSel === b.dataset.k ? 'all' : b.dataset.k; store.set('bx.sel', bxSel); breadthToday(); });
   const bar = (title, u, d, lu, ld) => {
     if (u == null || d == null) return `<div class="bx-row"><div class="bx-top"><b>${title}</b><span class="bx-na">updates with the next data refresh</span></div></div>`;
-    const p = u + d ? Math.round(100 * u / (u + d)) : 0, c = p >= 50 ? 'bx-up' : 'bx-dn';
-    return `<div class="bx-row"><div class="bx-top"><b>${title}</b><span class="${c}">${p}%</span></div>
-      <div class="bx-trk"><i class="${c}" style="width:${p}%"></i></div>
+    const p = u + d ? Math.round(100 * u / (u + d)) : null, c = p == null ? 'bx-na' : p >= 50 ? 'bx-up' : 'bx-dn';
+    return `<div class="bx-row"><div class="bx-top"><b>${title}</b><span class="${c}">${p == null ? 'none today' : p + '%'}</span></div>
+      <div class="bx-trk"><i class="${c}" style="width:${p ?? 0}%"></i></div>
       <div class="bx-sub"><span>${u.toLocaleString()} ${lu}</span><span>${d.toLocaleString()} ${ld}</span></div></div>`;
   };
   const st = [L.s1, L.s2, L.s3, L.s4], tot = st.reduce((x, y) => x + (y ?? 0), 0);
@@ -136,7 +148,7 @@ function breadthToday() {
   $('#bx-mkt').innerHTML = bar('New Highs vs New Lows', L.nh52, L.nl52, 'Highs', 'Lows') + bar('Advance vs Decline', L.adv, L.dec, 'Advance', 'Decline') + stages;
   $('#bx-mom').innerHTML = bar('Up from Open vs Down from Open', L.uo, L.do, 'Up', 'Down') + bar('Up on Volume vs Down on Volume', L.uv, L.dv, 'Up', 'Down') + bar('Up 4% vs Down 4%', L.u4a, L.d4a, 'Up', 'Down');
   const ap = Math.round(100 * L.adv / Math.max(1, L.adv + L.dec));
-  $('#bx-title').textContent = `${ap}% of stocks are up today${L.s2 != null && tot ? `; ${Math.round(100 * L.s2 / tot)}% are in a Stage 2 uptrend` : ''}`;
+  $('#bx-title').textContent = `${bxSel === 'all' ? '' : NAMES[bxSel] + ': '}${ap}% of stocks are up today${L.s2 != null && tot ? `; ${Math.round(100 * L.s2 / tot)}% are in a Stage 2 uptrend` : ''}`;
 }
 
 /* ---------- verdict: rule-based signals ---------- */

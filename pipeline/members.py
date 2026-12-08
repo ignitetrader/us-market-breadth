@@ -1,0 +1,127 @@
+"""Index membership (S&P 500, Nasdaq 100, Russell 2000) and today's breadth counts for each index.
+
+Free sources, no keys:
+  S&P 500      State Street SPY daily holdings (fallback: Wikipedia list)
+  Nasdaq 100   Wikipedia "Nasdaq-100" constituents table
+  Russell 2000 iShares IWM holdings CSV
+Any source that fails is skipped; the site then shows that index as "not available".
+"""
+from __future__ import annotations
+
+import io
+import re
+
+import numpy as np
+import pandas as pd
+
+UA = {"User-Agent": "Mozilla/5.0 (breadth-pulse personal dashboard)"}
+TICKER_RE = re.compile(r"^[A-Z]{1,5}([.][A-Z])?$")
+IWM_CSV = ("https://www.ishares.com/us/products/239710/ishares-russell-2000-etf/1467271812596.ajax"
+           "?fileType=csv&fileName=IWM_holdings&dataType=fund")
+NDX_WIKI = "https://en.wikipedia.org/wiki/Nasdaq-100"
+SPX_WIKI = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
+
+
+def _clean(tickers) -> list[str]:
+    out = []
+    for t in tickers:
+        t = str(t).strip().upper().replace("-", ".").replace("/", ".").replace(" ", ".")
+        if TICKER_RE.match(t):
+            out.append(t)
+    return sorted(set(out))
+
+
+def _wiki_tickers(url: str) -> list[str]:
+    import requests
+    html = requests.get(url, headers=UA, timeout=30).text
+    for tb in pd.read_html(io.StringIO(html)):
+        col = next((c for c in tb.columns if str(c).strip() in ("Ticker", "Symbol", "Ticker symbol")), None)
+        if col is not None and len(tb) >= 90:
+            return _clean(tb[col])
+    return []
+
+
+def _spx() -> tuple[list[str], str]:
+    try:
+        import etfs
+        h = etfs._ssga_holdings("SPY")
+        if h and len(h) >= 450:
+            return _clean(t for t, _ in h), "State Street SPY holdings"
+    except Exception as exc:  # noqa: BLE001
+        print(f"[members] SPY holdings failed: {exc}")
+    return _wiki_tickers(SPX_WIKI), "Wikipedia"
+
+
+def _ndx() -> tuple[list[str], str]:
+    return _wiki_tickers(NDX_WIKI), "Wikipedia"
+
+
+def _rut() -> tuple[list[str], str]:
+    import requests
+    r = requests.get(IWM_CSV, headers=UA, timeout=60)
+    r.raise_for_status()
+    lines = r.text.splitlines()
+    start = next(i for i, ln in enumerate(lines) if ln.lstrip('\ufeff"').startswith("Ticker"))
+    df = pd.read_csv(io.StringIO("\n".join(lines[start:])), on_bad_lines="skip")
+    if "Asset Class" in df.columns:
+        df = df[df["Asset Class"].astype(str).str.strip() == "Equity"]
+    return _clean(df["Ticker"].dropna()), "iShares IWM holdings"
+
+
+def load_members() -> tuple[dict[str, list[str]], dict[str, str]]:
+    mem, src = {}, {}
+    for key, fn in (("spx", _spx), ("ndx", _ndx), ("rut", _rut)):
+        try:
+            t, s = fn()
+            if len(t) >= 80:
+                mem[key], src[key] = t, s
+                print(f"[members] {key}: {len(t)} tickers from {s}")
+            else:
+                print(f"[members] {key}: too few tickers ({len(t)}), skipped")
+        except Exception as exc:  # noqa: BLE001
+            print(f"[members] {key} failed: {exc}")
+    return mem, src
+
+
+def demo_members(stocks: list[dict], seed: int = 41) -> tuple[dict[str, list[str]], dict[str, str]]:
+    rng = np.random.default_rng(seed)
+    by_cap = sorted(stocks, key=lambda s: -(s.get("cap") or rng.uniform(1, 100)))
+    t = [s["t"] for s in by_cap]
+    ndx = sorted(rng.choice(t[:250], size=min(100, len(t[:250])), replace=False).tolist())
+    return {"spx": t[:300], "ndx": ndx, "rut": t[-350:]}, {k: "demo" for k in ("spx", "ndx", "rut")}
+
+
+def index_counts(px: dict[str, pd.DataFrame], tickers: list[str]) -> dict | None:
+    """Latest-session breadth counts for one index's members (same rules as the all-stock history)."""
+    close = px["close"]
+    cols = [t for t in tickers if t in close.columns]
+    if len(cols) < 20:
+        return None
+    tail = 300
+    c = close[cols].tail(tail)
+    o = px.get("open", pd.DataFrame()).reindex(index=c.index, columns=cols)
+    h = px["high"].reindex(index=c.index, columns=cols)
+    lo = px["low"].reindex(index=c.index, columns=cols)
+    v = px["volume"].reindex(index=c.index, columns=cols)
+    last = c.iloc[-1]
+    alive = last.notna()
+    chg = c.iloc[-1] / c.iloc[-2] - 1
+    hi_prior = h.shift(1).rolling(252, min_periods=252).max().iloc[-1]
+    lo_prior = lo.shift(1).rolling(252, min_periods=252).min().iloc[-1]
+    vavg = v.shift(1).rolling(50, min_periods=20).mean().iloc[-1]
+    heavy = (v.iloc[-1] >= 2 * vavg) & (v.iloc[-1] >= 100_000)
+    ma = c.rolling(150, min_periods=150).mean()
+    m_now, m_prev = ma.iloc[-1], ma.iloc[-21] if len(ma) > 21 else ma.iloc[0]
+    has = m_now.notna() & alive
+    above, rising = last > m_now, m_now > m_prev
+    n = lambda m: int((m & alive).sum())  # noqa: E731
+    return {
+        "members": len(tickers), "n": int(alive.sum()),
+        "adv": n(chg > 0), "dec": n(chg < 0),
+        "nh52": n(h.iloc[-1] > hi_prior), "nl52": n(lo.iloc[-1] < lo_prior),
+        "uo": n(last > o.iloc[-1]), "do": n(last < o.iloc[-1]),
+        "uv": n((chg > 0) & heavy), "dv": n((chg < 0) & heavy),
+        "u4a": n(chg >= 0.04), "d4a": n(chg <= -0.04),
+        "s1": n(has & above & ~rising), "s2": n(has & above & rising),
+        "s3": n(has & ~above & rising), "s4": n(has & ~above & ~rising),
+    }

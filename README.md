@@ -10,7 +10,7 @@ Everything lives on one page. The left sidebar has 16 items in five groups; clic
   * **Start here (Verdict)**: suggested exposure, the nine checks, what changed since yesterday, event warnings, and a **Heavyweights** card (every stock averaging $5B+ a day over 10 sessions, with a long or short verdict).
   * **Trade ideas**: up to 3 swing setups a day (tight-base breakout or pullback), filtered by hard rules (rising 200-day, not over 4 ATR above the 50-day, no biotech, no earnings within a week), each with entry, three staged stops, targets, a 10-day trailing exit and share count.
   * **Events & news**: Fed decisions, major data releases, holidays and earnings for the next 10 trading days.
-* **Market health**: market breadth today (SPY/QQQ/IWM cards; new highs vs lows, advance vs decline and Weinstein stage analysis; momentum breadth: up vs down from the open, up vs down on 2x volume, up vs down 4%), indexes, Stockbee-style Market Monitor and breadth history (S&P 500 vs Nasdaq vs Russell 2000 and breadth charts over 6M/1Y/3Y/All, and the last 30 days with S&P 500 and Nasdaq daily moves).
+* **Market health**: market breadth today (S&P 500, Nasdaq 100 and Russell 2000 index cards; click one to see breadth for that index's own stocks; new highs vs lows, advance vs decline and Weinstein stage analysis; momentum breadth: up vs down from the open, up vs down on 2x volume, up vs down 4%), indexes, Stockbee-style Market Monitor and breadth history (S&P 500 vs Nasdaq vs Russell 2000 and breadth charts over 6M/1Y/3Y/All, and the last 30 days with S&P 500 and Nasdaq daily moves).
 * **Where the money is**: sectors (with the plain-language rotation read), leading industry groups (top 7 and the strongest stocks in each), money flow by company size, and ETFs (holdings by RS, plus commodities, bonds, dollar and bitcoin).
 * **Find trades**: the stock screener with six presets: RS leaders, near highs, momentum, liquid mega caps (industry rank and long/short verdict), momentum bursts (bullish / bearish, 2LYNCH score, next-day plan) and setups (daily tight / pullback and weekly "3 weeks tight").
 * **Tools**: position sizer, trade journal (browser-only, R multiples, expectancy, CSV import/export), and routine, glossary & data notes.
@@ -145,6 +145,7 @@ Yahoo's terms restrict data to personal use. If you publish the site publicly or
 pipeline/build_data.py      data job (live + --demo)
 pipeline/views.py           group scores, money flow by company size, chart setups
 pipeline/etfs.py            industry-group ETF list, performance and holdings
+pipeline/members.py         S&P 500 / Nasdaq 100 / Russell 2000 members (SPY holdings, Wikipedia, iShares IWM) and their breadth counts
 pipeline/extras.py          earnings, economic calendar, news, put/call, distribution days
 pipeline/requirements.txt
 site/index.html             page structure
