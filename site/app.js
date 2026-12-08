@@ -419,7 +419,12 @@ function events() {
   const days = Object.keys(byDay).sort();
   const n14 = S.filter(s => s.ed != null && s.ed >= 0 && s.ed <= 14).length;
   $('#earn-title').textContent = days.length ? `${n14} stocks report earnings in the next 2 weeks` : 'Earnings ahead';
-  $('#earn').innerHTML = days.length ? days.slice(0, 8).map(d => `<div class="eday"><b>${esc(dLong(d))}</b><div class="chips">${byDay[d].sort((a, b) => (b.rs ?? 0) - (a.rs ?? 0)).map(s => `<a class="chip ${s.rs >= 80 ? 'h6' : s.rs >= 50 ? 'h3' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · ${esc(s.ew)}">${esc(s.t)}</a>`).join('')}</div></div>`).join('')
+  const eChip = s => `<a class="chip ${s.rs >= 80 ? 'h6' : s.rs >= 50 ? 'h3' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · ${esc(s.ew || 'time not announced')}">${esc(s.t)}</a>`;
+  const SLOTS = [['before open', 'Before open', 'bmo'], ['after close', 'After close', 'amc'], ['', 'Time not announced', 'tna']];
+  $('#earn').innerHTML = days.length ? days.slice(0, 8).map(d => `<div class="eday"><b>${esc(dLong(d))}</b>${SLOTS.map(([k, lbl, c]) => {
+      const a = byDay[d].filter(s => (k ? s.ew === k : !['before open', 'after close'].includes(s.ew))).sort((x, y) => (y.rs ?? 0) - (x.rs ?? 0));
+      return a.length ? `<div class="eslot ${c}"><span class="etag">${lbl} <small>${a.length}</small></span><div class="chips">${a.map(eChip).join('')}</div></div>` : '';
+    }).join('')}</div>`).join('')
     : '<div class="empty">No earnings dates loaded.</div>';
 }
 function idxExtras() {
