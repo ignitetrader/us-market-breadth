@@ -80,21 +80,6 @@ V.rot = () => {
   heat(126);
   $('#r-heat-legend').innerHTML = REG.map(r => `<span><i style="background:${r.c}"></i>${esc(r.k)}</span>`).join('');
 
-  // ---- money flow by size
-  const T = R.tiers;
-  if (T?.length) {
-    const best = T.reduce((a, b) => b.points > a.points || (b.points === a.points && b.r20 > a.r20) ? b : a);
-    const capTxt = t => t.hi == null ? `$${t.lo / 1e9}B+` : t.lo === 0 ? `under $${t.hi / 1e9}B` : `$${t.lo / 1e9}–${t.hi / 1e9}B`;
-    $('#r-flow-title').textContent = `Money is favouring ${best.tier.toLowerCase()} stocks (${best.points} of 24 points)`;
-    const rows = [['Points (of 24)', t => `<b>${t.points}</b>`], ['Net money, 20 days', t => `<span class="${pctCls(t.flow20)}">${t.flow20 >= 0 ? '+' : '−'}$${fmt(Math.abs(t.flow20), 1)}B</span>`],
-      ['Net money, 5 days', t => `<span class="${pctCls(t.flow5)}">${t.flow5 >= 0 ? '+' : '−'}$${fmt(Math.abs(t.flow5), 1)}B</span>`],
-      ['1-month return (median)', t => `<span class="${pctCls(t.r20)}">${sgn(t.r20)}%</span>`], ['1-week return (median)', t => `<span class="${pctCls(t.r5)}">${sgn(t.r5)}%</span>`],
-      ['Above 20-day average', t => `${fmt(t.a20, 0)}%`], ['Above 10-day average', t => `${fmt(t.a10, 0)}%`],
-      ['Share of trading, 5 days', t => `${fmt(t.share5)}%`], ['Change in share vs prior 5 days', t => `<span class="${pctCls(t.shareChg)}">${sgn(t.shareChg, 2)} pts</span>`], ['Stocks', t => t.n]];
-    $('#r-flowtbl').innerHTML = `<table class="flow"><thead><tr><th style="cursor:default"></th>${T.map(t => `<th class="${t === best ? 'lead' : ''}" style="cursor:default">${esc(t.tier)}<br><small>${capTxt(t)}</small></th>`).join('')}</tr></thead><tbody>` +
-      rows.map(([l, f]) => `<tr><td>${l}</td>${T.map(t => `<td class="${t === best ? 'lead' : ''}">${f(t)}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
-  } else $('#r-flowtbl').innerHTML = '<div class="empty">Market cap data was not available in this build (it comes from the Nasdaq stock list).</div>';
-
   // ---- strongest in top 7
   const strongLists = top.map(g => ({g, a: [...(byG[g.g] ?? [])].filter(s => s.rs != null).sort((a, b) => b.rs - a.rs).slice(0, 6)}));
   const pc = v => `<span class="${pctCls(v)}">${sgn(v)}%</span>`;
@@ -198,15 +183,16 @@ V.hist = () => {
   const shade = (k, t, x) => { if (x == null || !rank[k]) return ''; const s = Math.max(0, (rank[k](x) - 0.5) * 2); if (s < 0.15) return ''; const c = t === 'g' ? '43,170,110' : '229,72,110'; return `background:rgba(${c},${(0.1 + 0.55 * s).toFixed(2)})`; };
   let btSort = null, btDir = -1;
   const r30 = () => {
-    const n = $('#h-30all').checked ? 30 : 10;
-    let rr = rows.slice(-n).reverse();
+    const sel = B().store.get('bt.n', '10'), y0 = rows.at(-1).d.slice(0, 4) + '-01-01';
+    $$('#bt-n button').forEach(b => b.setAttribute('aria-pressed', b.dataset.n === String(sel)));
+    let rr = (sel === 'ytd' ? rows.filter(r => r.d >= y0) : rows.slice(-(+sel || 10))).reverse();
     if (btSort) rr = [...rr].sort((a, b) => { const x = a[btSort] ?? -1e9, y = b[btSort] ?? -1e9; return btDir * ((x > y) - (x < y)); });
     $('#h-30tbl').innerHTML = `<table><thead><tr>${BTC.map(([k, l], i) => `<th class="${i ? 'num' : ''}" data-k="${k}">${l}${btSort === k ? (btDir < 0 ? ' ↓' : ' ↑') : ' <span class="srt">↕</span>'}</th>`).join('')}</tr></thead><tbody>` +
       rr.map(r => `<tr>${BTC.map(([k, , t]) => k === 'd' ? `<td>${esc(dShort(r.d))} '${esc(String(parseD(r.d).getFullYear()).slice(2))}</td>` :
         `<td class="num" style="${shade(k, t, r[k])}">${r[k] == null ? '–' : r[k].toLocaleString()}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
     $$('#h-30tbl th').forEach(th => th.onclick = () => { const k = th.dataset.k; if (btSort === k) btDir = -btDir; else { btSort = k; btDir = -1; } r30(); });
   };
-  $('#h-30all').addEventListener('input', r30); r30();
+  $$('#bt-n button').forEach(b => b.onclick = () => { B().store.set('bt.n', b.dataset.n); r30(); }); r30();
   if (L.a20 != null) $('#bt-title').textContent = `Breadth table: ${L.u45} up 4.5%+ vs ${L.d45} down; ${fmt(100 * L.a50 / Math.max(1, L.a50 + L.b50), 0)}% above the 50-day`;
 
   // ---- commodities

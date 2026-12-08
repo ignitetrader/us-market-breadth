@@ -84,8 +84,9 @@ const $ = s => document.querySelector(s);
 /* ---------- takeaways ---------- */
 const med = a => B().med(a);
 const T = {
-  ideas() { const I = window.BPIdeasSummary; if (!I) return null;
-    return [I.n ? (I.env === 'Favourable' ? 'good' : I.env === 'Defensive' ? 'bad' : 'neu') : 'neu', I.n ? `${I.n} setup${I.n > 1 ? 's' : ''} pass every rule${I.top.length ? `, led by ${I.top.join(', ')}` : ''}. ${I.env === 'Defensive' ? 'Weak market: watch first, small size only.' : I.env === 'Selective' ? 'Mixed market: half size.' : 'Healthy market: normal size.'}` : 'No stock passes every rule today: patience is the trade.']; },
+  ideas() { const G = window.BPGradesSummary; if (!G || !G.total) return null;
+    const up = G.ap + G.a, dn = G.c + G.d;
+    return [up > dn ? 'good' : dn > up ? 'bad' : 'neu', `${G.ap} A+ and ${G.a} A grades against ${G.c} C and ${G.d} D among ${G.total} liquid mega caps.${G.top.length ? ` Buy setups: ${G.top.join(', ')}.` : ' No A-grade buy setup today.'}`]; },
   breadth() { const {H} = B(), L = H.at(-1), ap = 100 * L.adv / Math.max(1, L.adv + L.dec), tot = (L.s1 ?? 0) + (L.s2 ?? 0) + (L.s3 ?? 0) + (L.s4 ?? 0);
     const s2 = tot ? 100 * L.s2 / tot : null, s4 = tot ? 100 * L.s4 / tot : null, hl = L.nh52 - L.nl52;
     const lv = ap >= 60 && hl > 0 && (s2 == null || s2 >= s4) ? 'good' : ap <= 40 && hl < 0 ? 'bad' : 'neu';
@@ -149,7 +150,7 @@ const T = {
   'h-commod'() { const {D} = B(), E = (D.etfs ?? []).filter(e => /Commodit/.test(e.grp)); if (!E.length) return null; const up = E.filter(e => e.a50 && e.a200);
     return ['neu', `${up.length} of ${E.length} in uptrends${up.length ? `: ${up.slice(0, 5).map(e => e.sym).join(', ')}` : ''}.`]; },
 };
-const KIND = {events: 'cal', news: 'news', sizer: null, journal: null, glossary: null, 'h-how': null, 'h-data': null, 'r-read': 'px', start: 'px'};
+const KIND = {events: 'cal', news: 'news', sizer: null, journal: null, education: null, glossary: null, 'h-how': null, 'h-data': null, 'r-read': 'px', start: 'px'};
 
 /* screener presets + hide empty news */
 window.BPScr = p => {

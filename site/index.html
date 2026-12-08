@@ -27,13 +27,13 @@
     <a href="#breadth">Market breadth</a><a href="#indexes">Indexes &amp; VIX</a><a href="#history">Breadth table &amp; charts</a>
     </div>
     <div class="sg sg-money"><div class="sgh">Where the money is</div>
-    <a href="#sectors">Sectors &amp; rotation</a><a href="#leaders">Industry groups</a><a href="#flow">Money flow by size</a><a href="#etfs">ETFs &amp; commodities</a>
+    <a href="#sectors">Sectors &amp; rotation</a><a href="#leaders">Industry groups</a><a href="#etfs">ETFs &amp; commodities</a>
     </div>
     <div class="sg sg-find"><div class="sgh">Find trades</div>
     <a href="#screener">Stock screener</a>
     </div>
     <div class="sg sg-tools"><div class="sgh">Tools</div>
-    <a href="#sizer">Position sizer</a><a href="#journal">Journal</a><a href="#glossary">Routine, glossary &amp; data</a></div>
+    <a href="#sizer">Position sizer</a><a href="#journal">Journal</a><a href="#education">Education</a><a href="#glossary">Routine, glossary &amp; data</a></div>
     <a href="#all" class="all">All sections</a>
   </nav>
 </aside>
@@ -74,7 +74,7 @@
         <p class="note" style="margin-top:6px">Sections run from most to least important. Read top-down; most days the first four answer the main question: <b>is this a market to be buying in, and how much?</b></p>
         <ol class="order">
           <li><a href="#start">Verdict</a>: the decision box above, then the nine checks.</li>
-          <li><a href="#ideas">Trade ideas</a>: the day's best setups with entry, stop and size.</li>
+          <li><a href="#ideas">Trade ideas</a>: liquid mega caps graded A+ to D, with a verdict on each.</li>
           <li><a href="#breadth">Market breadth</a>: are most stocks joining the move today?</li>
           <li><a href="#indexes">Indexes and VIX</a>: what the headline market, fear gauge and big-money selling say.</li>
           <li><a href="#events">Events ahead</a>: Fed, inflation, jobs and earnings dates that can move prices.</li>
@@ -92,23 +92,18 @@
 
 <section class="band" id="ideas" hidden>
   <div class="wrap panel">
-    <div class="phead"><div><h2>Today's trade ideas</h2><p>A rule-based swing-trading screen for the next session. Levels use the last close; orders are buy-stops that only fill if the stock moves up through the entry.</p></div></div>
-    <p class="ideas-play" id="ideas-play"></p>
-    <div class="ideas" id="ideas-list"></div>
-    <p class="note" id="ideas-out"></p>
-    <div class="grid2 ideas-more">
-      <div><h3>Next in line</h3><p class="note">Pass every rule but didn't make the cut today. Hover for levels.</p><div class="chips" id="ideas-next"></div></div>
-      <div><h3>Skipped: earnings within a week</h3><p class="note">Strong setups, but an earnings gap can jump straight past the stop.</p><div class="chips" id="ideas-earn"></div></div>
-    </div>
-    <details class="how"><summary>The rules behind the list</summary><ul>
-      <li><b>Market first:</b> the verdict decides how many trades and how much risk. Favourable: up to 3 new trades a day at 1% risk each. Selective: up to 3 at 0.5%. Defensive: 2 at 0.25%, treated as a watchlist.</li>
-      <li><b>Hard rules (from Jeff Sun's process):</b> no stock whose 200-day average is falling; none more than 4 ATR above its 50-day average; no biotech; no entry before earnings or right before a high-impact data release; never chase a missed entry.</li>
-      <li><b>Stock filter:</b> RS 80 or more; above the 50 and 200-day averages; within 15% of the 52-week high; price $10+; at least $20M traded a day; not stretched more than 2.5 daily ranges (ATR) above the 20-day average; in the top half of industry groups; no earnings within a week. At most 2 per industry.</li>
-      <li><b>Tight-base breakout:</b> the 10-day range is narrow. Buy just above the 10-day high; stop under the 10-day low (no more than 2 ATR away).</li>
-      <li><b>Pullback to the 20-day:</b> a strong stock dips to its 20-day average. Buy when it trades above today's high; stop under the 5-day low or the 20-day average.</li>
-      <li><b>Managing it:</b> skip it if it opens more than 2% above the entry. Sell a third at Target 1 (2× the risk) and move the stop to break-even. Trail the rest and exit on a close below the 20-day average, or at Target 2. If nothing happens in 5 to 7 sessions, exit and move on.</li>
-      <li><b>Ranking:</b> 30% RS, 15% volatility-adjusted RS (VARS), 25% group strength, 20% tighter stop, plus bonuses for drying-up volume and an ADR of 3% or more (enough daily movement to pay).</li>
-      <li><b>Execution:</b> each card's "Execution plan" gives the 30-minute opening-range entry, the 60%-of-ATR skip rule, three staged stops (average loss about 0.67R), profit-taking and a 10-day trailing exit. Education, not advice; check each chart yourself before acting.</li>
+    <div class="phead"><div><h2 id="gr-title">Setup grades: liquid mega caps</h2>
+      <p>Every liquid mega cap graded A+ to D by where its price sits against the 9/21-day EMA and the 50 and 200-day averages, and whether big funds are buying (Sweaty Palms grading guide). Each name has a long or short verdict.</p></div></div>
+    <p class="note" id="gr-scope"></p>
+    <div class="grades" id="gr-cards"></div>
+    <details class="how"><summary>How the grades work</summary><ul>
+      <li><b>A+ The best of the best:</b> above the 9 and 21-day EMA and the 50 and 200-day averages, pulled back to and held the 9 or 21 EMA in the last 5 sessions, with heavy buying (2+ up days on 1.5&times; average volume in the last 15 sessions). The go-to long.</li>
+      <li><b>A Excellent relative strength:</b> the same uptrend and EMA test without the heavy buying. Names above every average that haven't pulled back yet are also here, marked "extended": wait for the pullback to the 9/21 EMA instead of chasing.</li>
+      <li><b>B Consolidating but holding:</b> below the 9/21 EMA and within 3% of the 50-day average (holding support), or still above the 50-day and pulling back toward it. Watch for a bounce.</li>
+      <li><b>C Developing downtrend:</b> between the 50 and 200-day averages, in no man's land. Avoid longs.</li>
+      <li><b>D Bear den:</b> below the 200-day and every other average. Stay away from longs; these are where short (put) setups come from.</li>
+      <li><b>Verdict:</b> the same long/short call used across the site: buy setup, short/puts, wait or avoid, with entry and stop when there is a setup. Change which stocks count as liquid mega caps in the stock screener's "Liquid mega caps" preset.</li>
+      <li>Grades use the last close (or the latest delayed price during market hours). Always check the chart before you trade.</li>
     </ul></details>
   </div>
 </section>
@@ -190,7 +185,7 @@
   <div class="wrap panel">
     <div class="phead"><div><h2 id="bt-title" class="big">Breadth table</h2>
       <p>Every US stock above $1B that trades at least $20M a day. Darker cells are more extreme against the past year: green for strength, red for weakness.</p></div>
-      <label class="chk"><input type="checkbox" id="h-30all"> Show 30 days</label></div>
+      <div class="seg" id="bt-n" role="group" aria-label="Days shown"><button data-n="10" aria-pressed="true">10D</button><button data-n="30">30D</button><button data-n="60">60D</button><button data-n="90">90D</button><button data-n="ytd">YTD</button></div></div>
     <div class="scroll bt" id="h-30tbl"></div>
     <details class="how"><summary>How to read this</summary><ul>
       <li><b>Up / Down 4.5%+ today:</b> stocks that moved 4.5% or more. More up than down, especially 2 to 1 or better, means buyers are pushing breakouts.</li>
@@ -253,6 +248,14 @@
     </ul></details>
   </div>
 </div>
+<div class="sub" id="r-strong">
+  <div class="wrap panel">
+    <div class="phead"><div><h2>Strongest stocks in the Top 7</h2><p>The six highest-RS stocks in each top group.</p></div>
+      <div class="btns"><button class="btn" data-rcopy="strong">Copy all for TradingView</button></div></div>
+    <div class="cards3" id="r-strongtbl"></div>
+    <textarea class="copybox" readonly aria-label="Copied text"></textarea>
+  </div>
+</div>
   <div class="wrap panel">
     <div class="phead"><div><h2 id="lead-title">Industry groups</h2>
       <p>Every stock grouped by industry or sector. Groups are ranked by the share of their stocks at fresh 3-month highs. Open a group to see all its stocks; colour shows the freshest high each one made today.</p></div>
@@ -274,28 +277,8 @@
       <li><b>Use it:</b> pick from the top 3 to 5 groups, then take the dark-chip stocks with RS 80+ (hover a chip for its numbers, click to open the chart). Switch to Sector for the bigger picture.</li>
     </ul></details>
   </div>
-<div class="sub" id="r-strong">
-  <div class="wrap panel">
-    <div class="phead"><div><h2>Strongest stocks in the Top 7</h2><p>The six highest-RS stocks in each top group.</p></div>
-      <div class="btns"><button class="btn" data-rcopy="strong">Copy all for TradingView</button></div></div>
-    <div class="cards3" id="r-strongtbl"></div>
-    <textarea class="copybox" readonly aria-label="Copied text"></textarea>
-  </div>
-</div>
 </section>
 
-<section class="band" id="flow" hidden>
-<div class="sub" id="r-flow">
-  <div class="wrap panel">
-    <div class="phead"><div><h2 id="r-flow-title">Where the money is flowing</h2><p>Stocks grouped by company size. Money flow = dollar volume on up days minus dollar volume on down days.</p></div></div>
-    <div class="scroll" id="r-flowtbl"></div>
-    <details class="how"><summary>How to read this</summary><ul>
-      <li><b>Points (out of 24):</b> each size group is ranked 1–4 on six measures (1-week and 1-month return, 5 and 20-day money flow, share above the 20-day average, change in share of trading). The leader is highlighted.</li>
-      <li><b>Healthy:</b> mid and small caps scoring well means investors are taking risk broadly. <b>Caution:</b> only mega caps attracting money is a narrow, defensive market.</li>
-    </ul></details>
-  </div>
-</div>
-</section>
 
 <section class="band" id="etfs" hidden>
   <div class="wrap panel">
@@ -484,6 +467,41 @@
   </div>
 </section>
 
+<section class="band" id="education" hidden>
+  <div class="wrap panel">
+    <div class="phead"><div><h2>Education</h2><p>Your trading library: articles, videos, PDFs and notes. Add, edit and delete right here; with a GitHub token it is saved to your site for every device.</p></div>
+      <div class="btns"><button class="btn" id="edu-add" type="button">+ Add entry</button></div></div>
+    <p class="note" id="edu-mode"></p>
+    <p class="note" id="edu-status" role="status"></p>
+    <form class="edu-form" id="edu-form" hidden autocomplete="off">
+      <h3 id="edu-form-h">Add entry</h3>
+      <label class="f">Title<input name="title" required maxlength="160"></label>
+      <label class="f">Link (article, video, page)<input name="url" type="url" placeholder="https://"></label>
+      <label class="f">Tags (comma separated)<input name="tags" placeholder="setups, risk, Stockbee"></label>
+      <label class="f">PDF (optional, needs GitHub token)<input name="pdf" type="file" accept="application/pdf"></label>
+      <label class="f edu-wide">Notes<textarea name="notes" rows="6" placeholder="Key takeaways, rules, how you'll use it"></textarea></label>
+      <div class="jr-act"><button class="btn" type="submit">Save</button><button class="btn" type="button" id="edu-cancel">Cancel</button></div>
+      <input type="hidden" name="eid">
+    </form>
+    <div class="ctrls"><label class="f">Search<input id="edu-q" type="search" placeholder="title, notes or tag"></label><span class="note" id="edu-count"></span></div>
+    <div class="chips" id="edu-tags"></div>
+    <div class="edu-list" id="edu-list"></div>
+    <details class="how" id="edu-setup"><summary>Save to GitHub (one-time setup per browser)</summary>
+      <ol>
+        <li>On GitHub open <b>Settings → Developer settings → Fine-grained tokens → Generate new token</b>. Repository access: <b>only this site's repo</b>. Permissions: <b>Contents: Read and write</b>. Expiry: 1 year.</li>
+        <li>Paste it below and click <b>Connect</b>. It is kept only in this browser, never in the repo or the site.</li>
+        <li>From then on every add, edit, delete and PDF upload is committed to your repo for you. Do this once on each device you use.</li>
+      </ol>
+      <form class="edu-gh" id="edu-gh" autocomplete="off">
+        <label class="f">Repo (owner/name)<input name="repo" placeholder="owner/repo"></label>
+        <label class="f">GitHub token<input name="token" type="password" placeholder="github_pat_…" autocomplete="off"></label>
+        <div class="jr-act"><button class="btn" type="submit">Connect</button><button class="btn" type="button" id="edu-forget">Remove token</button><button class="btn" type="button" id="edu-export">Download backup (JSON)</button></div>
+      </form>
+      <p class="note">Anyone can read a public repo, so don't put private notes here. Only someone with your token can change it.</p>
+    </details>
+  </div>
+</section>
+
 <section class="band" id="journal" hidden>
   <div class="wrap panel">
     <div class="phead"><div><h2>Trade journal</h2><p>Saved only in this browser. Log each trade, close it when you exit, and review the numbers every week.</p></div>
@@ -641,6 +659,7 @@
 <script src="views.js"></script>
 <script src="ideas.js"></script>
 <script src="journal.js"></script>
+<script src="edu.js"></script>
 <script src="decide.js"></script>
 </body>
 </html>

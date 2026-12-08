@@ -1,0 +1,28 @@
+{
+  "items": [
+    {
+      "id": "jfs1",
+      "title": "Jeff Sun: my trading tools, process and routine",
+      "url": "https://jfsrev.substack.com/p/my-trading-tools-process-routine",
+      "tags": [
+        "process",
+        "swing trading",
+        "risk"
+      ],
+      "added": "2026-12-06",
+      "notes": "ADR%, RVOL, ATR stretch above the 50-day and VARS for picking names.\nHard rules: rising 200-day, not more than 4 ATR above the 50-day, no biotech, avoid earnings.\nExecution: 30-minute opening-range entry, three staged stops, sell a third at 2R, trail the rest under the 10-day.\nUsed in this site's trade rules and journal."
+    },
+    {
+      "id": "sp1",
+      "title": "Sweaty Palms: technical analysis grading guide",
+      "url": "",
+      "tags": [
+        "setups",
+        "grading",
+        "moving averages"
+      ],
+      "added": "2026-12-08",
+      "notes": "A+: above the 9/21 EMA and 50 MA, tested the 9 or 21 EMA, heavy accumulation (high-volume up days).\nA: same, without the accumulation.\nB: below the 9/21 EMA, holding at or near the 50 MA. Watch for a bounce.\nC: between the 50 and 200 MA. Avoid.\nD: below the 200 MA and every other average. Stay away.\nUsed for the Trade ideas grade cards. Upload the PDF here with Edit once your GitHub token is set."
+    }
+  ]
+}

@@ -343,6 +343,46 @@ def momentum_bursts(close: pd.DataFrame, high: pd.DataFrame, low: pd.DataFrame, 
     return out
 
 
+def setup_grades(close: pd.DataFrame, low: pd.DataFrame, vol: pd.DataFrame, dv20: pd.Series) -> dict:
+    """A+/A/B/C/D setup grade per liquid stock (9/21 EMA, 50 and 200 MA, accumulation days).
+    Stored only for stocks trading $100M+ a day, which covers every liquid mega cap."""
+    keep = dv20[dv20 >= 1e8].index
+    if len(keep) == 0 or len(close) < 210:
+        return {}
+    c, lo, v = close[keep], low[keep], vol[keep]
+    e9, e21 = c.ewm(span=9, adjust=False).mean(), c.ewm(span=21, adjust=False).mean()
+    m50, m200 = c.rolling(50).mean(), c.rolling(200).mean()
+    last = c.iloc[-1]
+    touch = ((lo.iloc[-5:] <= e9.iloc[-5:] * 1.005) | (lo.iloc[-5:] <= e21.iloc[-5:] * 1.005)).any()
+    held = (c.iloc[-5:] >= e21.iloc[-5:] * 0.99).all()
+    vavg = v.shift(1).rolling(50, min_periods=20).mean()
+    acc = ((c.pct_change(fill_method=None) > 0) & (v >= 1.5 * vavg)).iloc[-15:].sum()
+    out = {}
+    for t in keep:
+        L, a, b, f, s = last[t], e9.iloc[-1][t], e21.iloc[-1][t], m50.iloc[-1][t], m200.iloc[-1][t]
+        if any(pd.isna(x) for x in (L, a, b, f, s)):
+            continue
+        n50 = abs(L / f - 1) <= 0.03
+        if L > a and L > b and L > f and L > s:
+            if touch[t] and held[t]:
+                g, note = ("A+", "tested the 9/21 EMA on heavy buying") if acc[t] >= 2 else ("A", "tested the 9/21 EMA, no heavy buying")
+            else:
+                g, note = "A", "extended: above every average, wait for a pullback to the 9/21 EMA"
+        elif L < a and L < b and n50:
+            g, note = "B", "holding at the 50 MA"
+        elif L > f and L >= s:
+            g, note = "B", "pulling back toward the 50 MA"
+        elif min(f, s) <= L <= max(f, s):
+            g, note = "C", "stuck between the 50 and 200 MA"
+        elif L < s and L < f and L < a and L < b:
+            g, note = "D", "below every average"
+        else:
+            g, note = "D", "below the 50 and 200 MA, bouncing short term"
+        r = lambda x: round(float(x), 2)  # noqa: E731
+        out[t] = {"g": g, "note": note, "e9": r(a), "e21": r(b), "m50": r(f), "m200": r(s), "acc": int(acc[t])}
+    return out
+
+
 def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     close, high, low, vol = px["close"], px["high"], px["low"], px["volume"]
     close = close.dropna(how="all")
@@ -499,6 +539,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     vadj = (last / close.iloc[-64] - 1) / (dret.std() * np.sqrt(63))   # return per unit of volatility
     vars_ = (vadj.rank(pct=True) * 98 + 1).round()
     ma10 = close.iloc[-10:].mean()
+    grades = setup_grades(close, low, vol, dv20)
 
     stocks = []
     for t in close.columns:
@@ -533,6 +574,8 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
         })
         if t in bursts:
             stocks[-1]["mb"] = bursts[t]
+        if t in grades:
+            stocks[-1]["sp"] = grades[t]
         if (pd.notna(rs[t]) and rs[t] >= 60 and last[t] > ma50[t]) or t in setup or (pd.notna(dv20[t]) and dv20[t] >= 1e8 and (last[t] < ma50[t] or (pd.notna(rs[t]) and rs[t] <= 40))):
             stocks[-1]["pl"] = {"hi": r2(high.iloc[-1][t]), "lo": r2(low.iloc[-1][t]), "hi10": r2(hi10[t]), "lo10": r2(lo10[t]),
                                 "lo5": r2(lo5[t]), "atr": r2(atr14[t]), "m20": r2(ma20[t]), "m50": r2(ma50[t]),

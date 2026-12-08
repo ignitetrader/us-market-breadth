@@ -84,61 +84,28 @@ window.BPVerdict = s => {
   return {lv: 'neu', v: 'Wait', why: `middling RS ${s.rs}`};
 };
 
-window.BPIdeas = () => {
-  const {D, S, esc, fmt, tv, sig, upcoming, whenTxt, dWk, rsBadge} = B(), G = sig();
-  const box = $('#ideas-list'); if (!box || !G) return;
-  const play = PLAY[G.env[0]] ?? PLAY.Selective;
-  const groups = D.rotation?.groups ?? [], gRank = new Map(groups.map(g => [g.g, g.rank])), nG = groups.length || 1;
-  const acct = +$('#sz-acct').value || 0, capP = +$('#sz-cap').value || 100;
-  const soonEarn = [], cands = [], out = {};
-  const drop = r => { out[r] = (out[r] ?? 0) + 1; };
-  for (const s of S) {
-    if (!s.pl || s.rs == null || s.rs < 80 || !s.a50 || !s.a200 || s.px < 10 || (s.dv ?? 0) < 20 || s.d52 > 15) continue;
-    // hard rules (after Jeff Sun's process)
-    if (/biotech/i.test(s.ind ?? '')) { drop('biotech'); continue; }
-    if (s.u200 === false) { drop('200-day average falling'); continue; }
-    if (s.x50 != null && s.x50 > 4) { drop('more than 4 ATR above the 50-day'); continue; }
-    if (s.px - s.pl.m20 > 2.5 * s.pl.atr) { drop('stretched above the 20-day'); continue; }
-    const gr = gRank.get(s.ind) ?? nG, gp = 100 * (1 - (gr - 1) / nG);
-    if (gp < 50) continue;                                    // top half of industry groups only
-    const pl = plan(s); if (!pl) continue;
-    if (s.ed != null && s.ed >= 0 && s.ed <= 7) { soonEarn.push(s); continue; }
-    const score = 0.3 * s.rs + 0.15 * (s.vars ?? s.rs) + 0.25 * gp + 0.2 * (100 - pl.risk * 10) + (s.pl.vdu < 0.8 ? 8 : 0) + (s.adr >= 3 ? 5 : 0);
-    cands.push({s, pl, gr, score});
-  }
-  cands.sort((a, b) => b.score - a.score);
-  const per = {}, picks = [], next = [];
-  for (const c of cands) { if ((per[c.s.ind] ?? 0) >= 2) continue; per[c.s.ind] = (per[c.s.ind] ?? 0) + 1; (picks.length < play.n ? picks : next).push(c); }
-  const ev = upcoming(2).filter(e => e.imp === 'High');
-  $('#ideas-play').innerHTML = `<b>${esc(G.env[0])} market.</b> ${esc(play.txt)} Risk per trade: <b>${play.risk}%</b> of the account.` +
-    (ev.length ? ` <b>Event risk:</b> ${ev.map(e => `${esc(e.ev)} ${esc(whenTxt(e.d))}`).join(', ')}. Consider waiting until after the release to enter.` : '');
-  const $$m = v => '$' + Number(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-  const $$0 = v => '$' + Math.round(v).toLocaleString('en-US');
-  box.innerHTML = picks.length ? picks.map((c, i) => {
-    const {s, pl} = c, R = pl.entry - pl.stop, a = s.pl.atr, riskD = acct * play.risk / 100, sh = Math.max(0, Math.min(Math.floor(riskD / (pl.entry - pl.stop)), Math.floor(acct * capP / 100 / pl.entry)));
-    return `<article class="idea">
-      <header><span class="rank">${i + 1}</span><a href="${tv(s.t)}" target="_blank" rel="noopener"><b>${esc(s.t)}</b></a> ${rsBadge(s.rs)}<span class="itype">${esc(pl.type)}</span></header>
-      <p class="iname">${esc(s.n)} · ${esc(s.ind)} (group #${c.gr})</p>
-      <dl class="ilv"><div><dt>Buy above</dt><dd>${$$m(pl.entry)}</dd></div><div><dt>Stop</dt><dd class="neg">${$$m(pl.stop)} <small>(−${fmt(pl.risk, 1)}%)</small></dd></div>
-        <div><dt>Target 1 (2R)</dt><dd class="pos">${$$m(pl.t1)}</dd></div><div><dt>Target 2 (3R)</dt><dd class="pos">${$$m(pl.t2)}</dd></div></dl>
-      <p class="imet"><span title="Average daily range, 20 sessions">ADR ${fmt(s.adr, 1)}%</span><span title="Today's volume vs 50-day average">RVOL ${fmt(s.rv, 1)}×</span><span title="ATR multiples above the 50-day average (over 4 = too stretched)">${fmt(s.x50, 1)} ATR over 50d</span><span title="Volatility-adjusted relative strength, 1–99">VARS ${s.vars ?? '–'}</span></p>
-      <details class="iplan"><summary>Execution plan</summary><ul>
-        <li><b>Entry:</b> wait ~30 min after the open, then buy a break of the 30-minute high, only above ${$$m(pl.entry)}. Don't chase if it opens more than 2% above.</li>
-        <li><b>Skip if:</b> it has already run more than ${$$m(0.6 * a)} (60% of ATR) off the day's low when it triggers${(s.cap ?? 0) < 200 ? ', or volume is light (want relative volume 1.5× or more at entry)' : ''}.</li>
-        <li><b>3 stops:</b> sell a third at ${$$m(pl.entry - R / 3)}, a third at ${$$m(pl.entry - 2 * R / 3)}, the rest at ${$$m(pl.stop)}. Average loss ≈ 0.67R instead of 1R.</li>
-        <li><b>Take profits:</b> sell a third at ${$$m(pl.t1)} (2R). Start trimming into strength near ${$$m(s.pl.m50 + 6 * a)} (about 6 ATR above the 50-day).</li>
-        <li><b>Trail:</b> exit the rest on a close below the 10-day average (now ${$$m(s.pl.m10 ?? s.pl.m20)}).</li>
-      </ul></details>
-      <p class="iwhy">Why: RS ${s.rs}, group ranked #${c.gr} of ${nG}, ${fmt(s.d52, 1)}% off its 52-week high, ${esc(pl.why)}.</p>
-      <p class="ish">${sh ? `<span>${sh} shares (${$$0(sh * pl.entry)}) risks ${$$0(sh * (pl.entry - pl.stop))} on a ${$$0(acct)} account.</span>` : '<span>Set your account size in the position sizer.</span>'}
-        <span class="ibtns"><button class="btn sm" data-log="${esc(s.t)},${pl.entry.toFixed(2)},${pl.stop.toFixed(2)},${sh},${esc(pl.type)}">Log trade</button><button class="btn sm" data-size="${pl.entry.toFixed(2)},${pl.stop.toFixed(2)},${play.risk}">Size it</button></span></p>
-    </article>`; }).join('')
-    : `<div class="empty">No stock passes every rule today. That is a signal too: on days like this, most swing traders stay patient and wait.</div>`;
-  const outTxt = Object.entries(out).sort((a, b) => b[1] - a[1]).map(([r, n]) => `${n} ${r}`).join(' · ');
-  $('#ideas-out').textContent = outTxt ? `Strong stocks rejected by the hard rules today: ${outTxt}.` : '';
-  $('#ideas-next').innerHTML = next.length ? next.slice(0, 8).map(c => `<a class="chip" href="${tv(c.s.t)}" target="_blank" rel="noopener" title="${esc(c.pl.type)} · buy above ${$$m(c.pl.entry)}, stop ${$$m(c.pl.stop)}">${esc(c.s.t)}</a>`).join('') : '<span class="note">None.</span>';
-  $('#ideas-earn').innerHTML = soonEarn.length ? soonEarn.slice(0, 12).map(s => `<a class="chip" href="${tv(s.t)}" target="_blank" rel="noopener" title="Earnings ${esc(dWk(s.e))}">${esc(s.t)} <small>${esc(dWk(s.e))}</small></a>`).join('') : '<span class="note">None.</span>';
-  window.BPIdeasSummary = {n: picks.length, max: play.n, top: picks.slice(0, 3).map(c => c.s.t), env: G.env[0]};
+/* ---------- setup grades (Sweaty Palms guide) on liquid mega caps ---------- */
+const GRADES = [['A+', 'The best of the best', 'Momentum plus big-fund buying'], ['A', 'Excellent relative strength', 'Uptrend, testing the 9/21 EMA'],
+  ['B', 'Consolidating but holding', 'Pulling back to the 50-day'], ['C', 'Developing downtrend', 'Between the 50 and 200-day: avoid'], ['D', 'Bear den', 'Below every average: stay away']];
+window.BPGrades = () => {
+  const {D, S, esc, fmt, tv, store} = B(), box = $('#gr-cards'); if (!box) return;
+  const cap = +store.get('mega.cap', '200'), dv = +store.get('mega.dv', D.mode === 'demo' ? '250' : '1000');
+  const mega = S.filter(s => (s.cap ?? 0) >= cap && (s.dv ?? 0) >= dv);
+  const by = Object.fromEntries(GRADES.map(([g]) => [g, []])); let none = 0;
+  for (const s of mega) { if (!s.sp) { none++; continue; } by[s.sp.g]?.push({s, vd: window.BPVerdict(s)}); }
+  const vr = {good: 0, short: 1, neu: 2, bad: 3};
+  const dvTxt = dv >= 1000 ? `$${dv / 1000}B` : `$${dv}M`;
+  $('#gr-scope').innerHTML = `<b>${mega.length}</b> liquid mega caps: $${cap}B+ market value and ${dvTxt}+ traded a day.${none ? ` ${none} without enough history are not graded.` : ''}`;
+  box.innerHTML = GRADES.map(([g, title, sub]) => {
+    const a = by[g].sort((x, y) => vr[x.vd.lv] - vr[y.vd.lv] || (y.s.rs ?? 0) - (x.s.rs ?? 0));
+    const cls = {'A+': 'gap', A: 'ga', B: 'gb', C: 'gc', D: 'gd'}[g];
+    return `<section class="gcard ${cls}"><header><b class="gl">${g}</b><div><h3>${esc(title)}</h3><small>${esc(sub)} · ${a.length} ${a.length === 1 ? 'stock' : 'stocks'}</small></div></header>` +
+      (a.length ? `<ul>${a.map(({s, vd}) => `<li><div class="gtop"><a href="${tv(s.t)}" target="_blank" rel="noopener"><b>${esc(s.t)}</b></a><span class="gpx">$${fmt(s.px, 2)} <span class="${(s.c1 ?? 0) >= 0 ? 'pos' : 'neg'}">${(s.c1 ?? 0) >= 0 ? '+' : ''}${fmt(s.c1, 1)}%</span></span><span class="vt ${vd.lv}" title="${esc(vd.why)}">${esc(vd.v)}</span></div>` +
+        `<small class="gnote">${esc(s.n)} · RS ${s.rs ?? '–'} · ${esc(s.sp.note)}${s.sp.acc ? ` · ${s.sp.acc} heavy-volume up day${s.sp.acc > 1 ? 's' : ''}` : ''}</small><small class="gwhy">${esc(vd.why)}</small></li>`).join('')}</ul>` : '<p class="note gempty">None today.</p>') + '</section>';
+  }).join('');
+  const n = g => by[g].length;
+  $('#gr-title').textContent = mega.length ? `Setup grades: ${n('A+')} A+, ${n('A')} A, ${n('B')} B, ${n('C')} C, ${n('D')} D` : 'Setup grades: liquid mega caps';
+  window.BPGradesSummary = {total: mega.length, ap: n('A+'), a: n('A'), b: n('B'), c: n('C'), d: n('D'), top: by['A+'].concat(by.A).filter(x => x.vd.lv === 'good').slice(0, 3).map(x => x.s.t)};
 };
 
 /* ---------- liquid mega caps + industry strength ---------- */
@@ -150,7 +117,7 @@ window.BPMega = () => {
     $('#mega-cap').value = store.get('mega.cap', '200');
     $('#mega-dv').value = store.get('mega.dv', D.mode === 'demo' ? '250' : '1000');
     ['#mega-cap', '#mega-dv'].forEach(q => $(q).addEventListener('input', () => {
-      store.set('mega.cap', $('#mega-cap').value); store.set('mega.dv', $('#mega-dv').value); window.BPMega(); }));
+      store.set('mega.cap', $('#mega-cap').value); store.set('mega.dv', $('#mega-dv').value); window.BPMega(); window.BPGrades?.(); }));
   }
   const cap = +$('#mega-cap').value, dv = +$('#mega-dv').value;
   const rows = S.filter(s => (s.cap ?? 0) >= cap && (s.dv ?? 0) >= dv).map(s => {
