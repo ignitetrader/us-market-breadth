@@ -97,14 +97,24 @@ def _rut_ishares() -> tuple[list[str], str]:
     import requests
     r = requests.get(IWM_CSV, headers=BROWSER, timeout=60)
     r.raise_for_status()
-    if "Ticker" not in r.text[:5000]:
-        raise ValueError(f"no holdings table (HTTP {r.status_code}, {r.headers.get('content-type')}, {len(r.text)} bytes)")
-    lines = r.text.splitlines()
-    start = next(i for i, ln in enumerate(lines) if ln.lstrip('\ufeff"').startswith("Ticker"))
-    df = pd.read_csv(io.StringIO("\n".join(lines[start:])), on_bad_lines="skip")
-    if "Asset Class" in df.columns:
-        df = df[df["Asset Class"].astype(str).str.strip() == "Equity"]
-    return _clean(df["Ticker"].dropna()), "iShares IWM holdings"
+    text = r.content.decode("utf-8-sig", errors="replace")
+    if "\x00" in text:                                  # UTF-16 file
+        text = r.content.decode("utf-16", errors="replace")
+    lines = text.splitlines()
+    start = next((i for i, ln in enumerate(lines) if "ticker" in ln.lower() and ("," in ln or "\t" in ln)), None)
+    if start is None:
+        raise ValueError(f"no Ticker header in {len(lines)} lines; starts {text[:160]!r}")
+    sep = "\t" if lines[start].count("\t") > lines[start].count(",") else ","
+    df = pd.read_csv(io.StringIO("\n".join(lines[start:])), sep=sep, on_bad_lines="skip", dtype=str)
+    df.columns = [str(c).strip().strip('"') for c in df.columns]
+    tcol = next(c for c in df.columns if "ticker" in c.lower())
+    acol = next((c for c in df.columns if c.lower() == "asset class"), None)
+    if acol:
+        df = df[df[acol].astype(str).str.strip() == "Equity"]
+    t = _clean(df[tcol].dropna())
+    if len(t) < 1000:
+        raise ValueError(f"only {len(t)} tickers parsed; header {lines[start][:160]!r}")
+    return t, "iShares IWM holdings"
 
 
 def load_members() -> tuple[dict[str, list[str]], dict[str, str]]:
