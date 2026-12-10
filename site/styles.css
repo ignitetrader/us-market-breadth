@@ -517,3 +517,5 @@ h2.big{font-size:clamp(24px,3vw,34px)}
 .eslot.amc .etag{background:light-dark(#e3e6fb,#262a45);color:light-dark(#3b46a8,#aab3ff)}
 .eslot.tna .etag{background:var(--bg);color:var(--mute)}
 @media (max-width:600px){.eslot{grid-template-columns:1fr;gap:4px}.eslot .etag{justify-self:start}}
+.gcard header .gcopy{font:inherit;font-size:12px;padding:0;border:0;background:none;color:var(--gk);text-decoration:underline;cursor:pointer}
+.gcard header .gcopy:hover{text-decoration:none}

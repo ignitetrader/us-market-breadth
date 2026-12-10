@@ -99,11 +99,17 @@ window.BPGrades = () => {
   box.innerHTML = GRADES.map(([g, title, sub]) => {
     const a = by[g].sort((x, y) => vr[x.vd.lv] - vr[y.vd.lv] || (y.s.rs ?? 0) - (x.s.rs ?? 0));
     const cls = {'A+': 'gap', A: 'ga', B: 'gb', C: 'gc', D: 'gd'}[g];
-    return `<section class="gcard ${cls}"><header><b class="gl">${g}</b><div><h3>${esc(title)}</h3><small>${esc(sub)} · ${a.length} ${a.length === 1 ? 'stock' : 'stocks'}</small></div></header>` +
+    return `<section class="gcard ${cls}"><header><b class="gl">${g}</b><div><h3>${esc(title)}</h3><small>${esc(sub)} · ${a.length} ${a.length === 1 ? 'stock' : 'stocks'}${a.length ? ` · <button class="gcopy" type="button" data-g="${g}" title="Copy the ${g} names for TradingView">Copy</button>` : ''}</small></div></header>` +
       (a.length ? `<ul>${a.map(({s, vd}) => `<li><div class="gtop"><a href="${tv(s.t)}" target="_blank" rel="noopener"><b>${esc(s.t)}</b></a><span class="gpx">$${fmt(s.px, 2)} <span class="${(s.c1 ?? 0) >= 0 ? 'pos' : 'neg'}">${(s.c1 ?? 0) >= 0 ? '+' : ''}${fmt(s.c1, 1)}%</span></span><span class="vt ${vd.lv}" title="${esc(vd.why)}">${esc(vd.v)}</span></div>` +
         `<small class="gnote">${esc(s.n)} · RS ${s.rs ?? '–'} · ${esc(s.sp.note)}${s.sp.acc ? ` · ${s.sp.acc} heavy-volume up day${s.sp.acc > 1 ? 's' : ''}` : ''}</small><small class="gwhy">${esc(vd.why)}</small></li>`).join('')}</ul>` : '<p class="note gempty">None today.</p>') + '</section>';
   }).join('');
   const n = g => by[g].length;
+  const sorted = g => by[g].slice().sort((x, y) => vr[x.vd.lv] - vr[y.vd.lv] || (y.s.rs ?? 0) - (x.s.rs ?? 0)).map(x => x.s.t);
+  const sect = g => `###${g} ${GRADES.find(x => x[0] === g)[1]},${sorted(g).join(',')}`;
+  const copy = (txt, msg) => navigator.clipboard?.writeText(txt).then(() => B().toast(msg), () => B().toast(txt)) ?? B().toast(txt);
+  $('#gr-tv').onclick = () => { const gs = GRADES.map(x => x[0]).filter(n); if (!gs.length) return B().toast('No graded names to copy.');
+    copy(gs.map(sect).join(','), `Copied ${gs.reduce((t, g) => t + n(g), 0)} tickers in ${gs.length} sections (${gs.join(', ')})`); };
+  box.onclick = e => { const b = e.target.closest('.gcopy'); if (!b) return; const g = b.dataset.g; copy(sect(g), `Copied ${n(g)} ${g} tickers`); };
   $('#gr-title').textContent = mega.length ? `Setup grades: ${n('A+')} A+, ${n('A')} A, ${n('B')} B, ${n('C')} C, ${n('D')} D` : 'Setup grades: liquid mega caps';
   window.BPGradesSummary = {total: mega.length, ap: n('A+'), a: n('A'), b: n('B'), c: n('C'), d: n('D'), top: by['A+'].concat(by.A).filter(x => x.vd.lv === 'good').slice(0, 3).map(x => x.s.t)};
 };
