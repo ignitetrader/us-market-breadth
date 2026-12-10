@@ -113,7 +113,7 @@ V.rot = () => {
     const k = b.dataset.rcopy;
     const text = k === 'top7' ? tvList(top.map(g => [g.g, [...(byG[g.g] ?? [])].sort((a, b) => (b.rs ?? 0) - (a.rs ?? 0))]))
       : k === 'strong' ? tvList(strongLists.map(x => [x.g.g, x.a])) : k === 'daily' ? tvList(dgs.map(g => [g, dg[g]])) : tvList([['Weekly setups', weekly]]);
-    copyOut(b, text);
+    B().saveFile(text, {top7: 'Top 7 groups', strong: 'Strongest stocks by group', daily: 'Daily setups', weekly: 'Weekly setups'}[k] ?? k, 'txt', b);
   });
 };
 

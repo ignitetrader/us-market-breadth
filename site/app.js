@@ -496,12 +496,26 @@ const EXPORTS = {
   'log-csv': () => csv(H.slice(-10).reverse(), LOGC.map(c => c[0])),
 };
 const toast = m => { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2200); };
-document.addEventListener('click', async e => {
+/* Download a file (TradingView .txt watchlist or .csv). Falls back to the clipboard where downloads are blocked (preview windows). */
+const FILE_NAMES = {lead: 'Industry groups', etf: 'ETFs', rs: 'RS leaders', nh: 'New highs', mom: 'Momentum', log: 'Session log'};
+async function saveFile(text, name, ext, btn) {
+  const fn = `${name.replace(/[^\w+ -]/g, '').trim().replace(/\s+/g, '-')}_${todayStr()}.${ext}`;
+  const n = ext === 'txt' ? text.split(',').filter(x => x && !x.startsWith('###')).length : text.split('\n').length - 1;
+  try {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: ext === 'csv' ? 'text/csv' : 'text/plain'})); a.download = fn;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast(ext === 'txt' ? `Saved ${fn} (${n} tickers). TradingView: watchlist menu → Import list…` : `Saved ${fn} (${n} rows)`);
+    if (window.self === window.top) return;
+  } catch { /* fall through to clipboard */ }
+  const box = btn && $('.copybox', btn.closest('.panel'));
+  try { await navigator.clipboard.writeText(text); toast('Download blocked here, so the list was copied to the clipboard instead'); }
+  catch { if (box) { box.value = text; box.style.display = 'block'; box.select(); } toast('Download blocked: text is selected below, press Ctrl/Cmd+C'); }
+}
+document.addEventListener('click', e => {
   const b = e.target.closest('[data-copy]'); if (!b) return;
-  const text = EXPORTS[b.dataset.copy]();
-  const box = $('.copybox', b.closest('.panel'));
-  try { await navigator.clipboard.writeText(text); toast(`Copied ${text.split(/\n|,/).length > 1 ? 'list' : 'text'} to clipboard`); box.style.display = 'none'; }
-  catch { box.value = text; box.style.display = 'block'; box.select(); toast('Clipboard blocked: text is selected below, press Ctrl/Cmd+C'); }
+  const k = b.dataset.copy, [pre, ext] = k.split('-');
+  const name = pre === 'etf' && etfView === 'hold' ? 'ETF stocks by RS' : FILE_NAMES[pre] ?? pre;
+  saveFile(EXPORTS[k](), name, ext === 'tv' ? 'txt' : 'csv', b);
 });
 
 /* ---------- position sizer ---------- */
@@ -554,7 +568,7 @@ load().then(data => {
   $$('.secsel').forEach(s => s.innerHTML = secOpts());
   restore(); bind(); hero(); buildCharts(); setRange([63, 126, 260].includes(range) ? range : 126);
   attachEarnings(); signals(); indexes(); idxExtras(); events(); news(); sectors(); etfs(); breadthToday(); leaders(); momentum(); nearHighs(); rsList(); sessionLog(); sizer();
-  window.BP = {D, S, H, $, $$, esc, fmt, sgn, pctCls, tv, chip, fresh, rsBadge, med, spark, dShort, dLong, parseD, regColor, REG, niceStep, csv, toast, daysTo, todayStr, X, table, sig: () => SIG, upcoming, dWk, whenTxt, impTag, tradingDaysAhead, isHoliday, store};
+  window.BP = {saveFile, D, S, H, $, $$, esc, fmt, sgn, pctCls, tv, chip, fresh, rsBadge, med, spark, dShort, dLong, parseD, regColor, REG, niceStep, csv, toast, daysTo, todayStr, X, table, sig: () => SIG, upcoming, dWk, whenTxt, impTag, tradingDaysAhead, isHoliday, store};
   const views = {main: '#v-main'}, built = {main: true};   // one page: rotation and history live in the main page
   let curView = 'main';
   const secsOf = v => [...$(views[v]).children].filter(e => e.tagName === 'SECTION' && !e.classList.contains('gone'));
