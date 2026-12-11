@@ -404,12 +404,13 @@ function etfs() {
   }
   const groups = [...new Set(E.map(e => e.grp))];
   const H2 = ['ETF', 'Last', 'Day', '1W', '1M', '3M', '6M', 'YTD', 'vs SPY 3M', 'Off high', 'Trend', 'RS', '6 months'];
-  $('#etf-body').innerHTML = `<div class="scroll"><table class="etf"><thead><tr>${H2.map((h, i) => `<th class="${i && i < 10 || i === 11 ? 'num' : ''}" style="cursor:default">${h}</th>`).join('')}</tr></thead><tbody>` +
+  const KEYS = [null, null, 'c1', 'r5', 'r20', 'r63', 'r126', 'ytd', null, null, null, 'rs', null];
+  $('#etf-body').innerHTML = `<div class="scroll"><table class="etf"><thead><tr>${H2.map((h, i) => `<th class="${i && i < 10 || i === 11 ? 'num' : ''}${KEYS[i] === per ? ' sortcol' : ''}" style="cursor:default"${KEYS[i] === per ? ' title="Rows in each group are sorted by this column"' : ''}>${h}${KEYS[i] === per ? ' ▼' : ''}</th>`).join('')}</tr></thead><tbody>` +
     groups.map(g => `<tr class="gh"><td colspan="13">${esc(g)}</td></tr>` + E.filter(e => e.grp === g).sort((a, b) => g === 'Broad market' ? 0 : (b[per] ?? -1e9) - (a[per] ?? -1e9)).map(e =>
       `<tr class="${e.sym === 'SPY' || e.sym === 'QQQ' ? 'spy' : ''}"><td class="nm"><a href="${tv(e.sym)}" target="_blank" rel="noopener">${esc(e.sym)}</a><small>${esc(e.name)}</small></td><td class="num">${fmt(e.last, 2)}</td>` +
-      ['c1', 'r5', 'r20', 'r63', 'r126', 'ytd'].map(k => `<td class="num">${pc(e[k])}</td>`).join('') +
-      `<td class="num">${pc(e.vs)}</td><td class="num">${fmt(e.d52)}%</td><td>${dots(e)}</td><td class="num">${rsBadge(e.rs)}</td><td>${spark(e.spark, e.spark.at(-1) >= e.spark[0])}</td></tr>`).join('')).join('') + '</tbody></table></div>' +
-    `<p class="note" style="margin-top:8px">Within each group, funds are sorted by the selected period.</p>`;
+      ['c1', 'r5', 'r20', 'r63', 'r126', 'ytd'].map(k => `<td class="num${k === per ? ' sortcol' : ''}">${pc(e[k])}</td>`).join('') +
+      `<td class="num">${pc(e.vs)}</td><td class="num">${fmt(e.d52)}%</td><td>${dots(e)}</td><td class="num${per === 'rs' ? ' sortcol' : ''}">${rsBadge(e.rs)}</td><td>${spark(e.spark, e.spark.at(-1) >= e.spark[0])}</td></tr>`).join('')).join('') + '</tbody></table></div>' +
+    `<p class="note" style="margin-top:8px">The numbers never change with the Period buttons: they only re-sort the funds inside each group, best first, by the highlighted column (Broad market keeps its fixed order).</p>`;
 }
 
 let etfHoldRows = [];
