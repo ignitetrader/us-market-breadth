@@ -103,9 +103,9 @@ def cap_tiers(close: pd.DataFrame, vol: pd.DataFrame, caps: pd.Series) -> list[d
     keys = ["r5", "r20", "flow5", "flow20", "a20", "shareChg"]
     if rows:
         df = pd.DataFrame(rows)
-        pts = sum(df[k].rank(method="min") for k in keys)   # best tier gets len(df) points per measure
+        pts = sum(df[k].rank(method="min", na_option="bottom").fillna(0) for k in keys)   # best tier gets len(df) points per measure
         for r, p in zip(rows, pts):
-            r["points"] = int(p)
+            r["points"] = int(p) if pd.notna(p) else 0
         rows.sort(key=lambda r: ["Mega cap", "Large cap", "Mid cap", "Small cap"].index(r["tier"]))
     return rows
 

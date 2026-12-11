@@ -587,7 +587,11 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
                                 "vdu": r2(vdu[t]), "vtd": r2(vtd[t]), "m10": r2(ma10[t])}
 
     rot = views.group_scores(close, high, meta["industry"])
-    rot["tiers"] = views.cap_tiers(close, vol, meta["cap"] if "cap" in meta else pd.Series(dtype=float))
+    try:  # money flow by size tier (no longer shown on the site; kept in the data file)
+        rot["tiers"] = views.cap_tiers(close, vol, meta["cap"] if "cap" in meta else pd.Series(dtype=float))
+    except Exception as exc:  # noqa: BLE001
+        print(f"[tiers] skipped: {exc}")
+        rot["tiers"] = []
     return {
         "rotation": rot,
         "asOf": close.index[-1].strftime("%Y-%m-%d"),
