@@ -603,7 +603,10 @@ function bind() {
   $$('#range button').forEach(b => b.onclick = () => setRange(+b.dataset.n));
   $$('#lead-group button').forEach(b => b.onclick = () => { leadGroup = b.dataset.g; $$('#lead-group button').forEach(x => x.setAttribute('aria-pressed', x === b)); leaders(); });
   $$('#etf-view button').forEach(b => b.onclick = () => { etfView = b.dataset.v; $$('#etf-view button').forEach(x => x.setAttribute('aria-pressed', x === b)); etfs(); });
-  ['#etf-per', '#etf-minrs', '#etf-find', '#etf-open'].forEach(q => $(q).addEventListener('input', etfs));
+  ['#etf-minrs', '#etf-find', '#etf-open'].forEach(q => $(q).addEventListener('input', etfs));
+  const setPer = v => { $('#etf-per').value = v; store.set('etf.per', v); $$('#etf-perseg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); };
+  setPer(store.get('etf.per', 'r20'));
+  $$('#etf-perseg button').forEach(b => b.onclick = () => { setPer(b.dataset.v); etfs(); });
   ['#lead-sort', '#lead-find', '#lead-open'].forEach(q => $(q).addEventListener('input', leaders));
   $('#groups-btn').onclick = () => { groupsAll = true; leaders(); };
   ['#mom-lb', '#mom-th', '#mom-sec'].forEach(s => $(s).addEventListener('input', momentum));
