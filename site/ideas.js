@@ -7,11 +7,6 @@
       2R/3R targets and a share count from the position sizer's account settings. */
 const B = () => window.BP;
 const $ = s => document.querySelector(s);
-const PLAY = {
-  Favourable: {n: 3, risk: 1.0, txt: 'Conditions are healthy: up to 3 new trades today at normal size.'},
-  Selective: {n: 3, risk: 0.5, txt: 'Signals are mixed: only the best setups, at half size.'},
-  Defensive: {n: 2, risk: 0.25, txt: 'Market is weak: treat these as a watchlist. Take at most 2, at quarter size, and only if they trigger on strong volume.'},
-};
 
 function plan(s) {
   const p = s.pl, rng = (p.hi10 - p.lo10) / s.px;
@@ -59,58 +54,65 @@ function shortPlan(s) {
 }
 window.BPShortPlan = shortPlan;
 
-/* One verdict per stock, long or short, used by Heavyweights and Liquid mega caps.
-   Returns {lv, v, why, plan}. lv: good (long setup), short (short setup), neu (wait), bad (avoid longs). */
+/* One verdict per stock, long OR short, judged the same way on both sides.
+   Long:  strong (above a rising 200-day, RS 70+), above the 50-day, a long setup, group in the top half.
+   Short: weak (below a falling 200-day or RS 30 or lower), below the 50-day, a short setup, group in the bottom half.
+   Size follows the market bias (see signals): full size with the bias, small against it.
+   Returns {lv, v, why, plan}. lv: good (long setup), short (short setup), sw (short watch), neu (wait), bad (avoid). */
+const sizeTxt = m => m >= 1 ? '' : m >= 0.5 ? ', half size' : ', small';
 window.BPVerdict = s => {
-  const {D, fmt, dWk, sig} = B(), env = sig()?.env?.[0] ?? 'Selective';
-  const g = D.rotation?.groups ?? [], n = g.length || 1, gr = g.find(x => x.g === s.ind)?.rank ?? n;
+  const {D, fmt, dWk, sig} = B(), G = sig() ?? {lm: 0.5, sm: 0.5};
+  const g = D.rotation?.groups ?? [], n = g.length || 1, gr = g.find(x => x.g === s.ind)?.rank ?? Math.ceil(n / 2);
   const earn = s.ed != null && s.ed >= 0 && s.ed <= 7, $f = v => '$' + fmt(v, 2);
-  const weak = !s.a200 || s.u200 === false || (s.rs ?? 50) < 40;
-  if (weak) {
-    const sp = (s.rs ?? 50) <= 40 && !s.a50 && gr > n / 2 && (s.x50 == null || s.x50 > -4) ? shortPlan(s) : null;
-    if (sp && earn) return {lv: 'neu', v: 'Wait', why: `short setup, but earnings ${dWk(s.e)}`};
-    if (sp) return {lv: 'short', v: env === 'Favourable' ? 'Short setup, small' : 'Short / puts', plan: sp,
+  const rs = s.rs ?? 50, strong = s.a200 && s.u200 !== false && rs >= 50, weak = (!s.a200 && s.u200 === false) || rs <= 30;
+  if (weak && !strong) {
+    const sp = shortPlan(s);
+    if (earn) return {lv: 'neu', v: 'Wait', why: `weak, but earnings ${dWk(s.e)}: gaps make stops unreliable`};
+    if (s.x50 != null && s.x50 <= -4) return {lv: 'sw', v: 'Short watch', why: `oversold (${fmt(s.x50, 1)} ATR below its 50-day): wait for a bounce into the 20-day, then short the failure`};
+    if (sp && rs <= 40 && !s.a50 && gr > n / 2) return {lv: 'short', v: 'Short setup' + sizeTxt(G.sm), plan: sp,
       why: `${sp.type.toLowerCase()} below ${$f(sp.entry)}, stop ${$f(sp.stop)} (${fmt(sp.risk, 1)}%)`};
-    if (s.x50 != null && s.x50 <= -4) return {lv: 'bad', v: 'Avoid', why: `downtrend but oversold (${fmt(s.x50, 1)} ATR below 50-day): don't short into it`};
-    return {lv: 'bad', v: 'Avoid longs', why: !s.a200 ? 'below its 200-day' : (s.rs ?? 50) < 40 ? `weak RS ${s.rs}` : '200-day falling'};
+    if (sp && rs <= 40 && !s.a50) return {lv: 'sw', v: 'Short watch', plan: sp, why: `${sp.type.toLowerCase()} set up, but its group is not weak (#${gr} of ${n})`};
+    if (!s.a50 && rs <= 40) return {lv: 'sw', v: 'Short watch', why: 'downtrend, no entry yet: short a bounce to the 20-day or a break of a tight range'};
+    if (s.a50 && !s.a200 && s.u200 === false) return {lv: 'sw', v: 'Short watch', why: 'bouncing into its falling 200-day: short a rejection there (failed rally), stop above the 200-day'};
+    return {lv: 'bad', v: 'Avoid', why: s.a50 ? 'weak long term but bouncing above its 50-day: no edge either side' : `weak RS ${rs}, mixed trend`};
   }
   const pl = s.pl ? plan(s) : null;
   if (earn) return {lv: 'neu', v: 'Wait', why: `earnings ${dWk(s.e)}`};
-  if (s.x50 != null && s.x50 > 4) return {lv: 'neu', v: 'Wait', why: `stretched ${fmt(s.x50, 1)} ATR above 50-day`};
+  if (s.x50 != null && s.x50 > 4) return {lv: 'neu', v: 'Wait', why: `stretched ${fmt(s.x50, 1)} ATR above its 50-day: buy a pullback, don't chase`};
   if (!s.a50) return {lv: 'neu', v: 'Wait', why: 'pulling back below its 50-day'};
-  if ((s.rs ?? 0) >= 70 && pl && gr <= n / 2) return {lv: 'good', v: env === 'Defensive' ? 'Buy setup, small' : 'Buy setup', plan: pl,
+  if (rs >= 70 && pl && gr <= n / 2) return {lv: 'good', v: 'Buy setup' + sizeTxt(G.lm), plan: pl,
     why: `${pl.type.toLowerCase()} above ${$f(pl.entry)}, stop ${$f(pl.stop)} (${fmt(pl.risk, 1)}%)`};
-  if ((s.rs ?? 0) >= 70) return {lv: 'neu', v: 'Wait', why: pl ? 'setup, but its group is weak' : 'strong, no setup yet'};
-  return {lv: 'neu', v: 'Wait', why: `middling RS ${s.rs}`};
+  if (rs >= 70) return {lv: 'neu', v: 'Wait', why: pl ? 'setup, but its group is weak' : 'strong, no setup yet'};
+  return {lv: 'neu', v: 'Wait', why: `middling RS ${rs}: no edge either side`};
 };
 
 /* ---------- setup grades (Sweaty Palms guide) on liquid mega caps ---------- */
-const GRADES = [['A+', 'The best of the best', 'Momentum plus big-fund buying'], ['A', 'Excellent relative strength', 'Uptrend, testing the 9/21 EMA'],
-  ['B', 'Consolidating but holding', 'Pulling back to the 50-day'], ['C', 'Developing downtrend', 'Between the 50 and 200-day: avoid'], ['D', 'Bear den', 'Below every average: stay away']];
+const GRADES = [['A+', 'The best of the best', 'Best longs: momentum plus big-fund buying'], ['A', 'Excellent relative strength', 'Longs: uptrend, testing the 9/21 EMA'],
+  ['B', 'Consolidating but holding', 'Pulling back to the 50-day: wait for either side'], ['C', 'Developing downtrend', 'No longs; short failed rallies'], ['D', 'Bear den', 'Best shorts: below every average']];
 window.BPGrades = () => {
   const {D, S, esc, fmt, tv, store} = B(), box = $('#gr-cards'); if (!box) return;
   const cap = +store.get('mega.cap', '200'), dv = +store.get('mega.dv', D.mode === 'demo' ? '250' : '1000');
   const mega = S.filter(s => (s.cap ?? 0) >= cap && (s.dv ?? 0) >= dv);
   const by = Object.fromEntries(GRADES.map(([g]) => [g, []])); let none = 0;
   for (const s of mega) { if (!s.sp) { none++; continue; } by[s.sp.g]?.push({s, vd: window.BPVerdict(s)}); }
-  const vr = {good: 0, short: 1, neu: 2, bad: 3};
+  const vr = {good: 0, short: 0, sw: 1, neu: 2, bad: 3};
   const dvTxt = dv >= 1000 ? `$${dv / 1000}B` : `$${dv}M`;
   $('#gr-scope').innerHTML = `<b>${mega.length}</b> liquid mega caps: $${cap}B+ market value and ${dvTxt}+ traded a day.${none ? ` ${none} without enough history are not graded.` : ''}`;
   box.innerHTML = GRADES.map(([g, title, sub]) => {
-    const a = by[g].sort((x, y) => vr[x.vd.lv] - vr[y.vd.lv] || (y.s.rs ?? 0) - (x.s.rs ?? 0));
+    const bear = g === 'C' || g === 'D', a = by[g].sort((x, y) => vr[x.vd.lv] - vr[y.vd.lv] || (bear ? (x.s.rs ?? 0) - (y.s.rs ?? 0) : (y.s.rs ?? 0) - (x.s.rs ?? 0)));
     const cls = {'A+': 'gap', A: 'ga', B: 'gb', C: 'gc', D: 'gd'}[g];
     return `<section class="gcard ${cls}"><header><b class="gl">${g}</b><div><h3>${esc(title)}</h3><small>${esc(sub)} · ${a.length} ${a.length === 1 ? 'stock' : 'stocks'}${a.length ? ` · <button class="gcopy" type="button" data-g="${g}" title="Download the ${g} names as a TradingView list">Download</button>` : ''}</small></div></header>` +
       (a.length ? `<ul>${a.map(({s, vd}) => `<li><div class="gtop"><a href="${tv(s.t)}" target="_blank" rel="noopener"><b>${esc(s.t)}</b></a><span class="gpx">$${fmt(s.px, 2)} <span class="${(s.c1 ?? 0) >= 0 ? 'pos' : 'neg'}">${(s.c1 ?? 0) >= 0 ? '+' : ''}${fmt(s.c1, 1)}%</span></span><span class="vt ${vd.lv}" title="${esc(vd.why)}">${esc(vd.v)}</span></div>` +
         `<small class="gnote">${esc(s.n)} · RS ${s.rs ?? '–'} · ${esc(s.sp.note)}${s.sp.acc ? ` · ${s.sp.acc} heavy-volume up day${s.sp.acc > 1 ? 's' : ''}` : ''}</small><small class="gwhy">${esc(vd.why)}</small></li>`).join('')}</ul>` : '<p class="note gempty">None today.</p>') + '</section>';
   }).join('');
   const n = g => by[g].length;
-  const sorted = g => by[g].slice().sort((x, y) => vr[x.vd.lv] - vr[y.vd.lv] || (y.s.rs ?? 0) - (x.s.rs ?? 0)).map(x => x.s.t);
+  const sorted = g => by[g].slice().sort((x, y) => vr[x.vd.lv] - vr[y.vd.lv] || ((g === 'C' || g === 'D') ? (x.s.rs ?? 0) - (y.s.rs ?? 0) : (y.s.rs ?? 0) - (x.s.rs ?? 0))).map(x => x.s.t);
   const sect = g => `###${g} ${GRADES.find(x => x[0] === g)[1]},${sorted(g).join(',')}`;
   $('#gr-tv').onclick = e => { const gs = GRADES.map(x => x[0]).filter(n); if (!gs.length) return B().toast('No graded names today.');
     B().saveFile(gs.map(sect).join(','), 'Setup grades', 'txt', e.currentTarget); };
   box.onclick = e => { const b = e.target.closest('.gcopy'); if (!b) return; const g = b.dataset.g; B().saveFile(sect(g), `Setup grade ${g.replace('+', ' plus')}`, 'txt', b); };
   $('#gr-title').textContent = mega.length ? `Setup grades: ${n('A+')} A+, ${n('A')} A, ${n('B')} B, ${n('C')} C, ${n('D')} D` : 'Setup grades: liquid mega caps';
-  window.BPGradesSummary = {total: mega.length, ap: n('A+'), a: n('A'), b: n('B'), c: n('C'), d: n('D'), top: by['A+'].concat(by.A).filter(x => x.vd.lv === 'good').slice(0, 3).map(x => x.s.t)};
+  window.BPGradesSummary = {total: mega.length, ap: n('A+'), a: n('A'), b: n('B'), c: n('C'), d: n('D'), top: by['A+'].concat(by.A).filter(x => x.vd.lv === 'good').slice(0, 3).map(x => x.s.t), shorts: by.D.concat(by.C).filter(x => x.vd.lv === 'short').slice(0, 3).map(x => x.s.t)};
 };
 
 /* ---------- liquid mega caps + industry strength ---------- */
@@ -182,7 +184,7 @@ window.BPMonitor = (nShow) => {
 /* ---------- Momentum bursts scanner ---------- */
 const LYNCH = ['2', 'L', 'Y', 'N', 'C', 'H'];
 window.BPBursts = () => {
-  const {D, S, esc, fmt, tv, store, sig} = B(), env = sig()?.env?.[0] ?? 'Selective', mm = window.BPMM ?? {};
+  const {D, S, esc, fmt, tv, store, sig} = B(), env = sig()?.env?.[0] ?? 'Two-sided', mm = window.BPMM ?? {};
   const g = D.rotation?.groups ?? [], byG = new Map(g.map(x => [x.g, x])), n = g.length;
   if (!window.__mbInit) { window.__mbInit = true;
     $('#mb-min').value = store.get('mb.min', '5');

@@ -544,3 +544,8 @@ div.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 table.etf th.sortcol{color:var(--ink);font-weight:700}
 table.etf td.sortcol{background:light-dark(rgba(79,124,247,.09),rgba(79,124,247,.16));font-weight:600}
 table.etf tr.spy td.sortcol{background:light-dark(rgba(79,124,247,.13),rgba(79,124,247,.2))}
+
+/* two-sided verdicts */
+.vt.sw{background:light-dark(#e9c6dc,#4a2a3c);color:light-dark(#6b1f4d,#f1c4dd)}
+.dk-exp b .dk-side{display:block;font-size:clamp(18px,2.2vw,26px);line-height:1.25}
+.dk-side.good{color:var(--up)}.dk-side.neu{color:var(--neu-d)}.dk-side.short{color:#7a2e8e}.dk-side.bad{color:var(--mute)}

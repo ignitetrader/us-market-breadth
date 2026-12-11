@@ -243,12 +243,23 @@ function signals() {
   const hh = H.slice(-10), u10 = hh.reduce((a, x) => a + (x.up4 ?? 0), 0), d10 = hh.reduce((a, x) => a + (x.dn4 ?? 0), 0);
   if (L.up4 != null) { const r = d10 ? u10 / d10 : (u10 ? 99 : 1);
     add('Breakout odds', r >= 2 ? 'good' : r > 0.5 ? 'warn' : 'bad',
-      `${u10} stocks burst up 4%+ vs ${d10} down over 10 sessions (ratio ${fmt(r, 2)})${r >= 2 ? ': breakouts are following through' : r > 0.5 ? ': choppy, breakouts often fail' : ': breakdowns are winning'}.`); }
+      `${u10} stocks burst up 4%+ vs ${d10} down over 10 sessions (ratio ${fmt(r, 2)})${r >= 2 ? ': breakouts are following through, longs have the edge' : r > 0.5 ? ': choppy, both breakouts and breakdowns often fail' : ': breakdowns are following through, shorts have the edge'}.`); }
   const pts = out.reduce((a, o) => a + (o.lvl === 'good' ? 2 : o.lvl === 'warn' ? 1 : 0), 0) / out.length;
-  const env = pts >= 1.5 ? ['Favourable', 'var(--up)', 'Most checks are healthy. In conditions like this, traders typically act on breakouts from strong stocks with normal position sizes.']
-    : pts >= 0.9 ? ['Selective', 'var(--neu-d)', 'Signals are mixed. Traders typically trade smaller, stick to stocks with RS 80+ in leading groups, and take profits sooner.']
-    : ['Defensive', 'var(--dn)', 'Most checks are weak. Traders typically protect capital: fewer new buys, tighter stops, more cash until breadth improves.'];
-  SIG = {out, pts, env};
+  // Market bias for a two-sided swing trader. pts runs 0 (every check bearish) to 2 (every check bullish).
+  // env = [label, colour, text, side, long size multiplier, short size multiplier]
+  const BIAS = [
+    [1.5, 'Long bias', 'var(--up)', 'Most checks are bullish. Press longs: breakouts and pullbacks in RS 80+ stocks at full size. Shorts only as small hedges in the weakest groups.', 'long', 1, 0.25],
+    [1.2, 'Lean long', 'var(--up2, var(--up))', 'More checks bullish than bearish. Favour longs in leading groups at normal size; keep shorts small and only on clean breakdowns.', 'long', 1, 0.5],
+    [0.9, 'Two-sided', 'var(--neu-d)', 'Checks are split. Trade both sides at half size: long the strongest stocks in the strongest groups, short the weakest in the weakest. Take profits sooner.', 'both', 0.5, 0.5],
+    [0.5, 'Lean short', '#b5487a', 'More checks bearish than bullish. Favour shorts on failed bounces and breakdowns in lagging groups at normal size; longs only in rare RS 90+ leaders, small.', 'short', 0.5, 1],
+    [-1, 'Short bias', 'var(--dn)', 'Most checks are bearish. Press shorts (or puts) on weak stocks bouncing into falling averages, at full size. New longs are low odds: keep them tiny or skip.', 'short', 0.25, 1]];
+  const bz = BIAS.find(b => pts >= b[0]);
+  // stretched markets: don't chase in the direction of the move
+  const wash = L.p20 != null && (L.p20 <= 15 || L.mcc <= -90), hot = L.p20 != null && (L.p20 >= 85 || L.mcc >= 90);
+  const env = [bz[1], bz[2], bz[3] + (wash ? ' Note: the market is washed out (very few stocks above the 20-day), so snap-back rallies are likely: cover into weakness and short only failed bounces, never after a flush.' : hot ? ' Note: the market is stretched (most stocks far above the 20-day): don\'t chase breakouts here; buy pullbacks or wait.' : ''), bz[4], bz[5], bz[6]];
+  if (wash) env[5] = Math.min(env[5], 0.5);
+  if (hot) env[4] = Math.min(env[4], 0.5);
+  SIG = {out, pts, env, side: env[3], lm: env[4], sm: env[5], wash, hot};
   const e = $('#env'); e.textContent = env[0]; e.style.background = env[1];
   $('#env-text').textContent = env[2] + ' Education, not advice.';
   $('#signals').innerHTML = out.map(o => `<li><i style="background:${SIGC[o.lvl]}"></i><b>${esc(o.name)}</b><span>${esc(o.text)}</span></li>`).join('');
@@ -524,6 +535,17 @@ function nearHighs() {
   table('nh-tbl', rows, ['t', 'ind', 'px', 'c1', 'dsel', 'r63', 'rs', 'ed'], 'dsel', false);
   store.set('nh', {ty, pct, today});
 }
+function shortList() {
+  const mx = +$('#sh-max').value, sec = $('#sh-sec').value, dn200 = $('#sh-200').checked, onlySet = $('#sh-set').checked;
+  $('#sh-v').textContent = mx;
+  const g = D.rotation?.groups ?? [], byG = new Map(g.map(x => [x.g, x])), n = g.length;
+  const rows = S.filter(s => s.rs != null && s.rs <= mx && !s.a50 && (s.dv ?? 0) >= 20 && (!sec || s.sec === sec) && (!dn200 || (!s.a200 && s.u200 === false)))
+    .map(s => { const vd = window.BPVerdict(s), x = byG.get(s.ind); return {...s, vd, vds: {short: 4, sw: 3, neu: 2, bad: 1, good: 0}[vd.lv] ?? 1, gr: x?.rank ?? null, gn: n}; })
+    .filter(s => !onlySet || s.vd.lv === 'short');
+  const nSet = rows.filter(s => s.vd.lv === 'short').length;
+  $('#sh-count').innerHTML = `<b>${rows.length}</b> weak stocks (RS ${mx} or lower, below the 50-day${dn200 ? ', below a falling 200-day' : ''}, $20M+ a day); <b>${nSet}</b> have a short setup today.`;
+  table('sh-tbl', rows, ['t', 'vds', 'ind', 'grp', 'px', 'c1', 'rs', 'trd', 'r20', 'r63', 'x50', 'adr', 'rv', 'ed'], 'vds');
+}
 function rsList() {
   const mn = +$('#rs-min').value, sec = $('#rs-sec').value, a200 = $('#rs-200').checked;
   $('#rs-v').textContent = mn;
@@ -548,6 +570,7 @@ const EXPORTS = {
   'lead-tv': () => leadRows.map(r => r.names.length ? `###${r.k.replace(/,/g, ' ')},${r.names.join(',')}` : '').filter(Boolean).join(','),
   'mom-csv': () => csv(tables['mom-tbl']?.sorted ?? [], STOCK_KEYS), 'mom-tv': () => (tables['mom-tbl']?.sorted ?? []).map(s => s.t).join(','),
   'nh-csv': () => csv(tables['nh-tbl']?.sorted ?? [], STOCK_KEYS), 'nh-tv': () => (tables['nh-tbl']?.sorted ?? []).map(s => s.t).join(','),
+  'sh-csv': () => csv(tables['sh-tbl']?.sorted ?? [], STOCK_KEYS), 'sh-tv': () => (tables['sh-tbl']?.sorted ?? []).map(s => s.t).join(','),
   'rs-csv': () => csv(tables['rs-tbl']?.sorted ?? [], STOCK_KEYS), 'rs-tv': () => (tables['rs-tbl']?.sorted ?? []).map(s => s.t).join(','),
   'etf-csv': () => etfView === 'hold' ? csv(etfHoldRows.flatMap(({e, shown}) => shown.map(h => ({etf: e.sym, etf_name: e.name, ticker: h.t, name: h.s.n, weight: h.w ?? '', rs: h.s.rs, freshest_high: FRESH_TXT[fresh(h.s)], r20: h.s.r20, r63: h.s.r63, off_52w_high: h.s.d52}))), ['etf', 'etf_name', 'ticker', 'name', 'weight', 'rs', 'freshest_high', 'r20', 'r63', 'off_52w_high']) : csv(D.etfs ?? [], ['grp', 'sym', 'name', 'last', 'c1', 'r5', 'r20', 'r63', 'r126', 'ytd', 'vs', 'd52', 'rs']),
   'etf-tv': () => etfView === 'hold' ? etfHoldRows.filter(r => r.shown.length).map(({e, shown}) => `###${(e.sym + ' ' + e.name).replace(/,/g, ' ')},${shown.map(h => h.t).join(',')}`).join(',') : [...new Set((D.etfs ?? []).map(e => e.grp))].map(g => `###${g.replace(/,/g, ' ')},` + D.etfs.filter(e => e.grp === g).map(e => e.sym).join(',')).join(','),
@@ -555,7 +578,7 @@ const EXPORTS = {
 };
 const toast = m => { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2200); };
 /* Download a file (TradingView .txt watchlist or .csv). Falls back to the clipboard where downloads are blocked (preview windows). */
-const FILE_NAMES = {lead: 'Industry groups', etf: 'ETFs', rs: 'RS leaders', nh: 'New highs', mom: 'Momentum', log: 'Session log'};
+const FILE_NAMES = {sh: 'Short setups', lead: 'Industry groups', etf: 'ETFs', rs: 'RS leaders', nh: 'New highs', mom: 'Momentum', log: 'Session log'};
 async function saveFile(text, name, ext, btn) {
   const fn = `${name.replace(/[^\w+ -]/g, '').trim().replace(/\s+/g, '-')}_${todayStr()}.${ext}`;
   const n = ext === 'txt' ? text.split(',').filter(x => x && !x.startsWith('###')).length : text.split('\n').length - 1;
@@ -613,6 +636,7 @@ function bind() {
   ['#mom-lb', '#mom-th', '#mom-sec'].forEach(s => $(s).addEventListener('input', momentum));
   ['#nh-type', '#nh-pct', '#nh-today', '#nh-sec'].forEach(s => $(s).addEventListener('input', nearHighs));
   ['#rs-min', '#rs-sec', '#rs-200'].forEach(s => $(s).addEventListener('input', rsList));
+  ['#sh-max', '#sh-sec', '#sh-200', '#sh-set'].forEach(s => $(s).addEventListener('input', shortList));
   ['#sz-entry', '#sz-stop', '#sz-acct', '#sz-risk', '#sz-cap'].forEach(s => $(s).addEventListener('input', () => sizer()));
   $('#sz-stoppct').addEventListener('input', () => sizer('pct'));
   $$('#sz-quick button').forEach(b => b.onclick = () => { $('#sz-stoppct').value = b.dataset.p; sizer('pct'); });
@@ -668,7 +692,7 @@ load().then(data => {
     return true;
   };
   for (const v of ['rot', 'hist']) { try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } }
-  try { window.BPClean?.(); window.BPJournal?.(); window.BPEdu?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPGrades?.(); window.BPDecide?.(); window.BPHeavy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
+  try { window.BPClean?.(); window.BPJournal?.(); window.BPEdu?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPGrades?.(); shortList(); window.BPDecide?.(); window.BPHeavy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
   ['#sz-acct', '#sz-cap'].forEach(q => $(q).addEventListener('change', () => { try { window.BPIdeas?.(); } catch (e) { console.error(e); } }));
   BP.setView = setView; BP.goTo = goTo;
   $$('#viewsw button').forEach(b => b.onclick = () => setView(b.dataset.view));

@@ -53,12 +53,12 @@
         <div><h3>What changed since yesterday</h3><ul class="chg" id="dk-chg"></ul></div>
       </div>
       <p class="dk-event" id="dk-event" hidden></p>
-      <p class="note dk-legend"><span><i class="lg good"></i> supportive</span><span><i class="lg neu"></i> neutral or mixed</span><span><i class="lg bad"></i> caution</span><span>Exposure is a rule-based guide from these nine checks, not advice.</span></p>
+      <p class="note dk-legend"><span><i class="lg good"></i> bullish (helps longs)</span><span><i class="lg neu"></i> mixed</span><span><i class="lg bad"></i> bearish (helps shorts)</span><span>Exposure is a rule-based guide from these nine checks, not advice.</span></p>
     </div>
     <aside class="panel heavy" id="heavy">
       <div class="hv-head"><h2>Heavyweights</h2><p class="note" id="hv-sub">Stocks averaging $5B+ traded a day over the last 10 sessions: where the big money is.</p></div>
       <ol class="hv" id="hv-list"></ol>
-      <p class="note hv-key"><span class="vt good">Buy setup</span> passes the trade-idea rules · <span class="vt short">Short / puts</span> weak stock with a short setup · <span class="vt neu">Wait</span> not ready, extended or earnings soon · <span class="vt bad">Avoid longs</span> downtrend, no short setup yet.</p>
+      <p class="note hv-key"><span class="vt good">Buy setup</span> passes the trade-idea rules · <span class="vt short">Short setup</span> weak stock with a short entry · <span class="vt sw">Short watch</span> weak, wait for the bounce to fail · <span class="vt neu">Wait</span> not ready, extended or earnings soon · <span class="vt bad">Avoid longs</span> downtrend, no short setup yet.</p>
     </aside>
     </div>
     <div class="reads" id="reads"></div>
@@ -329,7 +329,7 @@
 <section class="band" id="screener" hidden>
   <div class="wrap">
     <div class="scr-head"><div><h2>Stock screener</h2><p class="note">One list, six presets. Trade ideas above already applies the strictest version of these filters; use this to explore.</p></div>
-      <div class="seg" id="scr-tabs" role="group" aria-label="Preset"><button data-p="rs" aria-pressed="true">RS leaders</button><button data-p="nh" aria-pressed="false">Near highs</button><button data-p="mom" aria-pressed="false">Momentum</button><button data-p="mega" aria-pressed="false">Liquid mega caps</button><button data-p="mb" aria-pressed="false">Momentum bursts</button><button data-p="setups" aria-pressed="false">Setups</button></div></div>
+      <div class="seg" id="scr-tabs" role="group" aria-label="Preset"><button data-p="rs" aria-pressed="true">RS leaders</button><button data-p="nh" aria-pressed="false">Near highs</button><button data-p="mom" aria-pressed="false">Momentum</button><button data-p="sh" aria-pressed="false">Short setups</button><button data-p="mega" aria-pressed="false">Liquid mega caps</button><button data-p="mb" aria-pressed="false">Momentum bursts</button><button data-p="setups" aria-pressed="false">Setups</button></div></div>
     <div class="scr-pane" data-p="rs" id="rs"><div class="panel">
     <div class="phead"><div><h2>Relative strength rating</h2>
       <p>1 to 99: how a stock's last 12 months compare with every other stock here (latest quarter counts double). 90 means it beat 90% of them.</p></div>
@@ -345,6 +345,26 @@
     <details class="how"><summary>How to read this</summary><ul>
       <li>Market leaders usually have an RS of 80+ before their biggest moves. Below 50 is a laggard.</li>
       <li>Best candidates: RS 80+, above the 200-day average, and less than 15% off the 52-week high. Click a ticker to open its chart. This is our own formula, not IBD's licensed rating.</li>
+    </ul></details>
+  </div>
+    </div>
+    <div class="scr-pane" data-p="sh" id="shorts" hidden><div class="panel">
+    <div class="phead"><div><h2>Short setups</h2>
+      <p>The mirror of RS leaders: the weakest liquid stocks in downtrends, each with a short verdict, entry below and stop above. Use them for short sales or puts.</p></div>
+      <div class="btns"><button class="btn" data-copy="sh-csv">CSV ⬇</button><button class="btn" data-copy="sh-tv">TradingView list ⬇</button></div></div>
+    <div class="ctrls">
+      <label class="f">Maximum RS <span id="sh-v">30</span><input type="range" id="sh-max" min="1" max="60" value="30"></label>
+      <label class="f">Sector<select id="sh-sec" class="secsel"></select></label>
+      <label class="chk"><input type="checkbox" id="sh-200" checked> Below a falling 200-day</label>
+      <label class="chk"><input type="checkbox" id="sh-set"> Only stocks with a setup today</label>
+    </div>
+    <p class="count" id="sh-count"></p>
+    <div class="tbl" id="sh-tbl"></div>
+    <textarea class="copybox" readonly aria-label="Copied text"></textarea>
+    <details class="how"><summary>How to read this</summary><ul>
+      <li><b>Short setup:</b> a failed bounce (rallied into its falling 20-day and turning down) or a breakdown from a tight range, in a group ranked in the bottom half, no earnings within a week. Entry is a sell-stop just under the trigger, stop just above the bounce high, targets 2R and 3R lower. Size follows the market bias.</li>
+      <li><b>Short watch:</b> weak but no entry yet, or too oversold (4+ ATR below its 50-day). Shorting a flush is how short sellers get squeezed: wait for the bounce to fail.</li>
+      <li>Best shorts: RS 10 or lower, below a falling 200-day (Stage 4), in a weak group, bouncing on light volume. Check borrow and short interest with your broker; heavily shorted names can squeeze hard.</li>
     </ul></details>
   </div>
     </div>
@@ -467,7 +487,7 @@
         <div><span class="note">Quick stop</span><div class="quick" id="sz-quick"><button class="btn" data-p="1">1%</button><button class="btn" data-p="2">2%</button><button class="btn" data-p="3">3%</button><button class="btn" data-p="5">5%</button><button class="btn" data-p="8">8%</button></div></div>
         <details class="how" style="margin-top:0"><summary>How to read this</summary><ul>
           <li>Decide where you'd exit if wrong (the stop) <i>before</i> buying. The sizer works out how many shares keep that loss to your chosen % of the account.</li>
-          <li>Common practice is risking 0.25% to 1% per trade: smaller when the verdict is Defensive, larger when it's Favourable. "1R" is the amount you risk; a 2R target makes twice that.</li>
+          <li>Common practice is risking 0.25% to 1% per trade: full size on the side the market bias favours, half or less against it (the verdict shows Long and Short exposure separately). "1R" is the amount you risk; a 2R target makes twice that.</li>
         </ul></details>
       </div>
       <div class="sz-out" aria-live="polite">

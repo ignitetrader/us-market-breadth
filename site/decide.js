@@ -27,7 +27,7 @@ const esc = v => B().esc(v);
 
 /* ---------- heavyweights: $5B+ a day over 10 sessions, with a verdict each ---------- */
 window.BPHeavy = () => {
-  const {D, S, esc, fmt, tv, rsBadge, sig, dWk} = B(), G = sig(), env = G?.env?.[0] ?? 'Selective';
+  const {D, S, esc, fmt, tv, rsBadge, sig, dWk} = B(), G = sig();
   const g = D.rotation?.groups ?? [], byG = new Map(g.map(x => [x.g, x])), n = g.length || 1;
   const vol = s => s.dv10 ?? s.dv ?? 0;
   let rows = S.filter(s => vol(s) >= 5000), demo = false;
@@ -50,10 +50,15 @@ window.BPHeavy = () => {
 window.BPDecide = () => {
   const {H, fmt, sgn, X, sig, upcoming, dWk, whenTxt, D} = B(), G = sig(); if (!G) return;
   const L = H.at(-1), P = H.at(-2) ?? L;
-  const bands = [[1.75, '80–100%', 'good'], [1.5, '60–80%', 'good'], [1.2, '40–60%', 'neu'], [0.9, '25–40%', 'neu'], [0.5, '10–25%', 'bad'], [-1, '0–10%', 'bad']];
-  const [, exp, lv] = bands.find(b => G.pts >= b[0]);
-  $('#dk-exp').textContent = exp + ' invested'; $('#dk-exp').className = lv;
-  $('#dk-title').textContent = `${G.env[0]}: ${G.env[0] === 'Favourable' ? 'conditions support buying strong stocks' : G.env[0] === 'Selective' ? 'buy only the strongest setups, smaller size' : 'protect capital, few new buys'}`;
+  // exposure on each side from the balance of the checks (0 = all bearish, 2 = all bullish)
+  const LB = [[1.75, '80–100%'], [1.5, '60–80%'], [1.2, '40–60%'], [0.9, '20–40%'], [0.5, '0–20%'], [-1, '0–10%']];
+  const SB = [[1.5, '0–10%'], [1.2, '0–20%'], [0.9, '20–40%'], [0.5, '40–60%'], [0.25, '60–80%'], [-1, '80–100%']];
+  const le = LB.find(b => G.pts >= b[0])[1], se = SB.find(b => G.pts >= b[0])[1];
+  const side = G.side, lvL = side === 'long' ? 'good' : side === 'both' ? 'neu' : 'bad', lvS = side === 'short' ? 'short' : side === 'both' ? 'neu' : 'bad';
+  $('#dk-exp').innerHTML = `<span class="dk-side ${lvL}">Long ${le}</span><span class="dk-side ${lvS}">Short ${se}</span>`; $('#dk-exp').className = '';
+  const what = {'Long bias': 'press longs, shorts only as small hedges', 'Lean long': 'favour longs, small shorts on clean breakdowns',
+    'Two-sided': 'trade both sides at half size', 'Lean short': 'favour shorts, longs only in rare leaders', 'Short bias': 'press shorts and puts, skip most longs'}[G.env[0]] ?? '';
+  $('#dk-title').textContent = `${G.env[0]}: ${what}${G.wash ? ' (washed out: no new shorts after a flush)' : G.hot ? " (stretched: don't chase longs)" : ''}`;
   const pick = ['Breadth score', 'Breakout odds', 'Long-term trend', 'S&P 500 trend', 'Big-money selling', 'Fear gauge (VIX)'];
   const key = [...pick.map(n => G.out.find(o => o.name === n)).filter(Boolean), ...G.out.filter(o => !pick.includes(o.name))];
   $('#dk-sig').innerHTML = key.map(o => `<li><i class="lg ${LV[o.lvl]}"></i><b>${esc(o.name)}</b><span>${esc(o.text)}</span></li>`).join('');
@@ -86,7 +91,7 @@ const med = a => B().med(a);
 const T = {
   ideas() { const G = window.BPGradesSummary; if (!G || !G.total) return null;
     const up = G.ap + G.a, dn = G.c + G.d;
-    return [up > dn ? 'good' : dn > up ? 'bad' : 'neu', `${G.ap} A+ and ${G.a} A grades against ${G.c} C and ${G.d} D among ${G.total} liquid mega caps.${G.top.length ? ` Buy setups: ${G.top.join(', ')}.` : ' No A-grade buy setup today.'}`]; },
+    return [up > dn ? 'good' : dn > up ? 'bad' : 'neu', `${G.ap} A+ and ${G.a} A grades against ${G.c} C and ${G.d} D among ${G.total} liquid mega caps. ${G.top.length ? `Long setups: ${G.top.join(', ')}.` : 'No A-grade long setup.'} ${G.shorts?.length ? `Short setups: ${G.shorts.join(', ')}.` : 'No C/D short setup.'}`]; },
   breadth() { const {H} = B(), L = H.at(-1), ap = 100 * L.adv / Math.max(1, L.adv + L.dec), tot = (L.s1 ?? 0) + (L.s2 ?? 0) + (L.s3 ?? 0) + (L.s4 ?? 0);
     const s2 = tot ? 100 * L.s2 / tot : null, s4 = tot ? 100 * L.s4 / tot : null, hl = L.nh52 - L.nl52;
     const lv = ap >= 60 && hl > 0 && (s2 == null || s2 >= s4) ? 'good' : ap <= 40 && hl < 0 ? 'bad' : 'neu';
@@ -120,11 +125,15 @@ const T = {
   leaders() { const {D} = B(), g = D.rotation?.groups ?? []; if (!g.length) return null;
     return ['neu', `Strongest industry groups this week: ${g.slice(0, 3).map(x => x.g).join(', ')}. Look for ideas here first.`]; },
   screener() { const {S, fmt} = B(), n = S.filter(s => s.rs >= 80 && s.a50).length, nh = S.filter(s => s.d52 != null && s.d52 <= 5).length, pc = 100 * nh / S.length;
-    return [pc >= 15 ? 'good' : pc < 5 ? 'bad' : 'neu', `${n} stocks have RS 80+ and are above their 50-day; ${nh} (${fmt(pc, 0)}%) are within 5% of a 52-week high. ${pc >= 15 ? 'Plenty of breakout candidates.' : pc < 5 ? 'Breakout candidates are scarce.' : 'A moderate number of candidates.'}`]; },
+    const w = S.filter(s => s.rs != null && s.rs <= 20 && !s.a50 && !s.a200).length;
+    return [n > w ? 'good' : w > n ? 'bad' : 'neu', `${n} strong stocks (RS 80+, above the 50-day) for longs and ${w} weak ones (RS 20 or lower, below the 50 and 200-day) for shorts; ${nh} (${fmt(pc, 0)}%) are within 5% of a 52-week high. ${n > 2 * w ? 'The long side has far more candidates.' : w > 2 * n ? 'The short side has far more candidates.' : 'Candidates on both sides.'}`]; },
   rs() { const {S} = B(), n = S.filter(s => s.rs >= 80 && s.a50).length, pc = n / S.length;
-    return [pc >= 0.12 ? 'good' : pc < 0.05 ? 'bad' : 'neu', `${n} stocks have RS 80+ and sit above their 50-day: that is the shortlist for new buys.`]; },
+    const w = S.filter(s => s.rs != null && s.rs <= 20 && !s.a50).length;
+    return [pc >= 0.12 ? 'good' : pc < 0.05 ? 'bad' : 'neu', `${n} stocks have RS 80+ above their 50-day (the long shortlist); ${w} have RS 20 or lower below it (the short shortlist, see the Short setups preset).`]; },
+  shorts() { const {S, sig} = B(), w = S.filter(s => s.rs != null && s.rs <= 30 && !s.a50 && (s.dv ?? 0) >= 20 && !s.a200 && s.u200 === false), set = w.filter(s => window.BPVerdict(s).lv === 'short').length, G = sig();
+    return [G?.side === 'short' ? 'bad' : G?.side === 'both' ? 'neu' : 'good', `${w.length} weak stocks in Stage 4 downtrends, ${set} with a short entry today. Market bias: ${G?.env?.[0] ?? '–'}${G?.side === 'long' ? ', so keep shorts small' : G?.side === 'short' ? ', so this is where to press' : ', so half size'}.${G?.wash ? ' The market is washed out: wait for bounces to fail.' : ''}`]; },
   'near-highs'() { const {S, fmt} = B(), n = S.filter(s => s.d52 != null && s.d52 <= 5).length, pc = 100 * n / S.length;
-    return [pc >= 15 ? 'good' : pc < 5 ? 'bad' : 'neu', `${n} stocks (${fmt(pc, 0)}%) are within 5% of a 52-week high. ${pc >= 15 ? 'Plenty of breakout candidates.' : pc < 5 ? 'Few stocks near highs: breakouts are scarce.' : 'A moderate number of candidates.'}`]; },
+    return [pc >= 15 ? 'good' : pc < 5 ? 'bad' : 'neu', `${n} stocks (${fmt(pc, 0)}%) are within 5% of a 52-week high. ${pc >= 15 ? 'Plenty of breakout candidates for longs.' : pc < 5 ? 'Few stocks near highs: long breakouts are scarce, the short side has more to work with.' : 'A moderate number of long candidates.'}`]; },
   momentum() { const {S, fmt} = B(), n = S.filter(s => s.r20 >= 20).length, pc = 100 * n / S.length;
     return [pc >= 8 ? 'good' : pc < 2 ? 'bad' : 'neu', `${n} stocks (${fmt(pc, 1)}%) are up 20% or more in a month. ${pc >= 8 ? 'Strong momentum environment.' : pc < 2 ? 'Momentum is thin.' : 'Momentum is selective.'}`]; },
   monitor() { const M = window.BPMM; if (!M || M.r10 == null) return null; const {fmt} = B();
