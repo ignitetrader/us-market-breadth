@@ -160,6 +160,19 @@ def load_prices_yahoo(tickers: list[str], period: str = "3y", batch: int = 150) 
         wide = pd.concat(lst, axis=1) if lst else pd.DataFrame()
         wide = wide.loc[:, ~wide.columns.duplicated()].rename(columns=back).sort_index()
         out[f.lower()] = wide
+    # Yahoo sometimes returns a stray latest row (a date only a handful of tickers have). Drop trailing
+    # rows covering under half the usual number of tickers so "today" isn't a nearly empty session.
+    c = out.get("close")
+    if c is not None and len(c) > 5:
+        cov = c.notna().sum(axis=1)
+        typical = cov.iloc[-30:].median()
+        keep = len(c)
+        while keep > 1 and cov.iloc[keep - 1] < 0.5 * typical:
+            keep -= 1
+        if keep < len(c):
+            print(f"[prices] dropped {len(c) - keep} thin trailing row(s): "
+                  f"{', '.join(f'{d.date()} ({int(cov.loc[d])} tickers)' for d in c.index[keep:])}")
+            out = {k: v.iloc[:keep] if len(v) == len(c) else v.loc[v.index <= c.index[keep - 1]] for k, v in out.items()}
     return out
 
 
