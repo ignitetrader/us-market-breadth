@@ -675,6 +675,22 @@ def main() -> None:
     })
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
+    bad = []
+
+    def clean(o, path="data"):
+        """Replace NaN/inf (not valid JSON) with null so one bad value can't block the whole update."""
+        if isinstance(o, dict):
+            return {k: clean(v, f"{path}.{k}") for k, v in o.items()}
+        if isinstance(o, (list, tuple)):
+            return [clean(v, path) for v in o]
+        if isinstance(o, (float, np.floating)) and not math.isfinite(float(o)):
+            if len(bad) < 5:
+                bad.append(path)
+            return None
+        return o
+    data = clean(data)
+    if bad:
+        print(f"[json] replaced non-finite values with null, e.g. {', '.join(sorted(set(bad)))}")
     out.write_text(json.dumps(data, separators=(",", ":"), allow_nan=False,
                               default=lambda o: None))
     print(f"[done] {out}  stocks={data['universe']} history={len(data['history'])} "
