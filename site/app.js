@@ -112,6 +112,65 @@ function setRange(n) {
   charts.forEach(f => f());
 }
 
+/* ---------- Weinstein stage analysis: market split, history, sectors ---------- */
+const STG = [[1, 'S1', 'Basing', '#8a8f98'], [2, 'S2', 'Advancing', '#4f7cf7'], [3, 'S3', 'Topping', '#d4a514'], [4, 'S4', 'Declining', '#e23a93']];
+const stgHealth = p => p[2] >= 50 ? ['Strong', 'pos'] : p[2] > p[4] ? ['Healthy', 'pos'] : p[4] < 50 ? ['Mixed', ''] : p[4] < 66 ? ['Weak', 'neg'] : ['Bearish', 'neg'];
+let stgSort = 4, stgDir = 1, stgRng = +store.get('stg.rng', '252'), stgOn = store.get('stg.on', [1, 2, 3, 4]), stgPool = [], stgL = null, stgName = 'All stocks';
+function stages(pool, Lc, name) {
+  const box = $('#stg'); if (!box) return;
+  if (pool) { stgPool = pool; stgL = Lc; stgName = name; }
+  const st = stgPool.filter(s => s.stg), tot = st.length;
+  const cnt = {1: 0, 2: 0, 3: 0, 4: 0};
+  if (tot) st.forEach(s => cnt[s.stg]++);
+  else { const L = stgL ?? H.at(-1) ?? {}; for (const k of [1, 2, 3, 4]) cnt[k] = L['s' + k] ?? 0; }
+  const all = cnt[1] + cnt[2] + cnt[3] + cnt[4];
+  if (!all) { box.innerHTML = '<div class="empty">Stage data appears after the next data update.</div>'; return; }
+  const P = {}; for (const k of [1, 2, 3, 4]) P[k] = 100 * cnt[k] / all;
+  const [hl, hc] = stgHealth(P);
+  $('#stg-h').innerHTML = `Stage analysis <small class="note">· ${esc(stgName)} · ${all.toLocaleString()} stocks · market health <b class="${hc}">${hl}</b></small>`;
+  $('#stg-bar').innerHTML = STG.map(([k, , n, c]) => `<i style="width:${P[k]}%;background:${c}" title="${n}: ${fmt(P[k], 0)}%"></i>`).join('');
+  $('#stg-leg').innerHTML = STG.map(([k, l, n, c]) => `<div><b><i style="background:${c}"></i>${l} <small>${n}</small></b><span>${cnt[k].toLocaleString()} · ${fmt(P[k], 0)}%</span></div>`).join('');
+  $('#stg-tog').innerHTML = STG.map(([k, l, , c]) => `<button type="button" data-k="${k}" aria-pressed="${stgOn.includes(k)}"><i style="background:${c}"></i>${l}</button>`).join('');
+  $$('#stg-tog button').forEach(b => b.onclick = () => { const k = +b.dataset.k; stgOn = stgOn.includes(k) ? stgOn.filter(x => x !== k) : [...stgOn, k].sort(); store.set('stg.on', stgOn); stages(); });
+  $$('#stg-rng button').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.n === stgRng); b.onclick = () => { stgRng = +b.dataset.n; store.set('stg.rng', stgRng); stages(); }; });
+  drawStgFig();
+  if (!tot) { $('#stg-tbl').innerHTML = '<tbody><tr><td class="note">The sector table appears after the next data update.</td></tr></tbody>'; return; }
+  const secs = Object.entries(st.reduce((a, s) => ((a[s.sec] ??= []).push(s), a), {})).map(([k, a]) => {
+    const c = {1: 0, 2: 0, 3: 0, 4: 0}; a.forEach(s => c[s.stg]++); const p = {}; for (const j of [1, 2, 3, 4]) p[j] = 100 * c[j] / a.length; return {k, n: a.length, p};
+  }).sort((a, b) => (stgSort === 'k' ? stgDir * a.k.localeCompare(b.k) : stgDir * (a.p[stgSort] - b.p[stgSort])) || b.n - a.n);
+  const maxIn = k => Math.max(...secs.map(x => x.p[k]));
+  const th = (k, l) => `<th class="${k === 'k' ? '' : 'num'}" data-sk="${k}">${l}${stgSort === k ? (stgDir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+  $('#stg-tbl').innerHTML = `<thead><tr>${th('k', 'Sector')}<th style="cursor:default">Distribution</th>${STG.map(([k, l]) => th(k, l)).join('')}<th style="cursor:default">Health</th></tr></thead><tbody>` +
+    secs.map(x => { const [h, c] = stgHealth(x.p); return `<tr><td><b>${esc(x.k)}</b> <small class="note">(${x.n})</small></td><td class="stg-dist"><div class="stg-bar sm">${STG.map(([k, , , col]) => `<i style="width:${x.p[k]}%;background:${col}"></i>`).join('')}</div></td>` +
+      STG.map(([k, , , col]) => `<td class="num"${(k === 2 && x.p[2] === maxIn(2)) || (k === 4 && x.p[4] >= 50) ? ` style="color:${col};font-weight:600"` : ''}>${fmt(x.p[k], 0)}%</td>`).join('') + `<td class="${c}"><b>${h}</b></td></tr>`; }).join('') + '</tbody>';
+  $$('#stg-tbl th[data-sk]').forEach(t => t.onclick = () => { const k = t.dataset.sk === "k" ? "k" : +t.dataset.sk; if (stgSort === k) stgDir = -stgDir; else { stgSort = k; stgDir = k === 'k' ? 1 : -1; } stages(); });
+}
+let stgDraw = null;
+function drawStgFig() {
+  const box = $('#stg-fig'); if (!box) return;
+  const first = !stgDraw;
+  stgDraw = () => {
+    const svg = $('svg', box), tip = $('.tip', box), W = box.clientWidth, Hh = box.clientHeight; if (!W) return;
+    const rr = H.filter(r => r.s1 != null).slice(-stgRng); if (rr.length < 2) { svg.innerHTML = ''; return; }
+    const m = {l: 40, r: 8, t: 8, b: 22}, iw = W - m.l - m.r, ih = Hh - m.t - m.b;
+    const pct = (r, k) => { const t = r.s1 + r.s2 + r.s3 + r.s4; return t ? 100 * r['s' + k] / t : 0; };
+    const x = i => m.l + iw * i / (rr.length - 1), y = v => m.t + ih - v / 100 * ih;
+    let g = '';
+    for (const t of [0, 25, 50, 75, 100]) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end">${t}%</text>`;
+    let lastX = -99, lastLbl = '';
+    rr.forEach((r, i) => { const dd = parseD(r.d), lbl = rr.length > 400 ? String(dd.getFullYear()) : dd.toLocaleDateString('en-US', {month: 'short'}); if (lbl !== lastLbl && x(i) - lastX > 50) { g += `<text x="${x(i)}" y="${Hh - 5}">${lbl}</text>`; lastX = x(i); } lastLbl = lbl; });
+    for (const [k, , , c] of STG) if (stgOn.includes(k)) g += `<path d="${rr.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(pct(r, k)).toFixed(1)}`).join('')}" fill="none" stroke="${c}" stroke-width="1.8"/>`;
+    g += `<line class="cur" y1="${m.t}" y2="${m.t + ih}" stroke="var(--ink)" style="display:none"/>`;
+    svg.innerHTML = g;
+    svg.onpointermove = e => { const rc = svg.getBoundingClientRect(), i = Math.round((e.clientX - rc.left - m.l) / iw * (rr.length - 1)); if (i < 0 || i >= rr.length) return; const cu = $('.cur', svg); cu.setAttribute('x1', x(i)); cu.setAttribute('x2', x(i)); cu.style.display = '';
+      tip.style.display = 'block'; tip.style.left = Math.min(Math.max(x(i), 90), W - 90) + 'px'; tip.style.top = (e.clientY - rc.top) + 'px';
+      tip.innerHTML = `${esc(dShort(rr[i].d))} ${parseD(rr[i].d).getFullYear()}<br>` + STG.map(([k, l, n, c]) => `<span style="color:${c}">●</span> ${l} ${n}: <b>${fmt(pct(rr[i], k), 0)}%</b> (${rr[i]['s' + k]})`).join('<br>'); };
+    svg.onpointerleave = () => { tip.style.display = 'none'; const cu = $('.cur', svg); if (cu) cu.style.display = 'none'; };
+  };
+  if (first) new ResizeObserver(() => stgDraw()).observe(box);
+  stgDraw();
+}
+
 /* ---------- market breadth today (index cards, breadth and momentum bars) ---------- */
 let bxSel = store.get('bx.sel', 'all');
 function breadthToday() {
@@ -141,13 +200,11 @@ function breadthToday() {
       <div class="bx-sub"><span>${u.toLocaleString()} ${lu}</span><span>${d.toLocaleString()} ${ld}</span></div></div>`;
   };
   const st = [L.s1, L.s2, L.s3, L.s4], tot = st.reduce((x, y) => x + (y ?? 0), 0);
-  const stages = st.some(v => v == null) || !tot ? `<div class="bx-row"><div class="bx-top"><b>Stage Analysis</b><span class="bx-na">updates with the next data refresh</span></div></div>` :
-    `<div class="bx-row"><div class="bx-top"><b>Stage Analysis</b></div>
-      <div class="bx-stk">${st.map((v, i) => `<i class="bx-s${i + 1}" style="width:${100 * v / tot}%" title="Stage ${i + 1}: ${v}"></i>`).join('')}</div>
-      <div class="bx-leg">${st.map((v, i) => `<div><span><i class="bx-s${i + 1}"></i>Stage ${i + 1}</span><em>${v.toLocaleString()} · ${Math.round(100 * v / tot)}%</em></div>`).join('')}</div></div>`;
-  $('#bx-mkt').innerHTML = bar('New Highs vs New Lows', L.nh52, L.nl52, 'Highs', 'Lows') + bar('Advance vs Decline', L.adv, L.dec, 'Advance', 'Decline') + stages;
+  $('#bx-mkt').innerHTML = bar('New Highs vs New Lows', L.nh52, L.nl52, 'Highs', 'Lows') + bar('Advance vs Decline', L.adv, L.dec, 'Advance', 'Decline');
   $('#bx-mom').innerHTML = bar('Up from Open vs Down from Open', L.uo, L.do, 'Up', 'Down') + bar('Up on Volume vs Down on Volume', L.uv, L.dv, 'Up', 'Down') + bar('Up 4% vs Down 4%', L.u4a, L.d4a, 'Up', 'Down');
   const ap = Math.round(100 * L.adv / Math.max(1, L.adv + L.dec));
+  const letter = {spx: 's', ndx: 'n', rut: 'r'}[bxSel];
+  stages(bxSel === 'all' ? S : S.filter(s => s.ix?.includes(letter)), L, NAMES[bxSel]);
   $('#bx-title').textContent = `${bxSel === 'all' ? '' : NAMES[bxSel] + ': '}${ap}% of stocks are up today${L.s2 != null && tot ? `; ${Math.round(100 * L.s2 / tot)}% are in a Stage 2 uptrend` : ''}`;
 }
 

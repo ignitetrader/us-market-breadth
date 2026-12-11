@@ -147,8 +147,18 @@
       <div><h3 class="bxh">Market Breadth</h3><div class="bx-card" id="bx-mkt"></div></div>
       <div><h3 class="bxh">Momentum Breadth</h3><div class="bx-card" id="bx-mom"></div></div>
     </div>
+    <h3 class="bxh" id="stg-h">Stage analysis</h3>
+    <div class="stg" id="stg">
+      <div class="stg-bar" id="stg-bar"></div>
+      <div class="stg-leg" id="stg-leg"></div>
+      <div class="stg-ctl"><span class="note">% of all stocks in each stage (click to show or hide)</span><div class="stg-tog" id="stg-tog"></div><div class="seg" id="stg-rng" role="group" aria-label="Range"><button data-n="63" aria-pressed="false">3M</button><button data-n="126" aria-pressed="false">6M</button><button data-n="252" aria-pressed="true">1Y</button><button data-n="9999" aria-pressed="false">All</button></div></div>
+      <div class="fig stg-fig" id="stg-fig"><svg></svg><div class="tip"></div></div>
+      <div class="scroll"><table class="stg-tbl" id="stg-tbl"></table></div>
+    </div>
     <details class="how"><summary>How to read this</summary><ul>
       <li><b>Index cards:</b> the S&amp;P 500, Nasdaq 100 and Russell 2000 index levels. Click one to show breadth for that index's own stocks (members from State Street SPY, Wikipedia and iShares IWM holdings); click it again for all stocks. The Russell 2000 view includes its small caps below $1B, which the rest of the site leaves out.</li>
+      <li><b>Stage analysis</b> (Stan Weinstein): every stock sits in one of four stages, based on its 30-week (150-day) average and whether that average has risen over the past 4 weeks. <b>S1 basing</b>: above a still-falling average, trying to turn up. <b>S2 advancing</b>: above a rising average, the only stage to buy. <b>S3 topping</b>: below an average that is still rising, the trend is tiring. <b>S4 declining</b>: below a falling average, avoid longs. Healthy markets have more stocks in S2 than S4.</li>
+      <li><b>Sector stage table:</b> click a column to sort. Health: <b>Strong</b> = half or more in S2; <b>Healthy</b> = more in S2 than S4; <b>Mixed</b> = less than half in S4; <b>Weak</b> = 50 to 65% in S4; <b>Bearish</b> = 66% or more in S4. The split and table follow the index card you pick above; the chart is always all stocks.</li>
       <li><b>Each bar</b> shows the bullish side's share. Above 50% (green) more stocks are on the bullish side; below 50% (pink) more are on the bearish side.</li>
       <li><b>New highs vs new lows:</b> stocks trading at a 52-week high against those at a 52-week low today. Healthy uptrends keep highs well ahead of lows.</li>
       <li><b>Advance vs decline:</b> stocks up against stocks down from yesterday's close.</li>

@@ -518,6 +518,10 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     dv20 = (close * vol).iloc[-20:].mean()
     dv10 = (close * vol).iloc[-10:].mean()
     a20s = last > close.iloc[-20:].mean()
+    # Weinstein stage per stock (same rule as the history counts): 150-day average and its 20-day slope
+    m150 = close.rolling(150, min_periods=150).mean()
+    m150_up = m150.iloc[-1] > m150.iloc[-21]
+    stage = pd.Series(np.where(last > m150.iloc[-1], np.where(m150_up, 2, 1), np.where(m150_up, 3, 4)), index=close.columns).where(m150.iloc[-1].notna())
     import views
     setup = views.setups(close, high, low)
     # trade-plan levels (only stored for candidates, to keep the file small)
@@ -571,6 +575,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             "a50": bool(last[t] > ma50[t]), "a200": bool(last[t] > ma200[t]),
             "adr": r2(adr[t]), "rv": r2(vtd[t]), "x50": r2(ext50[t]), "u200": bool(up200[t]) if pd.notna(m200.iloc[-21][t]) else None,
             "vars": None if pd.isna(vars_[t]) else int(vars_[t]),
+            "stg": None if pd.isna(stage[t]) else int(stage[t]),
         })
         if t in bursts:
             stocks[-1]["mb"] = bursts[t]
@@ -637,6 +642,12 @@ def main() -> None:
                 px = {k: pd.concat([px[k], xp[k]], axis=1) if k in xp and not xp[k].empty else px[k] for k in px}
         data["bx"] = {k: members.index_counts(px, v) for k, v in mem.items()}
         data["bxSrc"] = msrc
+        letter = {"spx": "s", "ndx": "n", "rut": "r"}
+        sets = {k: set(v) for k, v in mem.items()}
+        for st in data["stocks"]:
+            ix = "".join(letter[k] for k in ("spx", "ndx", "rut") if k in sets and st["t"] in sets[k])
+            if ix:
+                st["ix"] = ix
     except Exception as exc:  # noqa: BLE001
         print(f"[members] failed: {exc}")
         data["bx"], data["bxSrc"] = {}, {}

@@ -104,7 +104,7 @@ GitHub's own schedule is best-effort and on some repos never fires. A free outsi
 | Verdict | Nine rule-based checks (score, % above 200d, McClellan, 52w highs vs lows, S&P 500 trend, equal-weight vs cap-weight, distribution days, VIX, 10-day momentum-burst ratio) scored green/grey/red and averaged into Favourable / Selective / Defensive, which sets the suggested exposure |
 | Market Monitor | Stockbee-style: stocks up/down 4%+ on higher volume each day, 5- and 10-day up/down ratios (above 2 = breakouts working, below 0.5 = breakdowns working), up/down 25% in a quarter and a month, up/down 50% in a month, up/down 13% in 34 days, % above the 40-day average |
 | Momentum burst | Close up (down) 4%+ on higher volume than the day before, 100k+ shares, closing in the top (bottom) 30% of the range; scored on 2LYNCH proxies (not up 2 days, linear move or flat base, young move, prior day down or narrow, tight base on drying volume, close near the high); TI65 = 7-day / 65-day average price |
-| Stage analysis | 30-week (150-day) average and its 20-day slope: 1 = above a falling average, 2 = above a rising one, 3 = below a rising one, 4 = below a falling one |
+| Stage analysis | 30-week (150-day) average and its 20-day slope: 1 = above a falling average, 2 = above a rising one, 3 = below a rising one, 4 = below a falling one. Shown under Market breadth as a split bar, a history chart (% of stocks per stage) and a sortable sector table with a health label; each stock carries `stg` (1–4) and `ix` (index membership: s/n/r) |
 | Up from open | Close (or latest price) above today's open |
 | Up on volume | Up on the day with volume at least 2x the 50-day average (and 100k+ shares) |
 | A/D line | Cumulative sum of advancers minus decliners |
