@@ -181,7 +181,7 @@ site/data/us.json           generated data (demo data until the job runs)
 
 ## AI theme
 
-Page under *Where the money is* (`site/ai.js`). A hand-picked list of AI-linked stocks split into five layers (chips, networking & hardware, power & data centres, platforms & cloud, AI software), whatever their industry group. Each layer shows its rotation quadrant, 1M and 3M return vs the median stock, share above the 50-day, median RS, setup counts and its stocks. Edit `LAYERS` in `ai.js` to change the list. CSV and TradingView downloads.
+Page under *Where the money is* (`site/ai.js`). A hand-picked list of about 150 AI-linked stocks split into six layers (chips, networking & hardware, power & data centres, AI labs & platforms, AI software, robotics & devices), whatever their industry group. Each layer shows its rotation quadrant, 1M and 3M return vs the median stock, share above the 50-day, median RS, setup counts and its stocks. Edit `LAYERS` in `ai.js` to change the list; the data job reads the same list and always keeps those tickers (past the $1B cap and liquidity filters), logging any it cannot find as `[ai-watch]`. Chips flag earnings within 2 weeks (orange dot) and IPOs under 3 months. CSV and TradingView downloads.
 
 ## Rising and falling themes
 

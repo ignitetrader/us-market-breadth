@@ -58,6 +58,17 @@ WIN_1M, WIN_3M, WIN_6M, WIN_52W = 21, 63, 126, 252
 # --------------------------------------------------------------------------
 # Universe
 # --------------------------------------------------------------------------
+def watch_tickers() -> set[str]:
+    """Tickers on the site's hand-picked AI theme list (site/ai.js): always kept in the universe
+    and past the liquidity filter, so the AI page never silently drops a name."""
+    import re
+    try:
+        txt = (Path(__file__).resolve().parent.parent / "site" / "ai.js").read_text()
+        return {t for grp in re.findall(r"t: '([A-Z .]+)'", txt) for t in grp.split()}
+    except Exception:  # noqa: BLE001
+        return set()
+
+
 BAD_NAME = r"Warrant|Preferred|Depositary Shares? Representing|\bUnits?\b|\bRights?\b|\bNotes? due\b|Debentures|Acquisition Corp"
 
 
@@ -74,7 +85,8 @@ def load_universe_nasdaq(min_cap: float) -> pd.DataFrame:
     df["px"] = pd.to_numeric(df["lastsale"].astype(str).str.replace("$", "").str.replace(",", ""), errors="coerce")
     yr = pd.to_numeric(df.get("ipoyear", pd.Series(index=df.index, dtype=str)), errors="coerce")
     recent_ipo = (df["cap"] == 0) & (yr >= dt.date.today().year - 1)   # new listings often have no market cap yet
-    df = df[((df["cap"] >= min_cap) | recent_ipo) & (df["px"] >= 3)
+    watch = df["symbol"].astype(str).str.strip().isin(watch_tickers())
+    df = df[(((df["cap"] >= min_cap) | recent_ipo) & (df["px"] >= 3) | watch)
             & ~df["symbol"].astype(str).str.contains(r"[\^ ]")
             & ~df["name"].astype(str).str.contains(BAD_NAME, case=False, regex=True)]
     uni = pd.DataFrame({
@@ -537,6 +549,12 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     # liquidity filter on latest median dollar volume
     dvol = (close * vol).rolling(50, min_periods=3).median().iloc[-1]   # min 3 days so new IPOs count
     liquid = dvol[dvol >= MIN_DOLLAR_VOL].index
+    wt = watch_tickers()
+    liquid = liquid.union(pd.Index([t for t in wt if t in dvol.index and pd.notna(dvol[t])]))
+    if wt:
+        miss_u = sorted(t for t in wt if t not in set(uni.ticker))
+        miss_p = sorted(t for t in wt if t in set(uni.ticker) and (t not in close.columns or close[t].notna().sum() == 0))
+        print(f"[ai-watch] {len(wt)} tickers; not in the Nasdaq universe: {miss_u or 'none'}; no prices: {miss_p or 'none'}")
     if len(liquid) < 50:                       # keep something usable on tiny universes
         liquid = dvol.dropna().index
     close, high, low, vol, opn = close[liquid], high[liquid], low[liquid], vol[liquid], opn[liquid]
