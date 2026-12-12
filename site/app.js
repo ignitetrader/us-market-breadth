@@ -205,12 +205,9 @@ function breadthToday() {
   const MK = D.mkts ?? [], MKC = {VIX: '#16a34a', SPY: '#111827', QQQ: '#1d4ed8', IWM: '#0ea5e9', KOSPI: '#0f766e', BTCUSD: '#f7931a', GOLD: '#c9a227', SILVER: '#9ca3af', OILUSD: '#1f2937'};
   if ($('#mk-cards')) $('#mk-cards').innerHTML = MK.length ? MK.map(m => {
     const up = (m.c1 ?? 0) >= 0, c = up ? 'bx-up' : 'bx-dn', dp = m.last >= 1000 ? 0 : 2;
-    const sp = m.spark ?? [], lo = Math.min(...sp), hi = Math.max(...sp), W = 120, Hh = 28;
-    const pts = sp.map((v, i) => `${(i * W / Math.max(1, sp.length - 1)).toFixed(1)},${(Hh - 2 - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * (Hh - 4)).toFixed(1)}`).join(' ');
     return `<div class="mk-c" title="${esc(m.name)}${m.at ? ' · ' + m.at : ''}"><div class="mk-h"><i style="background:${MKC[m.lab] ?? 'var(--neu-d)'}">${esc(m.lab[0])}</i><b>${esc(m.lab)}</b></div>` +
       `<div class="mk-px">${m.last.toLocaleString('en-US', {minimumFractionDigits: dp, maximumFractionDigits: dp})}</div>` +
-      `<div class="bx-ch ${c}"><span>${(m.ch >= 0 ? '+' : '') + m.ch.toLocaleString('en-US', {minimumFractionDigits: dp, maximumFractionDigits: dp})}</span><span>${(up ? '+' : '') + m.c1.toFixed(2)}%</span></div>` +
-      `<svg class="mk-sp" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(${up ? '--bxu' : '--bxd'})" stroke-width="1.6"/></svg></div>`;
+      `<div class="bx-ch ${c}"><span>${(m.ch >= 0 ? '+' : '') + m.ch.toLocaleString('en-US', {minimumFractionDigits: dp, maximumFractionDigits: dp})}</span><span>${(up ? '+' : '') + m.c1.toFixed(2)}%</span></div></div>`;
   }).join('') : '<div class="empty">Market cards appear after the next data run.</div>';
   // Market breadth keeps a small switch to show breadth for one index's stocks
   $('#bx-idx').innerHTML = `<div class="seg" role="group" aria-label="Breadth for">${['all', ...cards.map(c => c[0])].map(k => `<button type="button" data-k="${k}" aria-pressed="${bxSel === k}"${k === 'all' || BX[k] ? '' : ' disabled'}>${NAMES[k]}</button>`).join('')}</div>`;
