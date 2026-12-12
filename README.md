@@ -195,12 +195,3 @@ Page under *Where the money is*. The idea: the money is made when an industry gr
 ## Decision workflow
 
 `site/flow.js` renders the **Decision workflow** section (Today group): market bias → confirm with breadth → where the money flows → a long path and a short path (groups, setups, plan; the path against the bias is dimmed) → risk check (events, earnings) → execute and journal. Every step shows today's live answer and links to its section. The ETFs page opens with a **long / short board**: the 7 strongest and 7 weakest theme funds (ranked by `etfThemes`), each with its best holdings above the 50-day (long) or weakest below it (short), then a compact table with a Rotation label per fund.
-
-## Entry quality: readiness, trend template, base checks, Ready tomorrow
-
-- **Data job** adds per stock: `tt`/`ttm` (Minervini trend template, 8 checks, count and bitmask), `bd`/`rw` (sessions since a big down day or big rejection wick on 1.5x volume within 15 sessions; market-wide selloff days ignored; cleared once the level is reclaimed), `vc` (10-day vs 50-day volume), `t10` (10-day range %), `rp` (position in the 3-month range), `nb` (base count since the last close under the 200-day), `m10`/`m20`.
-- **Entry readiness (0–100)** in `ideas.js` (`BPReady`): tightness 25%, volume dry-up 20%, distance from the 50-day 20%, risk to stop 20%, range position 15%. Tags: Ready, Forming, Not ready, Extended (wait), Selling in base. Long chip lists (group board, money-flow names, ETF board, themes) sort by readiness; extended names get a dashed red outline.
-- **Buy setup** now also needs trend template 7/8+ and a clean base.
-- **Ready tomorrow** page (Today group, `ready.js`): longs and shorts with entry, stop, risk, 2R/3R targets and shares from the Position sizer; Almost ready; Held up best (RS 80+, within 10% of the high, read against SPY's drawdown).
-- **Breadth extremes** on the Verdict page: 4.5% movers and % above the 20/50-day against their one-year percentiles.
-- **Journal**: a Manage column for open trades (current R, trailing stop on the 20-day or 10-day when extended, partial-profit flags, late-base warning).

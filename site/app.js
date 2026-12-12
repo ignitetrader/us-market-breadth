@@ -467,8 +467,8 @@ function etfMap() {
   const long = [...g].sort((a, b) => a.rank - b.rank).slice(0, 7), short = [...g].sort((a, b) => b.rank - a.rank).slice(0, 7);
   const score = x => Math.round(100 * (n - x.rank) / Math.max(1, n - 1));
   const pick = (x, sh) => (HF[x.sym] ?? []).map(([t]) => byT.get(t)).filter(s => s && s.rs != null && (sh ? !s.a50 : s.a50))
-    .sort((p, q) => sh ? p.rs - q.rs : (window.BPReady(q).score - window.BPReady(p).score) || q.rs - p.rs).slice(0, 5);
-  const chip = (s, sh) => { const X = sh ? {cls: '', txt: ''} : window.BPChipX(s); return `<a class="chip ${sh ? 'sh' : (s.rs >= 80 ? 'h6' : 'h3')}${X.cls}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs} · 1M ${sgn(s.r20)}%${esc(X.txt)}">${esc(s.t)}<span class="r">${s.rs}</span></a>`; };
+    .sort((p, q) => sh ? p.rs - q.rs : q.rs - p.rs).slice(0, 5);
+  const chip = (s, sh) => `<a class="chip ${sh ? 'sh' : (s.rs >= 80 ? 'h6' : 'h3')}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs} · 1M ${sgn(s.r20)}%">${esc(s.t)}<span class="r">${s.rs}</span></a>`;
   const mv = x => x.prev == null ? '' : x.prev === x.rank ? '<small class="note">=</small>' : `<small class="${x.prev > x.rank ? 'pos' : 'neg'}">${x.prev > x.rank ? '▲' : '▼'} ${Math.abs(x.prev - x.rank)}</small>`;
   const card = (x, sh) => { const p = pick(x, sh);
     return `<li><div class="lsg-top"><span class="rk">${x.rank}</span><b><a href="${tv(x.sym)}" target="_blank" rel="noopener">${esc(x.sym)}</a> <span class="note" style="font-weight:400">${esc(x.name)}</span></b>${mv(x)}<span class="lsg-m">${x.a50?.[1] == null ? 'holdings mostly outside the US (ranked on the fund price)' : `${x.n} US holdings · ${fmt(x.a50[1], 0)}% above 50-day`} · 1M <span class="${pctCls(x.r20?.[1])}">${sgn(x.r20?.[1])}%</span>${x.rs?.[1] == null ? '' : ` · median RS ${fmt(x.rs[1], 0)}`}</span><span class="lsg-sc" title="Rank among ${n} theme funds"><i style="width:${score(x)}%;background:${sh ? 'var(--dn)' : 'var(--up)'}"></i></span></div>` +
@@ -751,8 +751,8 @@ load().then(data => {
     return true;
   };
   for (const v of ['rot', 'hist']) { try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } }
-  try { window.BPClean?.(); window.BPJournal?.(); window.BPEdu?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPGrades?.(); shortList(); window.BPMoney?.(); window.BPThemes?.(); window.BPAI?.(); window.BPReadyList?.(); window.BPExtremes?.(); window.BPDecide?.(); window.BPFlow?.(); window.BPHeavy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
-  ['#sz-acct', '#sz-cap', '#sz-risk'].forEach(q => $(q).addEventListener('change', () => { try { window.BPIdeas?.(); window.BPReadyList?.(); } catch (e) { console.error(e); } }));
+  try { window.BPClean?.(); window.BPJournal?.(); window.BPEdu?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPGrades?.(); shortList(); window.BPMoney?.(); window.BPThemes?.(); window.BPAI?.(); window.BPDecide?.(); window.BPFlow?.(); window.BPHeavy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
+  ['#sz-acct', '#sz-cap'].forEach(q => $(q).addEventListener('change', () => { try { window.BPIdeas?.(); } catch (e) { console.error(e); } }));
   BP.setView = setView; BP.goTo = goTo;
   $$('#viewsw button').forEach(b => b.onclick = () => setView(b.dataset.view));
   document.addEventListener('click', e => {

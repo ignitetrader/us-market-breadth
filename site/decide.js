@@ -129,9 +129,6 @@ const T = {
     const txt = `Leader: ${l.g} (#${l.now}, ${l.hold.toLowerCase()}). ${b ? `Riser to watch: ${b.g} (${b.ago} → ${b.now}, ${b.steam.toLowerCase()})` : 'No group is rising from the middle'}.${sl ? ` Slipping: ${sl.g} (${sl.ago} → ${sl.now}).` : ''}`;
     return [b ? 'good' : 'neu', txt, [['Leader: ', l.g, 'neu'], ...(b ? [['Riser to watch: ', b.g, 'good']] : []), ...(sl ? [['Slipping: ', sl.g, 'bad']] : [])]]; },
   ai() { return themeTake('ai'); },
-  ready() { const R = window.BPReadySum; if (!R) return null;
-    const txt = `${R.nl} long${R.nl === 1 ? '' : 's'} ready${R.top.length ? ` (${R.top.join(', ')})` : ''} and ${R.ns} short${R.ns === 1 ? '' : 's'}${R.sh.length ? ` (${R.sh.join(', ')})` : ''}; ${R.nf} more almost ready.`;
-    return [R.nl > R.ns ? 'good' : R.ns > R.nl ? 'bad' : 'neu', txt]; },
   food() { return themeTake('food'); },
   leaders() { const {D} = B(), g = D.rotation?.groups ?? []; if (!g.length) return null;
     const w = g.filter(x => x.n >= 4).slice(-3).reverse();

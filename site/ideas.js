@@ -64,33 +64,6 @@ let M1 = null, M1S = null;
 const m1Pct = s => { const {S} = B(); if (M1S !== S) { M1S = S; M1 = new Map(); const a = S.filter(x => x.r20 != null).sort((x, y) => x.r20 - y.r20);
   a.forEach((x, i) => M1.set(x.t, Math.round(1 + 98 * i / Math.max(1, a.length - 1)))); } return M1.get(s.t); };
 window.BPM1 = m1Pct;
-
-/* ---------- entry quality ---------- */
-// Minervini trend template (8 checks, from the data job's bitmask)
-const TT = ['above the 150 and 200-day', '150-day above the 200-day', '200-day rising for a month', '50-day above the 150 and 200-day',
-  'above the 50-day', '30%+ above the 52-week low', 'within 25% of the 52-week high', 'RS 70+'];
-window.BPTT = s => s.tt == null ? null : {n: s.tt, fails: TT.filter((_, i) => !(s.ttm & (1 << i)))};
-// base quality: a big down day (5%+ or 2x its normal range) or a big rejection wick on 1.5x volume in the last 10 sessions,
-// not on a market-wide selloff and not yet reclaimed = wait
-const baseFlag = s => { const b = s.bd != null && s.bd < 10, w = s.rw != null && s.rw < 10; if (!b && !w) return null;
-  const d = Math.min(b ? s.bd : 99, w ? s.rw : 99); return {d, why: `${b ? 'a big down day' : 'a big rejection wick'} on heavy volume, not yet reclaimed, ${d === 0 ? 'today' : `${d} session${d > 1 ? 's' : ''} ago`}: wait ${10 - d} more session${10 - d === 1 ? '' : 's'}`}; };
-window.BPBaseFlag = baseFlag;
-/* Entry readiness 0-100 for a long: tight 10-day range, volume drying up, close to the 50-day (not stretched),
-   small risk to the stop, and sitting in the upper part of its 3-month range. */
-const lin = (v, good, bad) => v == null || isNaN(v) ? 50 : Math.max(0, Math.min(100, 100 * (bad - v) / (bad - good)));
-window.BPReady = s => {
-  const x = s.x50, pl = s.pl ? plan(s) : null;
-  const tight = lin(s.t10, 6, 20), vol = lin(s.vc, 0.6, 1.3);
-  const ext = x == null ? 50 : x < 0 ? lin(-x, 0, 1.5) : x <= 2 ? 100 : lin(x, 2, 5);
-  const rk = pl ? pl.risk : s.t10, risk = lin(rk, 4, 10), pos = s.rp == null ? 50 : Math.max(0, Math.min(100, 100 * (s.rp - 40) / 45));
-  let score = Math.round(0.25 * tight + 0.2 * vol + 0.2 * ext + 0.2 * risk + 0.15 * pos);
-  const bf = baseFlag(s); if (bf) score = Math.min(score, 40);
-  const tag = !s.a50 ? ['Below 50-day', 'bad'] : x != null && x > 4 ? ['Extended, wait', 'ext'] : bf ? ['Selling in base', 'bad'] : score >= 70 ? ['Ready', 'good'] : score >= 50 ? ['Forming', 'neu'] : ['Not ready', 'neu'];
-  return {score, tag: tag[0], lv: tag[1], ext: tag[1] === 'ext', risk: rk, pl};
-};
-// shared helpers for chip lists: extra chip class and hover text
-window.BPChipX = s => { const r = window.BPReady(s), t = window.BPTT(s);
-  return {cls: r.ext ? ' ext' : '', txt: ` · ${r.tag} (readiness ${r.score})${t ? ` · template ${t.n}/8` : ''}`, r}; };
 const sizeTxt = m => m >= 1 ? '' : m >= 0.5 ? ', half size' : ', small';
 window.BPVerdict = s => {
   const {D, fmt, dWk, sig} = B(), G = sig() ?? {lm: 0.5, sm: 0.5};
@@ -115,9 +88,6 @@ window.BPVerdict = s => {
   if (earn) return {lv: 'neu', v: 'Wait', why: `earnings ${dWk(s.e)}`};
   if (s.x50 != null && s.x50 > 4) return {lv: 'neu', v: 'Wait', why: `stretched ${fmt(s.x50, 1)} ATR above its 50-day: buy a pullback, don't chase`};
   if (!s.a50) return {lv: 'neu', v: 'Wait', why: 'pulling back below its 50-day'};
-  const bf = baseFlag(s), T = window.BPTT(s);
-  if (rs >= 70 && pl && bf) return {lv: 'neu', v: 'Wait', why: `setup, but ${bf.why}`};
-  if (rs >= 70 && pl && T && T.n < 7) return {lv: 'neu', v: 'Wait', why: `setup, but trend template ${T.n}/8 (fails: ${T.fails.join(', ')})`};
   if (rs >= 70 && pl && gr <= n / 2) return {lv: 'good', v: 'Buy setup' + sizeTxt(G.lm), plan: pl,
     why: `${pl.type.toLowerCase()} above ${$f(pl.entry)}, stop ${$f(pl.stop)} (${fmt(pl.risk, 1)}%)`};
   if (rs >= 70) return {lv: 'neu', v: 'Wait', why: pl ? 'setup, but its group is weak' : 'strong, no setup yet'};

@@ -80,18 +80,18 @@ function renderTheme(key) {
   if (other) q('go').onclick = () => { const f = document.getElementById(`${other[0]}-find`); if (f) f.value = find; renderTheme(other[0]); B().goTo?.(other[0]); };
   if (!best.length) { box.innerHTML = '<p class="empty">None of this watchlist is in the data file.</p>'; return; }
   const all = best.flatMap(r => r.a), tA50 = 100 * all.filter(z => z.s.a50).length / all.length, mkA50 = 100 * S.filter(s => s.a50).length / S.length;
-  const chip = ({s, v}) => `<a${s.t === find ? ` id="${key}-hit"` : ''} class="chip${s.t === find ? ' find' : ''} ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}${s.a50 && window.BPReady(s).ext ? ' ext' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · 1M ${sgn(s.r20)}% · ${esc(v.v)}: ${esc(v.why)}${s.a50 ? esc(window.BPChipX(s).txt) : ''}${s.e && s.ed != null && s.ed >= 0 ? ` · earnings ${esc(B().dShort(s.e))} (in ${s.ed} days)` : ''}${s.age < 63 ? ` · IPO, listed ${s.age} sessions ago` : ''}">${esc(s.t)}${s.age < 63 ? '<sup>IPO</sup>' : ''}<span class="r">${s.rs ?? '–'}</span>${s.ed != null && s.ed >= 0 && s.ed <= 14 ? '<span class="e"></span>' : ''}</a>`;
+  const chip = ({s, v}) => `<a${s.t === find ? ` id="${key}-hit"` : ''} class="chip${s.t === find ? ' find' : ''} ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · 1M ${sgn(s.r20)}% · ${esc(v.v)}: ${esc(v.why)}${s.e && s.ed != null && s.ed >= 0 ? ` · earnings ${esc(B().dShort(s.e))} (in ${s.ed} days)` : ''}${s.age < 63 ? ` · IPO, listed ${s.age} sessions ago` : ''}">${esc(s.t)}${s.age < 63 ? '<sup>IPO</sup>' : ''}<span class="r">${s.rs ?? '–'}</span>${s.ed != null && s.ed >= 0 && s.ed <= 14 ? '<span class="e"></span>' : ''}</a>`;
   const sortStocks = a => [...a].sort((p, q) => (q.s.rs ?? 100) - (p.s.rs ?? 100));   // new listings (no RS yet) first
   const sc = v => `<span class="ai-sc"><i style="width:${v}%;background:${v >= 60 ? 'var(--up)' : v >= 40 ? 'var(--neu-d)' : 'var(--dn)'}"></i></span><b>${v}</b>`;
   const top = best[0], bot = best.at(-1);
   const heat = v => v == null ? '' : v >= 80 ? 'h-up2' : v >= 60 ? 'h-up1' : v <= 20 ? 'h-dn2' : v <= 40 ? 'h-dn1' : '';
   const rsTable = rows => {
     const P = rsPeriods(), k = store.get('theme.rsk', 'd');
-    const list = rows.flatMap(r => r.a.map(z => { const p = P.get(z.s.t) ?? {}; return {...z, L: r.k, p, d: p.m1 != null && p.m12 != null ? p.m1 - p.m12 : null, tr: rsTrend(p), R: window.BPReady(z.s)}; })).filter(x => !inTheme || x.s.t === find);
+    const list = rows.flatMap(r => r.a.map(z => { const p = P.get(z.s.t) ?? {}; return {...z, L: r.k, p, d: p.m1 != null && p.m12 != null ? p.m1 - p.m12 : null, tr: rsTrend(p)}; })).filter(x => !inTheme || x.s.t === find);
     const vOrd = {good: 0, neu: 1, sw: 2, short: 3, bad: 4};
     const ord = {Improving: 0, 'Steady strong': 1, Mixed: 2, 'Steady weak': 3, Slipping: 4};
     const val = x => k === 't' ? x.s.t : k === 'L' ? x.L : k === 'tr' ? ord[x.tr] : k === 'd' ? -(x.d ?? -999) : k === 'vd' ? vOrd[x.v.lv] ?? 9
-      : ['rs', 'p50', 'p200'].includes(k) ? -(x.s[k] ?? -999) : k === 'd52' ? (x.s.d52 ?? 999) : k === 'tt' ? -(x.s.tt ?? -1) : k === 'rd' ? -(x.R.score) : -(x.p[k] ?? -1);
+      : ['rs', 'p50', 'p200'].includes(k) ? -(x.s[k] ?? -999) : k === 'd52' ? (x.s.d52 ?? 999) : -(x.p[k] ?? -1);
     list.sort((a, b) => { const p = val(a), q = val(b); return typeof p === 'string' ? p.localeCompare(q) : p - q; });
     // price vs a moving average: % away, green above / red below; 200-day gets its slope arrow
     const ma = (p, above, up) => p == null ? (above == null ? '–' : `<span class="${above ? 'pos' : 'neg'}">${above ? 'above' : 'below'}</span>`)
@@ -99,17 +99,15 @@ function renderTheme(key) {
     const cnt = t => list.filter(x => x.tr === t).length;
     const th = (key, lbl, num = true) => `<th class="${num ? 'num' : ''}${key === k ? ' sortcol' : ''}" data-rk="${key}" style="cursor:pointer">${lbl}</th>`;
     return `<p class="ai-rsum"><span class="th-pill good">${cnt('Improving')} improving</span><span class="th-pill good">${cnt('Steady strong')} steady strong</span><span class="th-pill neu">${cnt('Mixed')} mixed</span><span class="th-pill bad">${cnt('Steady weak')} steady weak</span><span class="th-pill bad">${cnt('Slipping')} slipping</span></p>
-      <div class="scroll ai-freeze"><table class="ai-rs" id="${key}-rs"><thead><tr>${th('t', 'Stock', false)}${th('L', 'Layer', false)}${th('m12', 'RS 12M')}${th('m6', 'RS 6M')}${th('m3', 'RS 3M')}${th('m1', 'RS 1M')}${th('d', '1M vs 12M')}${th('tr', 'Trend', false)}${th('rs', 'RS rating')}${th('p50', 'vs 50d')}${th('p200', 'vs 200d')}${th('d52', 'Off high')}${th('tt', 'Template')}${th('rd', 'Entry')}${th('vd', 'Verdict today', false)}</tr></thead><tbody>` +
+      <div class="scroll ai-freeze"><table class="ai-rs" id="${key}-rs"><thead><tr>${th('t', 'Stock', false)}${th('L', 'Layer', false)}${th('m12', 'RS 12M')}${th('m6', 'RS 6M')}${th('m3', 'RS 3M')}${th('m1', 'RS 1M')}${th('d', '1M vs 12M')}${th('tr', 'Trend', false)}${th('rs', 'RS rating')}${th('p50', 'vs 50d')}${th('p200', 'vs 200d')}${th('d52', 'Off high')}${th('vd', 'Verdict today', false)}</tr></thead><tbody>` +
       list.map(x => `<tr><td><a href="${tv(x.s.t)}" target="_blank" rel="noopener"><b>${esc(x.s.t)}</b></a>${x.s.age < 63 ? '<sup class="note"> IPO</sup>' : ''}${x.s.ed != null && x.s.ed >= 0 && x.s.ed <= 14 ? ' <b style="color:var(--acc)" title="earnings within 2 weeks">●</b>' : ''} <small class="note">${esc((x.s.n ?? '').slice(0, 16))}</small></td><td><small>${esc(x.L)}</small></td>` +
         ['m12', 'm6', 'm3', 'm1'].map(m => `<td class="num"><span class="hc ${heat(x.p[m])}">${x.p[m] ?? '–'}</span></td>`).join('') +
         `<td class="num">${x.d == null ? '–' : `<b class="${x.d > 0 ? 'pos' : x.d < 0 ? 'neg' : ''}">${x.d > 0 ? '▲' : x.d < 0 ? '▼' : ''}${Math.abs(x.d)}</b>`}</td>` +
         `<td><span class="th-pill ${TREND[x.tr][0]}" title="${esc(TREND[x.tr][1])}">${x.tr}</span></td><td class="num"><span class="hc ${heat(x.s.rs)}" title="overall RS rating (weighted 12M, recent quarter counts most): the number the verdict uses">${x.s.rs ?? '–'}</span></td>` +
         `<td class="num">${ma(x.s.p50, x.s.a50, null)}</td><td class="num">${ma(x.s.p200, x.s.a200, x.s.u200)}</td>` +
         `<td class="num">${x.s.d52 == null ? '–' : `<span class="${x.s.d52 <= 5 ? 'pos' : x.s.d52 >= 30 ? 'neg' : ''}">−${fmt(x.s.d52, 0)}%</span>`}</td>` +
-        `<td class="num">${x.s.tt == null ? '–' : `<span class="hc ${x.s.tt >= 7 ? 'h-up1' : x.s.tt <= 3 ? 'h-dn1' : ''}" title="${esc(window.BPTT(x.s).fails.length ? 'fails: ' + window.BPTT(x.s).fails.join(', ') : 'passes all 8')}">${x.s.tt}/8</span>`}</td>` +
-        `<td><span class="rd ${x.R.lv}" title="readiness ${x.R.score}/100: tight range, volume drying up, near the 50-day, small risk, upper part of its range">${esc(x.R.tag)} <small>${x.R.score}</small></span></td>` +
         `<td><span class="vt ${x.v.lv}" title="${esc(x.v.why ?? '')}">${esc(x.v.v)}</span><br><small class="note ai-why">${esc(x.v.why ?? '')}</small></td></tr>`).join('') +
-      '</tbody></table></div><p class="note">RS by period = the stock\'s 12, 6, 3 and 1-month return ranked against all US stocks (1 to 99). Reading left to right shows the path: rising numbers = improving, falling = slipping. <b>Improving</b>: 1M at least 15 above 12M and not fading this month (1M within 5 of 3M or higher). <b>Slipping</b>: the mirror. <b>Steady strong / weak</b>: 70+ / 30 or lower in every period. <b>RS rating</b>: the overall score the verdict uses, so a stock can have a top 1M RS but a weak rating. <b>vs 50d / 200d</b>: price above (+) or below (−) each average; ↗/↘ = 200-day rising or falling. <b>Off high</b>: % below the 52-week high. <b>Template</b>: Minervini trend template checks passed (hover for the ones it fails). <b>Entry</b>: entry readiness: Ready, Forming, Not ready, Extended (wait for a pullback) or Selling in base (wait 10 days). <b>Turnaround watch</b>: weak long term but strong this month and above its 50-day, so neither a short nor a buy until it clears the 200-day. Click a column to sort.</p>';
+      '</tbody></table></div><p class="note">RS by period = the stock\'s 12, 6, 3 and 1-month return ranked against all US stocks (1 to 99). Reading left to right shows the path: rising numbers = improving, falling = slipping. <b>Improving</b>: 1M at least 15 above 12M and not fading this month (1M within 5 of 3M or higher). <b>Slipping</b>: the mirror. <b>Steady strong / weak</b>: 70+ / 30 or lower in every period. <b>RS rating</b>: the overall score the verdict uses, so a stock can have a top 1M RS but a weak rating. <b>vs 50d / 200d</b>: price above (+) or below (−) each average; ↗/↘ = 200-day rising or falling. <b>Off high</b>: % below the 52-week high. <b>Turnaround watch</b>: weak long term but strong this month and above its 50-day, so neither a short nor a buy until it clears the 200-day. Click a column to sort.</p>';
   };
   // ---- decision box: theme call, where to hunt, what to buy, watch, avoid
   const P = rsPeriods(), hot = best.filter(r => ['Leading', 'Improving'].includes(r.q[0]));
@@ -118,7 +116,7 @@ function renderTheme(key) {
     : ['Be selective', 'neu', `${fmt(tA50, 0)}% of its stocks are above the 50-day vs ${fmt(mkA50, 0)}% of the market: buy only the best names in the layers below.`];
   const hunt = (hot.length ? hot : best).slice(0, 2);
   const buys = all.filter(z => z.v.lv === 'good').sort((p, q2) => (q2.s.rs ?? 0) - (p.s.rs ?? 0)).slice(0, 3);
-  const near = buys.length ? [] : all.filter(z => z.v.lv === 'neu' && (z.s.rs ?? 0) >= 70 && z.s.a50).sort((p, q2) => window.BPReady(q2.s).score - window.BPReady(p.s).score).slice(0, 3);
+  const near = buys.length ? [] : all.filter(z => z.v.lv === 'neu' && (z.s.rs ?? 0) >= 70).sort((p, q2) => (q2.s.rs ?? 0) - (p.s.rs ?? 0)).slice(0, 3);
   const lay = new Map(best.flatMap(r => r.a.map(z => [z.s.t, r.k])));
   const watch = all.filter(z => z.v.lv !== 'good' && !near.includes(z)).map(z => { const p = P.get(z.s.t) ?? {}; return {...z, p, d: p.m1 != null && p.m12 != null ? p.m1 - p.m12 : -99, tr: rsTrend(p)}; })
     .filter(z => z.v.v === 'Turnaround watch' || (z.tr === 'Improving' && (z.p.m1 ?? 0) >= 70 && z.s.a50)).sort((p, q2) => q2.d - p.d).slice(0, 4);
@@ -128,7 +126,7 @@ function renderTheme(key) {
   const li = (z, extra) => `<li>${tk(z)}<span class="ai-dx">${extra}</span></li>`;
   const $f = v => '$' + fmt(v, 2);
   const buyList = buys.length ? buys.map(z => li(z, `RS ${z.s.rs} · buy above <b>${$f(z.v.plan.entry)}</b>, stop ${$f(z.v.plan.stop)} (${fmt(z.v.plan.risk, 1)}%)`)).join('')
-    : near.length ? near.map(z => li(z, `RS ${z.s.rs} · ${esc(window.BPReady(z.s).tag)} · needs: ${esc(z.v.why)}`)).join('') : '<li class="note">No strong name is close to a setup.</li>';
+    : near.length ? near.map(z => li(z, `RS ${z.s.rs} · needs: ${esc(z.v.why)}`)).join('') : '<li class="note">No strong name is close to a setup.</li>';
   const bias = G?.side === 'short' ? ' Market bias favours shorts today: keep longs small.' : G?.side === 'long' ? ' Market bias favours longs today.' : '';
   const decision = `<div class="ai-dec">
       <div class="mm-card ${call[1]} ai-call"><span class="mm-k">Theme call</span><b>${call[0]}</b><p>${esc(call[2])}${bias}</p></div>
