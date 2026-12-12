@@ -86,6 +86,66 @@ def etf_snapshot(closes: dict[str, pd.Series]) -> list[dict]:
 
 
 # --------------------------------------------------------------------------
+# ETF themes: each fund ranked daily against the others, with the breadth of the stocks it holds
+# --------------------------------------------------------------------------
+SKIP_THEME = ("Broad market", "Commodities, bonds & crypto")
+
+
+def themes(closes: dict[str, pd.Series], close: pd.DataFrame, high: pd.DataFrame, funds: dict,
+           look: int = 5, path: int = 15) -> dict:
+    """Same read as the industry-group themes, but each theme is a fund. Daily score = average
+    percentile across funds of: the fund's 1 and 3-month return, its distance from the 50-day and
+    from the 52-week high, and (when its holdings are known) the share of holdings above the 50-day
+    and within 5% of a 26-week high. Stored for the last `path` sessions, plus now vs `look`
+    sessions ago: holdings above the 50-day, near a 26-week high, median RS, and the fund's 1M return."""
+    syms = [sx for sx, _, g in ALL if g not in SKIP_THEME and sx in closes and len(closes[sx]) > 260]
+    if len(syms) < 8:
+        return {}
+    E = pd.DataFrame({sx: closes[sx] for sx in syms}).reindex(close.index).ffill()
+    e20, e63 = E / E.shift(20) - 1, E / E.shift(63) - 1
+    ext = E / E.rolling(50, min_periods=50).mean() - 1
+    hd = E / E.rolling(252, min_periods=200).max() - 1
+    a50 = close > close.rolling(50, min_periods=50).mean()
+    n26 = close >= 0.95 * high.rolling(126, min_periods=100).max()
+    hold = {sx: [t for t, *_ in funds.get(sx, []) if t in close.columns] for sx in syms}
+    n = len(close)
+    idx = [i for i in range(n - path, n) if i >= 252]
+    if len(idx) <= look:
+        return {}
+
+    def rs_at(i):
+        c = close.iloc[i]
+        raw = sum(w * (c / close.iloc[i - k] - 1) for w, k in ((0.4, 63), (0.2, 126), (0.2, 189), (0.2, 252)))
+        return raw.rank(pct=True) * 98 + 1
+
+    def snap(i):
+        rs, a, h = rs_at(i), a50.iloc[i], n26.iloc[i]
+        rows = {}
+        for sx in syms:
+            t = hold[sx]
+            ok = len(t) >= 3
+            rows[sx] = {"r20": e20[sx].iloc[i], "r63": e63[sx].iloc[i], "ext": ext[sx].iloc[i], "hd": hd[sx].iloc[i],
+                        "a50": float(a[t].mean()) if ok else np.nan, "n26": float(h[t].mean()) if ok else np.nan,
+                        "rs": float(rs[t].median()) if ok else np.nan}
+        df = pd.DataFrame(rows).T.astype(float)
+        score = df[["r20", "r63", "ext", "hd", "a50", "n26"]].rank(pct=True).mean(axis=1, skipna=True) * 100
+        df["rank"] = score.round(2).rank(ascending=False, method="first")
+        return df
+
+    snaps = [snap(i) for i in idx]
+    now, ago = snaps[-1], snaps[-1 - look]
+    r1 = lambda x: None if x is None or pd.isna(x) else round(float(x), 1)
+    names = {sx: (nm, g) for sx, nm, g in ALL}
+    out = []
+    for sx in syms:
+        pair = lambda k, m=100: [r1(ago.loc[sx, k] * m), r1(now.loc[sx, k] * m)]
+        out.append({"sym": sx, "name": names[sx][0], "grp": names[sx][1], "n": len(hold[sx]),
+                    "path": [None if pd.isna(sn.loc[sx, "rank"]) else int(sn.loc[sx, "rank"]) for sn in snaps],
+                    "a50": pair("a50"), "n26": pair("n26"), "rs": pair("rs", 1), "r20": pair("r20")})
+    return {"look": look, "dates": [close.index[i].strftime("%Y-%m-%d") for i in idx], "total": len(syms), "groups": out}
+
+
+# --------------------------------------------------------------------------
 # Holdings: which stocks each ETF owns
 # --------------------------------------------------------------------------
 SSGA_URL = "https://www.ssga.com/library-content/products/fund-data/etfs/us/holdings-daily-us-en-{sym}.xlsx"

@@ -188,6 +188,7 @@ Page under *Where the money is*. The idea: the money is made when an industry gr
 - **Crossing map**: rank 5 sessions ago vs today for every group, with the Breaking in and Breaking down zones.
 - **Rising / falling cards**: verdict (Breaking in, Climbing, Losing the lead, Breaking down, Sliding, Mixed), steam check from the daily rank path (Accelerating, Holding, Stalling, Faded / Bouncing), rank sparkline, breadth meters and the best long or short names. TradingView list downloads per side.
 - The Decision workflow shows the top 3 confirmed rising groups (step 4L↑) and falling groups (step 4S↓).
+- **ETF themes** (toggle at the top): the same read with one fund per theme (sector and theme ETFs; not broad-market or commodity funds). `etfs.themes` ranks each fund daily on its own 1 and 3-month return, distance from the 50-day and from the 52-week high, plus the share of its holdings above the 50-day and near a 26-week high (`etfThemes` in us.json). Breadth columns, median RS and stock chips come from the holdings. The Decision workflow lists the confirmed rising and falling funds under steps 4L+ and 4S+.
 
 ## Decision workflow
 

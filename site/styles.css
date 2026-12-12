@@ -677,3 +677,7 @@ a.mm-chip{color:inherit;text-decoration:none}a.mm-chip:hover b{text-decoration:u
 .th-all{margin-top:16px}.th-all summary{cursor:pointer;font-weight:600}
 .th-t th[data-tk]{cursor:pointer}.th-t tr.up td:first-child{box-shadow:inset 3px 0 0 var(--up)}.th-t tr.dn td:first-child{box-shadow:inset 3px 0 0 var(--dn)}
 @media(max-width:900px){.th-top{grid-template-columns:minmax(0,1fr)}.th-strip{grid-template-columns:1fr 1fr}}
+.wf-rise{font-size:13px;margin:6px 0 0}.wf-rise .wf-go{margin:0 0 0 6px}
+#th-src small{opacity:.6;margin-left:3px}
+.th-strong{font-size:14px}.th-strong td,.th-strong th{padding-inline:7px}
+.th-map .z-t{opacity:.75}

@@ -774,10 +774,17 @@ def main() -> None:
 
     import etfs
     try:
-        data["etfs"] = etfs.etf_snapshot(etfs.make_demo_etfs(px) if a.demo else etfs.load_etfs_yahoo())
+        ecl = etfs.make_demo_etfs(px) if a.demo else etfs.load_etfs_yahoo()
+        data["etfs"] = etfs.etf_snapshot(ecl)
         data["etfHold"] = etfs.make_demo_holdings(data["stocks"]) if a.demo else etfs.load_holdings()
         if not a.demo:
             data["etfHold"] = etfs.merge_holdings_cache(data["etfHold"], Path(a.out).parent / "etf-holdings-cache.json", data["asOf"])
+        try:
+            data["etfThemes"] = etfs.themes(ecl, px["close"], px["high"], data["etfHold"].get("funds", {}))
+            print(f"[etf-themes] {data['etfThemes'].get('total', 0)} funds")
+        except Exception as exc:  # noqa: BLE001
+            print(f"[etf-themes] skipped: {exc}")
+            data["etfThemes"] = {}
     except Exception as exc:  # noqa: BLE001
         print(f"[etfs] failed: {exc}")
         data["etfs"] = data.get("etfs", [])
