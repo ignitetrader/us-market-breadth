@@ -152,10 +152,9 @@
 <section class="band" id="breadth" hidden>
   <div class="wrap panel">
     <div class="phead"><div><h2 id="bx-title">Market breadth today</h2>
-      <p>The three major indexes, then how many stocks took part in today's move. Click an index to see breadth for its own stocks. Refreshes with every data update during market hours.</p></div></div>
+      <p>How many stocks took part in today's move. Use the switch to see breadth for one index's own stocks. Refreshes with every data update during market hours.</p></div></div>
     <span id="trend"></span><span id="participation"></span><span id="highs-lows"></span>
-    <h3 class="bxh">Indexes</h3>
-    <div class="bx-idx" id="bx-idx"></div>
+    <div id="bx-idx" class="ctrls"></div>
     <p class="bx-scope" id="bx-scope"></p>
     <div class="bx-grid">
       <div><h3 class="bxh">Market Breadth</h3><div class="bx-card" id="bx-mkt"></div></div>
@@ -170,7 +169,7 @@
       <div class="scroll"><table class="stg-tbl" id="stg-tbl"></table></div>
     </div>
     <details class="how"><summary>How to read this</summary><ul>
-      <li><b>Index cards:</b> the S&amp;P 500, Nasdaq 100 and Russell 2000 index levels. Click one to show breadth for that index's own stocks (members from State Street SPY, Wikipedia and iShares IWM holdings); click it again for all stocks. The Russell 2000 view includes its small caps below $1B, which the rest of the site leaves out.</li>
+      <li><b>Breadth for:</b> pick the S&amp;P 500, Nasdaq 100 or Russell 2000 to show breadth for that index's own stocks (members from State Street SPY, Wikipedia and iShares IWM holdings); click it again for all stocks. The Russell 2000 view includes its small caps below $1B, which the rest of the site leaves out.</li>
       <li><b>Stage analysis</b> (Stan Weinstein): every stock sits in one of four stages, based on its 30-week (150-day) average and whether that average has risen over the past 4 weeks. <b>S1 basing</b>: above a still-falling average, trying to turn up. <b>S2 advancing</b>: above a rising average, the only stage to buy. <b>S3 topping</b>: below an average that is still rising, the trend is tiring. <b>S4 declining</b>: below a falling average, avoid longs. Healthy markets have more stocks in S2 than S4.</li>
       <li><b>Sector stage table:</b> click a column to sort. Health: <b>Strong</b> = half or more in S2; <b>Healthy</b> = more in S2 than S4; <b>Mixed</b> = less than half in S4; <b>Weak</b> = 50 to 65% in S4; <b>Bearish</b> = 66% or more in S4. The split and table follow the index card you pick above; the chart is always all stocks.</li>
       <li><b>Each bar</b> shows the bullish side's share. Above 50% (green) more stocks are on the bullish side; below 50% (pink) more are on the bearish side.</li>
@@ -189,7 +188,9 @@
   <div class="wrap panel">
     <div class="phead"><div><h2 id="idx-title">Major indexes and the fear gauge</h2>
       <p>Price trend of the headline indexes, the equal-weight S&amp;P 500, and the VIX.</p></div></div>
-    <div class="scroll" id="idx-tbl"></div>
+    <h3 class="bxh">Indexes</h3>
+    <div class="bx-idx" id="idx-cards"></div>
+    <div class="scroll" id="idx-tbl" style="margin-top:14px"></div>
     <div class="reads mini" id="idx-extra" style="margin-top:14px"></div>
     <details class="how"><summary>How to read this</summary><ul>
       <li><b>Trend:</b> "Above 50d / 200d" means the index is over its 50 or 200-day average. Both green is a healthy uptrend; below the 200-day is a downtrend.</li>

@@ -192,17 +192,20 @@ function breadthToday() {
   const L = bxSel === 'all' ? H.at(-1) : BX[bxSel];
   const I = Object.fromEntries((D.indices ?? []).map(i => [i.sym, i]));
   const cards = [['spx', '^GSPC'], ['ndx', '^NDX'], ['rut', '^RUT']];
-  $('#bx-idx').innerHTML = cards.map(([k, sym]) => {
-    const e = I[sym], on = bxSel === k, ok = !!BX[k];
+  const idxCards = cards.map(([k, sym]) => {
+    const e = I[sym], ok = !!BX[k];
     const sub = ok ? `${BX[k].n.toLocaleString()} stocks` : 'members not available';
     const body = !e || e.last == null ? '<div class="bx-px">–</div>' : (() => {
       const ch = e.c1 == null ? null : e.last - e.last / (1 + e.c1 / 100), c = (e.c1 ?? 0) >= 0 ? 'bx-up' : 'bx-dn';
       return `<div class="bx-px">${e.last.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div><div class="bx-ch ${c}"><span>${ch == null ? '' : (ch >= 0 ? '+' : '') + ch.toFixed(2)}</span><span>${e.c1 == null ? '' : (e.c1 >= 0 ? '+' : '') + e.c1.toFixed(2) + '%'}</span></div>`;
     })();
-    return `<button type="button" class="bx-ic${on ? ' on' : ''}" data-k="${k}" ${ok ? '' : 'disabled'} aria-pressed="${on}"><span class="bx-nm"><b>${NAMES[k]}</b><small>${sub}</small></span>${body}</button>`;
+    return `<div class="bx-ic static"><span class="bx-nm"><b>${NAMES[k]}</b><small>${sub}</small></span>${body}</div>`;
   }).join('');
+  if ($('#idx-cards')) $('#idx-cards').innerHTML = idxCards;   // index cards live in Indexes & VIX
+  // Market breadth keeps a small switch to show breadth for one index's stocks
+  $('#bx-idx').innerHTML = `<div class="seg" role="group" aria-label="Breadth for">${['all', ...cards.map(c => c[0])].map(k => `<button type="button" data-k="${k}" aria-pressed="${bxSel === k}"${k === 'all' || BX[k] ? '' : ' disabled'}>${NAMES[k]}</button>`).join('')}</div>`;
   $('#bx-scope').innerHTML = `Breadth below: <b>${NAMES[bxSel]}</b>${bxSel === 'all' ? ` (${(H.at(-1).n ?? D.universe).toLocaleString()} US stocks above $1B)` : ` members (${L.n.toLocaleString()} of ${L.members.toLocaleString()} with prices${/^proxy/.test(D.bxSrc?.[bxSel] ?? '') ? '; approximated as US stocks ranked 1,001 to 3,000 by market cap, the rule Russell uses' : ''})`}` +
-    (bxSel === 'all' ? ' · click an index card to see only its stocks' : ' · <button type="button" class="linkbtn" data-k="all">show all stocks</button>');
+    '';
   $$('#bx-idx [data-k], #bx-scope [data-k]').forEach(b => b.onclick = () => { bxSel = bxSel === b.dataset.k ? 'all' : b.dataset.k; store.set('bx.sel', bxSel); breadthToday(); });
   const bar = (title, u, d, lu, ld) => {
     if (u == null || d == null) return `<div class="bx-row"><div class="bx-top"><b>${title}</b><span class="bx-na">updates with the next data refresh</span></div></div>`;
