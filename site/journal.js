@@ -15,6 +15,21 @@ const calc = r => {
   return {risk, open, pnl, R: open || !risk ? null : pnl / risk};
 };
 
+/* trade management for an open position, from today's data: trailing stop, partial-profit flag, late-base warning */
+function manage(r) {
+  const s = (window.BP?.S ?? []).find(x => x.t === r.t); if (!s) return '<small class="note">not in today\'s data</small>';
+  const f = v => v == null ? '–' : '$' + Number(v).toFixed(2), short = r.stop > r.entry, per = Math.abs(r.entry - r.stop);
+  const R = per ? (short ? r.entry - s.px : s.px - r.entry) / per : null, out = [];
+  out.push(`<b>${f(s.px)}</b> <span class="${R > 0 ? 'pos' : R < 0 ? 'neg' : ''}">${R == null ? '' : (R > 0 ? '+' : '') + R.toFixed(1) + 'R'}</span>`);
+  if (!short) {
+    const ext = s.x50 != null && s.x50 > 4, ma = ext ? s.m10 : s.m20;
+    out.push(`Trail: exit on a close below the ${ext ? '10' : '20'}-day (${f(ma)})${s.px < ma ? ' <b class="neg">closed below: give it 3–5 days unless the close was big</b>' : ''}`);
+    if (s.x50 != null && s.x50 >= 6) out.push('<b class="pos">Super-extended: book partial profits</b>');
+    else if (R != null && R >= 2) out.push('<span class="pos">+2R or more: consider partial profits into strength</span>');
+    if ((s.nb ?? 0) >= 3) out.push(`<span class="neg">Base #${s.nb}: late stage, don't add</span>`);
+  } else out.push(`Trail: cover on a close above the 20-day (${f(s.m20)})`);
+  return out.map(x => `<div>${x}</div>`).join('');
+}
 function render() {
   const rows = load().sort((a, b) => (b.d || '').localeCompare(a.d || ''));
   const closed = rows.map(r => ({r, c: calc(r)})).filter(x => !x.c.open && x.c.R != null);
@@ -27,9 +42,9 @@ function render() {
     box('Win rate', closed.length ? Math.round(100 * wins.length / closed.length) + '%' : '–', `avg win ${n2(avg(wins))}R · avg loss ${n2(avg(loss))}R`) +
     box('Expectancy', exp == null ? '–' : (exp > 0 ? '+' : '') + n2(exp) + 'R', 'average result per trade', exp > 0 ? 'pos' : exp < 0 ? 'neg' : '') +
     box('Total P&amp;L', closed.length ? money(tot) : '–', loss.some(x => x.c.R < -1.1) ? `${loss.filter(x => x.c.R < -1.1).length} loss(es) bigger than 1R` : 'no loss bigger than 1R', tot > 0 ? 'pos' : tot < 0 ? 'neg' : '');
-  $('#jr-tbl').innerHTML = rows.length ? `<table><thead><tr><th>Date</th><th>Ticker</th><th>Setup</th><th class="num">Entry</th><th class="num">Stop</th><th class="num">Shares</th><th class="num">Risk</th><th class="num">Exit</th><th class="num">Result</th><th>Grade</th><th>Notes</th><th></th></tr></thead><tbody>` +
+  $('#jr-tbl').innerHTML = rows.length ? `<table><thead><tr><th>Date</th><th>Ticker</th><th>Setup</th><th class="num">Entry</th><th class="num">Stop</th><th class="num">Shares</th><th class="num">Risk</th><th class="num">Exit</th><th class="num">Result</th><th>Grade</th><th>Manage</th><th>Notes</th><th></th></tr></thead><tbody>` +
     rows.map(r => { const c = calc(r); return `<tr><td>${esc(r.d)}</td><td><b>${esc(r.t)}</b></td><td>${esc(r.setup)}</td><td class="num">${n2(r.entry)}</td><td class="num">${n2(r.stop)}</td><td class="num">${esc(r.sh)}</td><td class="num">${money(c.risk)}</td>` +
-      `<td class="num">${c.open ? '<span class="note">open</span>' : n2(r.exit)}</td><td class="num">${c.open ? '–' : `<span class="${c.R > 0 ? 'pos' : 'neg'}">${c.R > 0 ? '+' : ''}${n2(c.R)}R · ${money(c.pnl)}</span>`}</td><td>${esc(r.g)}</td><td class="jr-n">${esc(r.notes)}</td>` +
+      `<td class="num">${c.open ? '<span class="note">open</span>' : n2(r.exit)}</td><td class="num">${c.open ? '–' : `<span class="${c.R > 0 ? 'pos' : 'neg'}">${c.R > 0 ? '+' : ''}${n2(c.R)}R · ${money(c.pnl)}</span>`}</td><td>${esc(r.g)}</td><td class="jr-m">${c.open ? manage(r) : ''}</td><td class="jr-n">${esc(r.notes)}</td>` +
       `<td><button class="btn sm" data-jedit="${esc(r.id)}">Edit</button> <button class="btn sm" data-jdel="${esc(r.id)}">Delete</button></td></tr>`; }).join('') + '</tbody></table>'
     : '<div class="empty">No trades logged yet. Use "Log trade" on a trade idea, or fill in the form.</div>';
 }

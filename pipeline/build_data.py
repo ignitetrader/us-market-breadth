@@ -706,6 +706,52 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     vars_ = (vadj.rank(pct=True) * 98 + 1).round()
     ma10 = close.iloc[-10:].mean()
     grades = setup_grades(close, low, vol, dv20)
+    # ---- entry-quality inputs (Minervini trend template, base quality, readiness) ----
+    def since_last(flags, n=15):
+        """sessions since the flag was last true within the last n sessions (0 = today), else NaN"""
+        a = flags.iloc[-n:].to_numpy(dtype=bool)
+        idx = np.where(a.any(axis=0), n - 1 - np.argmax(a[::-1], axis=0), -1)
+        return pd.Series(np.where(idx >= 0, idx, np.nan), index=flags.columns)
+    rng_d = high - low
+    adr_d = (high / low - 1).rolling(20, min_periods=10).mean().shift(1)
+    mkt_dump = chg.median(axis=1) <= -0.015                                           # market-wide selloff day: ignore
+    # big down day: at least 5% or 2x the stock's normal daily range, on 1.5x+ average volume, not on a market-wide selloff
+    big_dn = (chg <= -np.maximum(0.05, 2 * adr_d)) & (vol >= 1.5 * vavg)
+    big_dn = big_dn & ~pd.DataFrame(np.repeat(mkt_dump.to_numpy()[:, None], big_dn.shape[1], axis=1), index=big_dn.index, columns=big_dn.columns)
+    upper = high - np.maximum(opn.fillna(close), close)
+    wick = (upper >= 0.5 * rng_d) & (rng_d >= 1.5 * rng_d.rolling(20, min_periods=10).mean().shift(1)) & (vol >= 1.5 * vavg)  # big rejection bar
+    bd_since, rw_since = since_last(big_dn), since_last(wick)
+    # reclaimed = the stock already took the level back (shakeout): clear the flag
+    n_ = len(close)
+    def reclaimed(since, level):
+        out = since.copy()
+        for t, k in since.dropna().items():
+            i = n_ - 1 - int(k)
+            lv = level[t].iloc[i]
+            if pd.notna(lv) and last[t] > lv:
+                out[t] = np.nan
+        return out
+    bd_since = reclaimed(bd_since, close.shift(1))          # back above the close before the drop
+    rw_since = reclaimed(rw_since, high)                    # back above the wick's high
+    vcon = vol.iloc[-10:].mean() / vol.iloc[-50:].mean()                              # volume contraction: 10-day vs 50-day
+    t10 = 100 * (hi10 - lo10) / last                                                  # 10-day range, % of price
+    lo63, hi63 = low.iloc[-63:].min(), high.iloc[-63:].max()
+    rp63 = 100 * (last - lo63) / (hi63 - lo63).replace(0, np.nan)                     # position in the 3-month range
+    lo52 = low.iloc[-252:].min()
+    m150l, m50l, m200l = m150.iloc[-1], close.iloc[-50:].mean(), m200.iloc[-1]
+    ma10l = close.iloc[-10:].mean()
+    # base count: breakouts to a new 52-week high after 25+ sessions without one, since the stock last closed under its 200-day
+    rmax = high.rolling(252, min_periods=50).max()
+    newhi = (high >= rmax).to_numpy()
+    below = (close < m200).to_numpy()
+    nbases = {}
+    for j, t in enumerate(close.columns):
+        bl = np.where(below[:, j])[0]
+        start = bl[-1] + 1 if len(bl) else 0
+        hits = np.where(newhi[start:, j])[0]
+        if not len(hits):
+            nbases[t] = 0; continue
+        nbases[t] = int(1 + (np.diff(hits) >= 25).sum())
 
     stocks = []
     for t in close.columns:
@@ -737,10 +783,19 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             "a50": bool(last[t] > ma50[t]), "a200": bool(last[t] > ma200[t]),
             # % distance from the 50 and 200-day averages
             "p50": r2(100 * (last[t] / ma50[t] - 1)), "p200": r2(100 * (last[t] / ma200[t] - 1)),
+            "m10": r2(ma10l[t]), "m20": r2(ma20[t]), "vc": r2(vcon[t]), "t10": r2(t10[t]), "rp": None if pd.isna(rp63[t]) else int(round(rp63[t])),
+            "bd": None if pd.isna(bd_since[t]) else int(bd_since[t]), "rw": None if pd.isna(rw_since[t]) else int(rw_since[t]), "nb": nbases.get(t, 0),
             "adr": r2(adr[t]), "rv": r2(vtd[t]), "x50": r2(ext50[t]), "u200": bool(up200[t]) if pd.notna(m200.iloc[-21][t]) else None,
             "vars": None if pd.isna(vars_[t]) else int(vars_[t]),
             "stg": None if pd.isna(stage[t]) else int(stage[t]),
         })
+        # Minervini trend template: 8 checks as a bitmask (bit i = check i+1 passed) and the count
+        if pd.notna(m150l[t]) and pd.notna(m200l[t]):
+            px_, r_ = last[t], stocks[-1]["rs"]
+            chk = [px_ > m150l[t] and px_ > m200l[t], m150l[t] > m200l[t], bool(up200[t]), m50l[t] > m150l[t] and m50l[t] > m200l[t],
+                   px_ > m50l[t], pd.notna(lo52[t]) and px_ >= 1.3 * lo52[t], px_ >= 0.75 * hi52[t], r_ is not None and r_ >= 70]
+            stocks[-1]["ttm"] = sum(1 << i for i, c in enumerate(chk) if c)
+            stocks[-1]["tt"] = int(sum(chk))
         if t in bursts:
             stocks[-1]["mb"] = bursts[t]
         if t in grades:

@@ -76,7 +76,7 @@ function analyse(src = 'grp') {
 const picks = (r, short) => {
   const ord = {good: 0, short: 0, sw: 1, neu: 2, bad: 3};
   return r.a.filter(s => s.rs != null && (short ? !s.a50 : s.a50)).map(s => ({s, v: window.BPVerdict(s)}))
-    .sort((a, b) => (ord[a.v.lv] ?? 2) - (ord[b.v.lv] ?? 2) || (short ? a.s.rs - b.s.rs : b.s.rs - a.s.rs)).slice(0, 6);
+    .sort((a, b) => (ord[a.v.lv] ?? 2) - (ord[b.v.lv] ?? 2) || (short ? a.s.rs - b.s.rs : (window.BPReady(b.s).score - window.BPReady(a.s).score) || b.s.rs - a.s.rs)).slice(0, 6);
 };
 
 // leaders = top 3 today; risers = from the middle, climbing fast with their stocks confirming; slip = a top group falling away
@@ -104,7 +104,7 @@ window.BPThemes = () => {
   if (!A) { box.innerHTML = '<p class="empty">Theme history is not in the data file yet. It appears after the next data run.</p>'; return; }
   const {N, L, Q, rows, rise, fall, lead, T} = A, isE = srcK === 'etf', U = isE ? 'ETFs' : 'groups', U1 = isE ? 'ETF' : 'group';
   const pill = (txt, lv, why) => `<span class="th-pill ${lv}" title="${esc(why)}">${esc(txt)}</span>`;
-  const chip = ({s, v}) => `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs} · ${esc(v.v)}: ${esc(v.why)}">${esc(s.t)}<span class="r">${s.rs}</span></a>`;
+  const chip = ({s, v}) => { const X = window.BPChipX(s); return `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}${s.a50 ? X.cls : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs} · ${esc(v.v)}: ${esc(v.why)}${s.a50 ? esc(X.txt) : ''}">${esc(s.t)}<span class="r">${s.rs}</span></a>`; };
   const TR = {Improving: 'good', 'Turning up': 'good', 'Holding gains': 'good', Steady: 'neu', Basing: 'neu', Mixed: 'neu', 'Rolling over': 'bad', 'Turning down': 'bad', Weakening: 'bad'};
   const nm = r => isE ? `${r.sym} (${r.name})` : r.g;
   const pp = v => v == null ? null : Math.round(v);

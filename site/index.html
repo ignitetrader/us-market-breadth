@@ -22,7 +22,7 @@
 <aside class="side" id="side">
   <nav class="snav" aria-label="Sections" data-for="main">
     <div class="sg sg-today"><div class="sgh">Today</div>
-    <a href="#start">Verdict</a><a href="#workflow">Decision workflow</a><a href="#ideas">Trade ideas</a><a href="#events">Events ahead</a>
+    <a href="#start">Verdict</a><a href="#workflow">Decision workflow</a><a href="#ideas">Trade ideas</a><a href="#ready">Ready tomorrow</a><a href="#events">Events ahead</a>
     </div>
     <div class="sg sg-health"><div class="sgh">Market health</div>
     <a href="#indexes">Indexes &amp; VIX</a><a href="#history">Breadth table &amp; charts</a>
@@ -66,6 +66,7 @@
     </aside>
     </div>
     <div class="reads" id="reads"></div>
+    <div class="panel bx-ext" id="bx-ext"></div>
     <div hidden><h1 id="title"></h1><p id="lede"></p>
     <div class="grid3">
       <div class="panel verdict">
@@ -121,6 +122,20 @@
       <li><b>D Bear den:</b> below the 200-day and every other average. Stay away from longs; these are where short (put) setups come from.</li>
       <li><b>Verdict:</b> the same long/short call used across the site: buy setup, short/puts, wait or avoid, with entry and stop when there is a setup. Change which stocks count as liquid mega caps in the stock screener's "Liquid mega caps" preset.</li>
       <li>Grades use the last close (or the latest delayed price during market hours). Always check the chart before you trade.</li>
+    </ul></details>
+  </div>
+</section>
+
+<section class="band" id="ready" hidden>
+  <div class="wrap panel">
+    <div class="phead"><div><h2 id="rd-title">Ready tomorrow</h2><p>The short list to act on next session: buy setups that pass the trend template (7 of 8 checks) and the base checks, sorted by how ready the entry is, with entry, stop, risk, targets and share count. Then shorts, names almost ready, and the stocks holding up best.</p></div></div>
+    <div id="rd-body"></div>
+    <details class="how"><summary>How to read this</summary><ul>
+      <li><b>Entry readiness (0–100):</b> tight 10-day range (25%), volume drying up vs the 50-day average (20%), close to the 50-day and not stretched (20%), small risk to the stop (20%), and sitting in the upper part of its 3-month range (15%). Ready = 70+, Forming = 50–69. <b>Extended, wait</b> = more than 4 ATR above the 50-day: wait for a pullback.</li>
+      <li><b>Trend template (Minervini):</b> above the 150 and 200-day, 150-day above the 200-day, 200-day rising for a month, 50-day above both, above the 50-day, 30%+ above the 52-week low, within 25% of the 52-week high, RS 70+. A buy setup needs 7 of 8.</li>
+      <li><b>Base checks:</b> a big down day (5% or 2× the stock's normal daily range, whichever is bigger) or a big rejection wick (long upper shadow), on 1.5× average volume in the last 10 sessions, turns a setup into Wait. Days when the whole market sold off don't count, and the flag clears as soon as the stock reclaims the level (back above the close before the drop, or above the wick's high), so shakeouts still get through.</li>
+      <li><b>Use it:</b> each evening, set buy-stop orders just above the entry for the top names on the side the market bias favours. If it doesn't trigger, no trade. Shares follow your Position sizer settings.</li>
+      <li><b>Held up best:</b> during a market pullback, the stocks that stay near their highs with high RS are usually the first to break out when the market turns.</li>
     </ul></details>
   </div>
 </section>
@@ -791,6 +806,7 @@
 <script src="money.js"></script>
 <script src="themes.js"></script>
 <script src="ai.js"></script>
+<script src="ready.js"></script>
 <script src="flow.js"></script>
 </body>
 </html>
