@@ -6,7 +6,7 @@ const $ = s => document.querySelector(s);
 
 window.BPFlow = () => {
   const box = $('#wf'); if (!box) return;
-  const {D, S, H, esc, fmt, sig, upcoming, dWk} = B(), G = sig(); if (!G) return;
+  const {D, S, H, esc, fmt, sgn, sig, upcoming, dWk} = B(), G = sig(); if (!G) return;
   const L = H.at(-1), side = G.side, M = window.BPMoneySum ?? {};
   const tot = (L.s1 ?? 0) + (L.s2 ?? 0) + (L.s3 ?? 0) + (L.s4 ?? 0), s2 = tot ? 100 * L.s2 / tot : null, s4 = tot ? 100 * L.s4 / tot : null;
   const grp = (D.rotation?.groups ?? []).filter(g => g.n >= 4), gL = grp.slice(0, 3).map(g => g.g), gS = grp.slice(-3).reverse().map(g => g.g);
@@ -21,6 +21,14 @@ window.BPFlow = () => {
   const wS = mega.filter(x => x.v.lv === 'sw').sort((a, b) => (a.s.rs ?? 0) - (b.s.rs ?? 0));
   const pickRow = ({s, v}) => `<li><a href="${tv(s.t)}" target="_blank" rel="noopener"><b>${esc(s.t)}</b></a> <span class="vt ${v.lv}">${esc(v.v)}</span> <small>RS ${s.rs ?? '–'}${s.sp ? ` · grade ${esc(s.sp.g)}` : ''}${v.plan ? ` · ${v.plan.short ? 'sell below' : 'buy above'} $${f2(v.plan.entry, 2)}, stop $${f2(v.plan.stop, 2)}` : ` · ${esc(v.why)}`}</small></li>`;
   const megaBox = (go, watch, short) => `<ul class="wf-mega">${go.slice(0, 5).map(pickRow).join('')}${go.length < 3 ? watch.slice(0, 3 - Math.min(go.length, 3)).map(pickRow).join('') : ''}</ul>${!go.length && !watch.length ? `<p class="note">No liquid mega cap fits the ${short ? 'short' : 'long'} side today.</p>` : ''}`;
+  // themes: the same leading / lagging ETFs as the ETF map, with stock ideas from each fund's holdings
+  const E = D.etfs ?? [], spy = E.find(e => e.sym === 'SPY'), HF = D.etfHold?.funds ?? {}, byT = new Map(S.map(s => [s.t, s]));
+  const th = spy ? E.filter(e => !['Broad market', 'Commodities, bonds & crypto'].includes(e.grp) && e.vs != null && e.r20 != null).map(e => ({...e, sc: e.vs + 2 * (e.r20 - spy.r20)})) : [];
+  const tL = th.filter(e => e.a50).sort((a, b) => b.sc - a.sc).slice(0, 3), tS = th.filter(e => !e.a50).sort((a, b) => a.sc - b.sc).slice(0, 3);
+  const ideas = (e, short) => (HF[e.sym] ?? []).map(([t]) => byT.get(t)).filter(s => s && s.rs != null && (short ? !s.a50 : s.a50)).sort((a, b) => short ? a.rs - b.rs : b.rs - a.rs).slice(0, 4);
+  const tChip = s => { const v = window.BPVerdict(s); return `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs} · ${esc(v.v)}: ${esc(v.why)}">${esc(s.t)}<span class="r">${s.rs}</span></a>`; };
+  const themeBox = (list, short) => list.length ? `<ul class="wf-mega">${list.map(e => { const id = ideas(e, short);
+    return `<li><a href="${tv(e.sym)}" target="_blank" rel="noopener"><b>${esc(e.sym)}</b></a> ${esc(e.name)} <small class="${short ? 'neg' : 'pos'}">${sgn(e.vs)} pts vs SPY (3M)</small><div class="chips">${id.length ? id.map(tChip).join('') : `<span class="note">${HF[e.sym] ? `no holding ${short ? 'below' : 'above'} its 50-day` : 'holdings not available'}</span>`}</div></li>`; }).join('')}</ul>` : `<p class="note">No ETF theme is clearly ${short ? 'lagging' : 'leading'} today.</p>`;
   const ev = upcoming(3).filter(e => e.imp === 'High');
   const earn = S.filter(s => s.ed != null && s.ed >= 0 && s.ed <= 2).length;
   const breadthOk = s2 == null ? 'neu' : s2 > s4 ? 'good' : s4 >= 50 ? 'bad' : 'neu';
@@ -36,12 +44,14 @@ window.BPFlow = () => {
     `<div class="wf-branch">
       <div class="wf-path long ${side === 'short' ? 'dim' : ''}"><div class="wf-ph"><span class="vt good">Long path</span><small>${side === 'short' ? 'against the bias: small or skip' : side === 'long' ? 'favoured today' : 'half size'}</small></div>
         ${step('4L', 'Strongest groups', 'Only buy inside leading groups', esc(gL.join(', ') || '–'), 'good', '#leaders')}
+        ${step('4L+', 'Leading themes (ETFs)', 'Top 3 funds beating SPY, with their strongest holdings', `<b>${esc(tL.map(e => e.sym).join(', ') || '–')}</b> <small class="note">· green chip = buy setup today; hover for the verdict</small>${themeBox(tL, false)}`, tL.length ? 'good' : 'neu', '#etfs')}
         ${step('5L', 'Long setups', 'RS 70+, above a rising 200-day, tight base or pullback', `<b>${nL}</b> stocks with a buy setup today.`, nL ? 'good' : 'neu', '#ideas')}
         ${step('5L+', 'Liquid mega caps', `$${cap}B+ value, $${dvm >= 1000 ? dvm / 1000 + 'B' : dvm + 'M'}+ a day: the easiest names to trade in size`, `<b>${mL.length}</b> with a buy setup${mL.length ? '' : '; closest to one:'}${megaBox(mL, wL, false)}`, mL.length ? 'good' : 'neu', '#ideas')}
         ${step('6L', 'Plan', 'Entry above the trigger, stop under the base', 'Buy-stop entry, stop 1.5 to 8% away, sell a third at 2R, trail the rest.', 'neu', '#sizer')}
       </div>
       <div class="wf-path short ${side === 'long' ? 'dim' : ''}"><div class="wf-ph"><span class="vt short">Short path</span><small>${side === 'long' ? 'against the bias: small or skip' : side === 'short' ? 'favoured today' : 'half size'}</small></div>
         ${step('4S', 'Weakest groups', 'Only short inside lagging groups', esc(gS.join(', ') || '–'), 'bad', '#leaders')}
+        ${step('4S+', 'Lagging themes (ETFs)', 'Bottom 3 funds trailing SPY, with their weakest holdings', `<b>${esc(tS.map(e => e.sym).join(', ') || '–')}</b> <small class="note">· purple chip = short setup, pink = short watch</small>${themeBox(tS, true)}`, tS.length ? 'bad' : 'neu', '#etfs')}
         ${step('5S', 'Short setups', 'RS 30 or lower, below a falling 200-day, failed bounce or breakdown', `<b>${nS}</b> with a short setup, ${nSW} on short watch.`, nS ? 'bad' : 'neu', '#shorts')}
         ${step('5S+', 'Liquid mega caps', 'Big, liquid names: easy to borrow and to exit', `<b>${mS.length}</b> with a short setup${mS.length ? '' : '; on short watch:'}${megaBox(mS, wS, true)}`, mS.length ? 'bad' : 'neu', '#ideas')}
         ${step('6S', 'Plan', 'Entry below the trigger, stop above the bounce', 'Sell-stop entry, stop above the bounce high, cover a third at 2R, trail the rest.', 'neu', '#sizer')}
