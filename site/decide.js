@@ -102,7 +102,10 @@ const T = {
       `Breadth is ${fmt(L.score, 0)} (${L.regime.toLowerCase()}) and ${Math.abs(ch) < 2 ? 'flat' : ch > 0 ? 'rising' : 'falling'} (${sgn(ch, 0)} in a week). ${L.score >= 50 && ch >= 0 ? 'Most stocks are taking part.' : ch > 0 ? 'Improving, but not yet strong.' : 'Participation is weakening.'}`]; },
   indexes() { const {D, fmt} = B(), sp = D.indices?.find(i => i.sym === '^GSPC'), vx = D.indices?.find(i => i.sym === '^VIX'); if (!sp) return null;
     const lv = sp.a50 && sp.a200 && (!vx || vx.last < 25) ? 'good' : !sp.a200 || (vx && vx.last >= 30) ? 'bad' : 'neu';
-    return [lv, `S&P 500 is ${sp.a50 && sp.a200 ? 'in an uptrend (above its 50 and 200-day)' : sp.a200 ? 'above its 200-day but below its 50-day: a pullback in an uptrend' : sp.a50 ? 'back above its 50-day but still below its 200-day: a rebound inside a downtrend' : 'below its 50 and 200-day: a downtrend'}${vx ? `; VIX ${fmt(vx.last, 1)} is ${vx.last < 15 ? 'calm' : vx.last < 25 ? 'normal' : vx.last < 30 ? 'stressed' : 'panic'}` : ''}.`]; },
+    const tr = sp.a50 && sp.a200 ? ['an uptrend', 'good'] : sp.a200 ? ['a pullback in an uptrend', 'neu'] : sp.a50 ? ['a rebound inside a downtrend', 'neu'] : ['a downtrend', 'bad'];
+    const vw = vx ? (vx.last < 15 ? ['calm', 'good'] : vx.last < 25 ? ['normal', 'good'] : vx.last < 30 ? ['stressed', 'bad'] : ['panic', 'bad']) : null;
+    return [lv, `S&P 500 is ${sp.a50 && sp.a200 ? 'above its 50 and 200-day: an uptrend' : sp.a200 ? 'above its 200-day but below its 50-day: a pullback in an uptrend' : sp.a50 ? 'back above its 50-day but still below its 200-day: a rebound inside a downtrend' : 'below its 50 and 200-day: a downtrend'}${vx ? `; VIX ${fmt(vx.last, 1)} is ${vw[0]}` : ''}.`,
+      [[': ', tr[0], tr[1]], ...(vw ? [[' is ', vw[0], vw[1]]] : [])]]; },
   events() { const {upcoming, dWk} = B(), u = upcoming(), hi = u.filter(e => e.imp === 'High');
     return hi.length ? ['neu', `${hi.length} high-impact event${hi.length > 1 ? 's' : ''} ahead: ${hi.slice(0, 3).map(e => `${e.ev.replace(' (FOMC)', '')} ${dWk(e.d)}`).join(', ')}${hi.length > 3 ? ' and more' : ''}. Expect bigger swings around these days.`]
       : ['good', 'No high-impact events in the next 10 trading days.']; },
@@ -175,6 +178,8 @@ window.BPClean = () => {
   if (!(B().X().news?.length)) { document.querySelector('#news')?.classList.add('gone'); document.querySelector('.snav a[href="#news"]')?.remove(); }
 };
 
+// colour the verdict words of a takeaway: t[2] = [[text just before, words to colour, 'good' | 'neu' | 'bad'], ...]
+const hl = t => { let h = esc(t[1]); for (const [pre, ph, lv] of t[2] ?? []) { const a = esc(pre), e = esc(ph), m = h.lastIndexOf(a + e); if (m >= 0) h = h.slice(0, m + a.length) + `<b class="tk-${lv}">${e}</b>` + h.slice(m + a.length + e.length); } return h; };
 window.BPTake = v => {
   const main = document.querySelector({main: '#v-main', rot: '#v-rot', hist: '#v-hist'}[v]); if (!main) return;
   for (const sec of main.querySelectorAll(':scope > section')) {
@@ -183,7 +188,7 @@ window.BPTake = v => {
     if (!t && !kind) continue;
     sec.querySelector('.takewrap')?.remove(); sec.querySelector('.takebar')?.remove();
     const bar = document.createElement('div'); bar.className = 'takebar';
-    bar.innerHTML = (t ? `<p class="take"><i class="lg ${t[0]}"></i><span><b>Takeaway:</b> ${esc(t[1])}</span></p>` : '<span></span>') + stamp(kind);
+    bar.innerHTML = (t ? `<p class="take"><i class="lg ${t[0]}"></i><span><b>Takeaway:</b> ${hl(t)}</span></p>` : '<span></span>') + stamp(kind);
     const wrap = sec.querySelector('.wrap'); if (!wrap) continue;
     if (id === 'start') { sec.querySelector('.dk-exp .asof')?.remove(); sec.querySelector('#decide .dk-exp').insertAdjacentHTML('beforeend', stamp(kind)); continue; }
     const head = wrap.classList.contains('panel') ? wrap.querySelector(':scope > .phead, :scope > h2') : null;

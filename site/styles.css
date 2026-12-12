@@ -702,3 +702,4 @@ tr.idx-sep td{font-size:12px;font-weight:600;color:var(--mute);text-transform:up
 .wf-sec.imp{color:#4f7cf7;border-color:color-mix(in srgb,#4f7cf7 45%,transparent);background:color-mix(in srgb,#4f7cf7 8%,transparent)}
 .wf-sec.dn{color:var(--dn);border-color:color-mix(in srgb,var(--dn) 50%,transparent);background:color-mix(in srgb,var(--dn) 10%,transparent)}
 @media(max-width:600px){.wf-secs{grid-template-columns:minmax(0,1fr)}}
+.tk-good{color:var(--up)}.tk-bad{color:var(--dn)}.tk-neu{color:#b7791f}
