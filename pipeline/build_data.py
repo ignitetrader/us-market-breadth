@@ -330,7 +330,7 @@ def make_demo_prices(n_stocks: int = 600, n_days: int = 780, seed: int = 7):
 
 INDEX_SYMBOLS = [  # (yahoo symbol, display name)
     ("^GSPC", "S&P 500"), ("^NDX", "Nasdaq 100"), ("^IXIC", "Nasdaq Composite"), ("^RUT", "Russell 2000"),
-    ("RSP", "S&P 500 equal weight (RSP)"), ("SPY", "S&P 500 ETF (SPY)"), ("^VIX", "VIX volatility index"),
+    ("RSP", "S&P 500 equal weight (RSP)"), ("SPY", "S&P 500 ETF (SPY)"), ("QQQ", "Nasdaq 100 ETF (QQQ)"), ("^VIX", "VIX volatility index"),
     ("BTC-USD", "Bitcoin (BTCUSD)"), ("GC=F", "Gold"), ("SI=F", "Silver"), ("CL=F", "Crude oil (WTI)"),
 ]
 
@@ -359,6 +359,7 @@ def make_demo_indices(px: dict[str, pd.DataFrame], seed: int = 11) -> dict[str, 
     out = {"^GSPC": spx, "^IXIC": idx(caps * rng.uniform(0.5, 2.0, len(caps)), 16000.0),
            "^RUT": idx(small.astype(float) + 1e-9, 2100.0), "RSP": idx(caps * 0 + 1, 160.0),
            "SPY": spx / 10}
+    out["QQQ"] = out["^IXIC"] / 30
     out["^NDX"] = out["^IXIC"] * 1.35
     vol = spx.pct_change().rolling(20, min_periods=5).std() * np.sqrt(252) * 100
     out["^VIX"] = (vol * 1.15 + 3).bfill().clip(lower=9)
