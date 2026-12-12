@@ -62,15 +62,16 @@ window.BPMoney = () => {
     const ord = {good: 0, short: 0, sw: 1, neu: 2, bad: 3};
     const best = (r, sh) => r.a.filter(s => s.rs != null && (s.dv ?? 0) >= 20 && (sh ? !s.a50 && s.rs <= 30 : s.a50 && s.rs >= 70)).map(s => ({s, v: window.BPVerdict(s)}))
       .filter(z => sh ? ['short', 'sw'].includes(z.v.lv) : z.v.lv !== 'bad')
-      .sort((a, b) => (ord[a.v.lv] ?? 2) - (ord[b.v.lv] ?? 2) || (sh ? a.s.rs - b.s.rs : b.s.rs - a.s.rs));
-    const nChip = ({s, v}) => `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · ${esc(s.ind ?? '')} · RS ${s.rs} · 1M ${sgn(s.r20)}% · ${esc(v.v)}: ${esc(v.why)}">${esc(s.t)}<span class="r">${s.rs}</span></a>`;
+      .map(z => ({...z, R: sh ? null : window.BPReady(z.s)}))
+      .sort((a, b) => (ord[a.v.lv] ?? 2) - (ord[b.v.lv] ?? 2) || (sh ? a.s.rs - b.s.rs : (b.R.score - a.R.score) || b.s.rs - a.s.rs));
+    const nChip = ({s, v, R}) => `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}${R?.ext ? ' ext' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · ${esc(s.ind ?? '')} · RS ${s.rs} · 1M ${sgn(s.r20)}% · ${esc(v.v)}: ${esc(v.why)}${R ? ` · ${esc(R.tag)} (readiness ${R.score})` : ''}">${esc(s.t)}<span class="r">${s.rs}</span></a>`;
     const card = (r, sh, i) => { const all = best(r, sh), p = all.slice(0, 8), ns = all.filter(z => z.v.lv === (sh ? 'short' : 'good')).length;
       return `<li><div class="lsg-top"><span class="rk">${i + 1}</span><b>${esc(r.k)}</b><small class="${pctCls(r.y)}">${sgn(r.y)} pts</small><span class="lsg-m">${r.n} stocks · ${fmt(r.a50, 0)}% above 50-day · ${all.length} ${sh ? 'weak names (RS 30 or lower, below the 50-day)' : 'strong names (RS 70+, above the 50-day)'}${ns ? ` · <b class="${sh ? 'neg' : 'pos'}">${ns} ${sh ? 'short' : 'buy'} setup${ns > 1 ? 's' : ''}</b>` : ''}</span></div>` +
         `<div class="chips">${p.length ? p.map(nChip).join('') : `<span class="note">No ${sh ? 'weak' : 'strong'} liquid name right now.</span>`}</div></li>`; };
     nb.innerHTML = `<div class="ls">
         <div><div class="ls-h good"><b>Flowing in: best longs</b><span>3 sectors gaining money</span><button class="btn" id="mm-tv-in" type="button">TradingView list ⬇</button></div><ol class="lsg">${inn.map((r, i) => card(r, false, i)).join('')}</ol></div>
         <div><div class="ls-h bad"><b>Flowing out: best shorts</b><span>3 sectors losing money</span><button class="btn" id="mm-tv-out" type="button">TradingView list ⬇</button></div><ol class="lsg">${out.map((r, i) => card(r, true, i)).join('')}</ol></div>
-      </div><p class="note" style="margin:6px 0 14px">Liquid names only ($20M+ traded a day). Up to 8 per sector: buy setups (dark green) and short setups (purple) first, then by RS. Hover a chip for its group and verdict.</p>`;
+      </div><p class="note" style="margin:6px 0 14px">Liquid names only ($20M+ traded a day). Up to 8 per sector: buy setups (dark green) and short setups (purple) first, then longs by entry readiness and shorts by RS. A dashed red outline = extended, wait for a pullback. Hover a chip for its group and verdict.</p>`;
     const tvTxt = (list, sh) => list.map(r => { const p = best(r, sh).slice(0, 8); return p.length ? `###${r.k} ${sh ? 'shorts' : 'longs'},${p.map(z => z.s.t).join(',')}` : ''; }).filter(Boolean).join(',');
     $('#mm-tv-in').onclick = e => saveFile(tvTxt(inn, false), 'Money flowing in', 'txt', e.currentTarget);
     $('#mm-tv-out').onclick = e => saveFile(tvTxt(out, true), 'Money flowing out', 'txt', e.currentTarget);
@@ -85,8 +86,9 @@ window.BPMoney = () => {
       `<td class="num"><span style="color:#4f7cf7">${fmt(r.s2, 0)}%</span> / <span style="color:#e23a93">${fmt(r.s4, 0)}%</span></td><td class="num"><span class="${pctCls(r.y)}">${sgn(r.y)} pts</span></td><td class="num"><span class="${pctCls(r.x)}">${sgn(r.x)} pts</span></td><td><small>${QUAD[r.q].act}</small></td></tr>`).join('') + '</tbody></table>';
 
   // ---- 3. long / short group board
-  const sChip = (s, short) => `<a class="chip ${short ? 'sh' : (s.rs >= 80 ? 'h6' : 'h3')}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · ${esc(window.BPVerdict?.(s)?.v ?? '')}">${esc(s.t)}<span class="r">${s.rs ?? '–'}</span></a>`;
-  const pick = (g, short) => g.a.filter(s => s.rs != null && (short ? !s.a50 : s.a50)).sort((a, b) => short ? a.rs - b.rs : b.rs - a.rs).slice(0, 5);
+  const sChip = (s, short) => { const X = short ? {cls: '', txt: ''} : window.BPChipX(s); return `<a class="chip ${short ? 'sh' : (s.rs >= 80 ? 'h6' : 'h3')}${X.cls}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · ${esc(window.BPVerdict?.(s)?.v ?? '')}${esc(X.txt)}">${esc(s.t)}<span class="r">${s.rs ?? '–'}</span></a>`; };
+  // longs: the most entry-ready strong names first (readiness, then RS); shorts: lowest RS
+  const pick = (g, short) => g.a.filter(s => s.rs != null && (short ? !s.a50 : s.a50)).sort((a, b) => short ? a.rs - b.rs : (window.BPReady(b).score - window.BPReady(a).score) || b.rs - a.rs).slice(0, 5);
   const mv = g => g.prev == null ? '<small class="note">new</small>' : g.prev === g.rank ? '<small class="note">=</small>' : `<small class="${g.prev > g.rank ? 'pos' : 'neg'}">${g.prev > g.rank ? '▲' : '▼'} ${Math.abs(g.prev - g.rank)}</small>`;
   const card = (g, short) => { const p = pick(g, short);
     return `<li><div class="lsg-top"><span class="rk">${g.rank}</span><b>${esc(g.g)}</b>${mv(g)}<span class="lsg-m">${g.n} stocks · ${fmt(g.a50, 0)}% above 50-day · 1M <span class="${pctCls(g.r20)}">${sgn(g.r20)}%</span>${!short && g.weeks > 1 ? ` · ${g.weeks} wks on top` : ''}</span><span class="lsg-sc" title="Group score (0–100)"><i style="width:${g.score}%;background:${short ? 'var(--dn)' : 'var(--up)'}"></i></span></div>` +

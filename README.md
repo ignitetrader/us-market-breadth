@@ -195,3 +195,7 @@ Page under *Where the money is*. The idea: the money is made when an industry gr
 ## Decision workflow
 
 `site/flow.js` renders the **Decision workflow** section (Today group): market bias → confirm with breadth → where the money flows → a long path and a short path (groups, setups, plan; the path against the bias is dimmed) → risk check (events, earnings) → execute and journal. Every step shows today's live answer and links to its section. The ETFs page opens with a **long / short board**: the 7 strongest and 7 weakest theme funds (ranked by `etfThemes`), each with its best holdings above the 50-day (long) or weakest below it (short), then a compact table with a Rotation label per fund.
+
+## Entry readiness
+
+Every stock gets an **entry readiness** score (0–100, `BPReady` in `ideas.js`): tight 10-day range 25%, volume drying up (10-day vs 50-day) 20%, close to the 50-day and not stretched 20%, small risk to the stop 20%, upper part of the 3-month range 15%. Tags: Ready (70+), Forming (50–69), Not ready, Extended, wait (more than 4 ATR above the 50-day), Below 50-day. Long chip lists (group board, money-flow names, ETF board, themes) sort by readiness, then RS; extended names get a dashed red outline and every chip's hover shows its readiness. The RS trend table on the theme pages has an Entry column. The data job adds `vc`, `t10` and `rp` per stock.

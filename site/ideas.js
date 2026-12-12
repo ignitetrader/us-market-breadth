@@ -64,6 +64,23 @@ let M1 = null, M1S = null;
 const m1Pct = s => { const {S} = B(); if (M1S !== S) { M1S = S; M1 = new Map(); const a = S.filter(x => x.r20 != null).sort((x, y) => x.r20 - y.r20);
   a.forEach((x, i) => M1.set(x.t, Math.round(1 + 98 * i / Math.max(1, a.length - 1)))); } return M1.get(s.t); };
 window.BPM1 = m1Pct;
+
+/* ---------- entry quality ---------- */
+/* Entry readiness 0-100 for a long: tight 10-day range, volume drying up, close to the 50-day (not stretched),
+   small risk to the stop, and sitting in the upper part of its 3-month range. */
+const lin = (v, good, bad) => v == null || isNaN(v) ? 50 : Math.max(0, Math.min(100, 100 * (bad - v) / (bad - good)));
+window.BPReady = s => {
+  const x = s.x50, pl = s.pl ? plan(s) : null;
+  const tight = lin(s.t10, 6, 20), vol = lin(s.vc, 0.6, 1.3);
+  const ext = x == null ? 50 : x < 0 ? lin(-x, 0, 1.5) : x <= 2 ? 100 : lin(x, 2, 5);
+  const rk = pl ? pl.risk : s.t10, risk = lin(rk, 4, 10), pos = s.rp == null ? 50 : Math.max(0, Math.min(100, 100 * (s.rp - 40) / 45));
+  let score = Math.round(0.25 * tight + 0.2 * vol + 0.2 * ext + 0.2 * risk + 0.15 * pos);
+  const tag = !s.a50 ? ['Below 50-day', 'bad'] : x != null && x > 4 ? ['Extended, wait', 'ext'] : score >= 70 ? ['Ready', 'good'] : score >= 50 ? ['Forming', 'neu'] : ['Not ready', 'neu'];
+  return {score, tag: tag[0], lv: tag[1], ext: tag[1] === 'ext', risk: rk, pl};
+};
+// shared helpers for chip lists: extra chip class and hover text
+window.BPChipX = s => { const r = window.BPReady(s);
+  return {cls: r.ext ? ' ext' : '', txt: ` · ${r.tag} (readiness ${r.score})`, r}; };
 const sizeTxt = m => m >= 1 ? '' : m >= 0.5 ? ', half size' : ', small';
 window.BPVerdict = s => {
   const {D, fmt, dWk, sig} = B(), G = sig() ?? {lm: 0.5, sm: 0.5};
