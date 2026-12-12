@@ -331,6 +331,7 @@ def make_demo_prices(n_stocks: int = 600, n_days: int = 780, seed: int = 7):
 INDEX_SYMBOLS = [  # (yahoo symbol, display name)
     ("^GSPC", "S&P 500"), ("^NDX", "Nasdaq 100"), ("^IXIC", "Nasdaq Composite"), ("^RUT", "Russell 2000"),
     ("RSP", "S&P 500 equal weight (RSP)"), ("SPY", "S&P 500 ETF (SPY)"), ("^VIX", "VIX volatility index"),
+    ("BTC-USD", "Bitcoin (BTCUSD)"), ("GC=F", "Gold"), ("SI=F", "Silver"), ("CL=F", "Crude oil (WTI)"),
 ]
 
 
@@ -361,6 +362,8 @@ def make_demo_indices(px: dict[str, pd.DataFrame], seed: int = 11) -> dict[str, 
     out["^NDX"] = out["^IXIC"] * 1.35
     vol = spx.pct_change().rolling(20, min_periods=5).std() * np.sqrt(252) * 100
     out["^VIX"] = (vol * 1.15 + 3).bfill().clip(lower=9)
+    for k, base in (("BTC-USD", 60000.0), ("GC=F", 2400.0), ("SI=F", 28.0), ("CL=F", 75.0)):
+        out[k] = base * pd.Series(np.exp(np.cumsum(rng.normal(0, 0.015, len(spx)))), index=spx.index)
     frames = {}
     for k, c in out.items():
         r = c.pct_change().fillna(0)

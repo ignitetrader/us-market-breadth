@@ -298,7 +298,7 @@ function indexes() {
   if (!I.length) { $('#idx-tbl').innerHTML = '<div class="empty">Index data was not available in this build.</div>'; return; }
   const yes = (b, inv) => `<span class="dot" style="background:${b !== !!inv ? 'var(--up)' : 'var(--dn)'}"></span>${b ? 'Yes' : 'No'}`;
   $('#idx-tbl').innerHTML = `<table><thead><tr><th style="cursor:default">Index</th><th class="num" style="cursor:default">Last</th><th class="num" style="cursor:default">Day</th><th class="num" style="cursor:default">1 month</th><th class="num" style="cursor:default">3 months</th><th class="num" style="cursor:default">Off high</th><th style="cursor:default">Above 50d</th><th style="cursor:default">Above 200d</th><th style="cursor:default">6 months</th></tr></thead><tbody>` +
-    I.map(i => { const v = i.sym === '^VIX', sp = i.spark.slice(-126); return `<tr><td>${esc(i.name)}</td><td class="num">${esc(i.last.toLocaleString('en-US', {maximumFractionDigits: 2}))}</td>` +
+    I.map(i => { const v = i.sym === '^VIX', sp = i.spark.slice(-126); return `${i.sym === 'BTC-USD' ? '<tr class="idx-sep"><td colspan="9">Crypto &amp; commodities</td></tr>' : ''}<tr><td>${esc(i.name)}</td><td class="num">${esc(i.last.toLocaleString('en-US', {maximumFractionDigits: 2}))}</td>` +
       ['c1', 'r20', 'r63'].map(k => `<td class="num"><span class="${v ? pctCls(-i[k]) : pctCls(i[k])}">${sgn(i[k])}%</span></td>`).join('') +
       `<td class="num">${v ? '–' : fmt(i.d52) + '%'}</td><td>${yes(i.a50, v)}</td><td>${yes(i.a200, v)}</td><td>${spark(sp, v ? sp.at(-1) <= sp[0] : sp.at(-1) >= sp[0])}</td></tr>`; }).join('') + '</tbody></table>';
   const sp = idx('^GSPC'), rsp = idx('RSP'), vix = idx('^VIX');
