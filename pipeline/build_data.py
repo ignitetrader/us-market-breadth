@@ -706,11 +706,6 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     vars_ = (vadj.rank(pct=True) * 98 + 1).round()
     ma10 = close.iloc[-10:].mean()
     grades = setup_grades(close, low, vol, dv20)
-    # ---- entry-readiness inputs ----
-    vcon = vol.iloc[-10:].mean() / vol.iloc[-50:].mean()                              # volume contraction: 10-day vs 50-day
-    t10 = 100 * (hi10 - lo10) / last                                                  # 10-day range, % of price
-    lo63, hi63 = low.iloc[-63:].min(), high.iloc[-63:].max()
-    rp63 = 100 * (last - lo63) / (hi63 - lo63).replace(0, np.nan)                     # position in the 3-month range
 
     stocks = []
     for t in close.columns:
@@ -742,7 +737,6 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             "a50": bool(last[t] > ma50[t]), "a200": bool(last[t] > ma200[t]),
             # % distance from the 50 and 200-day averages
             "p50": r2(100 * (last[t] / ma50[t] - 1)), "p200": r2(100 * (last[t] / ma200[t] - 1)),
-            "vc": r2(vcon[t]), "t10": r2(t10[t]), "rp": None if pd.isna(rp63[t]) else int(round(rp63[t])),
             "adr": r2(adr[t]), "rv": r2(vtd[t]), "x50": r2(ext50[t]), "u200": bool(up200[t]) if pd.notna(m200.iloc[-21][t]) else None,
             "vars": None if pd.isna(vars_[t]) else int(vars_[t]),
             "stg": None if pd.isna(stage[t]) else int(stage[t]),
