@@ -120,6 +120,9 @@ const T = {
   etfs() { const {D, fmt, sgn} = B(), E = (D.etfs ?? []).filter(e => e.vs != null && e.sym !== 'SPY'); if (!E.length) return null;
     const beat = E.filter(e => e.vs > 0).length, top = [...E].sort((a, b) => b.vs - a.vs)[0];
     return [beat / E.length >= 0.5 ? 'good' : beat / E.length < 0.3 ? 'bad' : 'neu', `${beat} of ${E.length} ETFs beat SPY over 3 months. Strongest: ${top.sym} (${sgn(top.vs)} pts vs SPY).`]; },
+  themes() { const T = window.BPThemesSum; if (!T) return null;
+    const r = T.rise.filter(x => x.verdict !== 'Mixed' && x.steam !== 'Faded'), f = T.fall.filter(x => x.verdict !== 'Mixed' && x.steam !== 'Bouncing');
+    return [r.length > f.length ? 'good' : f.length > r.length ? 'bad' : 'neu', `${r.length} groups rising with steam${r.length ? ` (${r.slice(0, 3).map(x => x.g).join(', ')})` : ''}, ${f.length} falling${f.length ? ` (${f.slice(0, 3).map(x => x.g).join(', ')})` : ''}. ${r.length > f.length ? 'Money is moving into new groups: the long side is broadening.' : f.length > r.length ? 'More groups are breaking down than breaking in: the short side is broadening.' : 'Rotation is balanced.'}`]; },
   leaders() { const {D} = B(), g = D.rotation?.groups ?? []; if (!g.length) return null;
     const w = g.filter(x => x.n >= 4).slice(-3).reverse();
     return ['neu', `Longs: look first in ${g.slice(0, 3).map(x => x.g).join(', ')}. Shorts: look first in ${w.map(x => x.g).join(', ')}.`]; },

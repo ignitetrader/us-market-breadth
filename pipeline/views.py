@@ -68,6 +68,57 @@ def group_scores(close: pd.DataFrame, high: pd.DataFrame, groups: pd.Series, wee
 
 
 # --------------------------------------------------------------------------
+# Rising and falling themes: daily rank path plus inside-the-group breadth, now vs N sessions ago
+# --------------------------------------------------------------------------
+def themes(close: pd.DataFrame, high: pd.DataFrame, groups: pd.Series, look: int = 5, path: int = 15) -> dict:
+    """For each industry group: its daily rank over the last `path` sessions (same score as
+    group_scores), and now vs `look` sessions ago: share above the 50-day, share within 5% of a
+    26-week and 52-week high, median RS rating (1-99) and median 1-month return."""
+    r20 = close / close.shift(20) - 1
+    r63 = close / close.shift(63) - 1
+    a50 = close > close.rolling(50, min_periods=50).mean()
+    near = close >= 0.95 * high.rolling(252, min_periods=120).max()
+    n26 = close >= 0.95 * high.rolling(126, min_periods=100).max()
+    lead = r63.rank(axis=1, pct=True) >= 0.8
+    g = groups.reindex(close.columns)
+    sizes = g.value_counts()
+    keep = sizes[sizes >= MIN_GROUP].index
+    n = len(close)
+    idx = [i for i in range(n - path, n) if i >= 252]
+    if len(idx) <= look:
+        return {}
+
+    def rs_at(i):
+        c = close.iloc[i]
+        raw = sum(w * (c / close.iloc[i - k] - 1) for w, k in ((0.4, 63), (0.2, 126), (0.2, 189), (0.2, 252)))
+        return raw.rank(pct=True) * 98 + 1
+
+    def stats_at(i):
+        df = pd.DataFrame({"g": g, "r20": r20.iloc[i], "r63": r63.iloc[i], "a50": a50.iloc[i].astype(float),
+                           "near": near.iloc[i].astype(float), "lead": lead.iloc[i].astype(float),
+                           "n26": n26.iloc[i].astype(float), "rs": rs_at(i)})
+        df = df[df["g"].isin(keep) & df["r20"].notna()]
+        agg = df.groupby("g").agg(r20=("r20", "median"), r63=("r63", "median"), a50=("a50", "mean"),
+                                  near=("near", "mean"), lead=("lead", "mean"), n26=("n26", "mean"), rs=("rs", "median"))
+        score = agg[["r20", "r63", "a50", "near", "lead"]].rank(pct=True).mean(axis=1) * 100
+        agg["rank"] = score.round(1).rank(ascending=False, method="first")
+        return agg
+
+    snaps = [stats_at(i) for i in idx]
+    now, ago = snaps[-1], snaps[-1 - look]
+    r1 = lambda x: None if x is None or pd.isna(x) else round(float(x), 1)
+    out = []
+    for grp in now.index:
+        pth = [int(s.loc[grp, "rank"]) if grp in s.index else None for s in snaps]
+        a = ago.loc[grp] if grp in ago.index else None
+        nw = now.loc[grp]
+        pair = lambda k, m=100: [r1(a[k] * m) if a is not None else None, r1(nw[k] * m)]
+        out.append({"g": grp, "n": int(sizes[grp]), "path": pth,
+                    "a50": pair("a50"), "n26": pair("n26"), "n52": pair("near"), "rs": pair("rs", 1), "r20": pair("r20")})
+    return {"look": look, "dates": [close.index[i].strftime("%Y-%m-%d") for i in idx], "total": len(now), "groups": out}
+
+
+# --------------------------------------------------------------------------
 # Money flow by company size
 # --------------------------------------------------------------------------
 def cap_tiers(close: pd.DataFrame, vol: pd.DataFrame, caps: pd.Series) -> list[dict] | None:

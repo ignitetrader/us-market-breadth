@@ -179,6 +179,16 @@ site/data/us.json           generated data (demo data until the job runs)
 
 `site/money.js` turns the rotation data into one decision flow: a **money map** (risk-on / risk-off from growth vs defensive sectors over 1 month, the 3 sectors money is flowing into and out of, and where to hunt longs and shorts), a **sector rotation table** (each sector placed as Leading, Improving, Weakening or Lagging from its 3-month and 1-month return vs the average stock, with its Stage 2 / Stage 4 split), and a **long / short group board** (the 7 strongest and 7 weakest industry groups with their best candidates and TradingView downloads). The full group explorer stays below it.
 
+## Rising and falling themes
+
+Page under *Where the money is*. The idea: the money is made when an industry group climbs from the middle of the ranking into the strongest ones, not by sitting in the #1 group (and on the short side, when a group slides from the middle into the weakest).
+
+- The data job (`views.themes`) ranks every group daily for the last 15 sessions and stores, now and 5 sessions ago, the share above the 50-day, the share within 5% of a 26-week and 52-week high, the median RS rating and the median 1-month return (`rotation.themes` in us.json).
+- **Strong themes** table: the top fifth today plus every rising group, with rank then → now, changes in points, a verdict (Improving / Mixed / Weakening) and a steam check (Holding / Slipping).
+- **Crossing map**: rank 5 sessions ago vs today for every group, with the Breaking in and Breaking down zones.
+- **Rising / falling cards**: verdict (Breaking in, Climbing, Losing the lead, Breaking down, Sliding, Mixed), steam check from the daily rank path (Accelerating, Holding, Stalling, Faded / Bouncing), rank sparkline, breadth meters and the best long or short names. TradingView list downloads per side.
+- The Decision workflow shows the top 3 confirmed rising groups (step 4L↑) and falling groups (step 4S↓).
+
 ## Decision workflow
 
 `site/flow.js` renders the **Decision workflow** section (Today group): market bias → confirm with breadth → where the money flows → a long path and a short path (groups, setups, plan; the path against the bias is dimmed) → risk check (events, earnings) → execute and journal. Every step shows today's live answer and links to its section. The ETFs page opens with an ETF map (leading and lagging themes, plus a macro risk read from gold, bonds, dollar, oil, bitcoin and copper) and a compact table with a Rotation label per fund.
