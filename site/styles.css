@@ -610,3 +610,7 @@ a.mm-chip{color:inherit;text-decoration:none}a.mm-chip:hover b{text-decoration:u
 .wf-ph{display:flex;align-items:center;gap:8px}.wf-ph small{color:var(--mute)}
 .wf-path .wf-step{padding:10px 12px}.wf-path .wf-n{min-width:34px}
 @media(max-width:800px){.wf-branch{grid-template-columns:minmax(0,1fr)}}
+
+.wf-mega{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+.wf-mega li{font-size:13.5px;line-height:1.35}.wf-mega .vt{font-size:11px;margin:0 4px}.wf-mega small{color:var(--mute)}
+.wf-a>span{min-width:0}

@@ -12,6 +12,15 @@ window.BPFlow = () => {
   const grp = (D.rotation?.groups ?? []).filter(g => g.n >= 4), gL = grp.slice(0, 3).map(g => g.g), gS = grp.slice(-3).reverse().map(g => g.g);
   let nL = 0, nS = 0, nSW = 0;
   for (const s of S) { const v = window.BPVerdict(s); if (v.lv === 'good') nL++; else if (v.lv === 'short') nS++; else if (v.lv === 'sw') nSW++; }
+  // liquid mega caps (same filter as Trade ideas / the screener preset), best picks per side
+  const {store, tv, fmt: f2} = B(), cap = +store.get('mega.cap', '200'), dvm = +store.get('mega.dv', D.mode === 'demo' ? '250' : '1000');
+  const mega = S.filter(s => (s.cap ?? 0) >= cap && (s.dv ?? 0) >= dvm).map(s => ({s, v: window.BPVerdict(s)}));
+  const mL = mega.filter(x => x.v.lv === 'good').sort((a, b) => (b.s.rs ?? 0) - (a.s.rs ?? 0));
+  const wL = mega.filter(x => x.v.lv === 'neu' && x.s.a50 && x.s.a200 && (x.s.rs ?? 0) >= 70).sort((a, b) => (b.s.rs ?? 0) - (a.s.rs ?? 0));
+  const mS = mega.filter(x => x.v.lv === 'short').sort((a, b) => (a.s.rs ?? 0) - (b.s.rs ?? 0));
+  const wS = mega.filter(x => x.v.lv === 'sw').sort((a, b) => (a.s.rs ?? 0) - (b.s.rs ?? 0));
+  const pickRow = ({s, v}) => `<li><a href="${tv(s.t)}" target="_blank" rel="noopener"><b>${esc(s.t)}</b></a> <span class="vt ${v.lv}">${esc(v.v)}</span> <small>RS ${s.rs ?? '–'}${s.sp ? ` · grade ${esc(s.sp.g)}` : ''}${v.plan ? ` · ${v.plan.short ? 'sell below' : 'buy above'} $${f2(v.plan.entry, 2)}, stop $${f2(v.plan.stop, 2)}` : ` · ${esc(v.why)}`}</small></li>`;
+  const megaBox = (go, watch, short) => `<ul class="wf-mega">${go.slice(0, 5).map(pickRow).join('')}${go.length < 3 ? watch.slice(0, 3 - Math.min(go.length, 3)).map(pickRow).join('') : ''}</ul>${!go.length && !watch.length ? `<p class="note">No liquid mega cap fits the ${short ? 'short' : 'long'} side today.</p>` : ''}`;
   const ev = upcoming(3).filter(e => e.imp === 'High');
   const earn = S.filter(s => s.ed != null && s.ed >= 0 && s.ed <= 2).length;
   const breadthOk = s2 == null ? 'neu' : s2 > s4 ? 'good' : s4 >= 50 ? 'bad' : 'neu';
@@ -28,11 +37,13 @@ window.BPFlow = () => {
       <div class="wf-path long ${side === 'short' ? 'dim' : ''}"><div class="wf-ph"><span class="vt good">Long path</span><small>${side === 'short' ? 'against the bias: small or skip' : side === 'long' ? 'favoured today' : 'half size'}</small></div>
         ${step('4L', 'Strongest groups', 'Only buy inside leading groups', esc(gL.join(', ') || '–'), 'good', '#leaders')}
         ${step('5L', 'Long setups', 'RS 70+, above a rising 200-day, tight base or pullback', `<b>${nL}</b> stocks with a buy setup today.`, nL ? 'good' : 'neu', '#ideas')}
+        ${step('5L+', 'Liquid mega caps', `$${cap}B+ value, $${dvm >= 1000 ? dvm / 1000 + 'B' : dvm + 'M'}+ a day: the easiest names to trade in size`, `<b>${mL.length}</b> with a buy setup${mL.length ? '' : '; closest to one:'}${megaBox(mL, wL, false)}`, mL.length ? 'good' : 'neu', '#ideas')}
         ${step('6L', 'Plan', 'Entry above the trigger, stop under the base', 'Buy-stop entry, stop 1.5 to 8% away, sell a third at 2R, trail the rest.', 'neu', '#sizer')}
       </div>
       <div class="wf-path short ${side === 'long' ? 'dim' : ''}"><div class="wf-ph"><span class="vt short">Short path</span><small>${side === 'long' ? 'against the bias: small or skip' : side === 'short' ? 'favoured today' : 'half size'}</small></div>
         ${step('4S', 'Weakest groups', 'Only short inside lagging groups', esc(gS.join(', ') || '–'), 'bad', '#leaders')}
         ${step('5S', 'Short setups', 'RS 30 or lower, below a falling 200-day, failed bounce or breakdown', `<b>${nS}</b> with a short setup, ${nSW} on short watch.`, nS ? 'bad' : 'neu', '#shorts')}
+        ${step('5S+', 'Liquid mega caps', 'Big, liquid names: easy to borrow and to exit', `<b>${mS.length}</b> with a short setup${mS.length ? '' : '; on short watch:'}${megaBox(mS, wS, true)}`, mS.length ? 'bad' : 'neu', '#ideas')}
         ${step('6S', 'Plan', 'Entry below the trigger, stop above the bounce', 'Sell-stop entry, stop above the bounce high, cover a third at 2R, trail the rest.', 'neu', '#sizer')}
       </div>
     </div>` + arrow +
