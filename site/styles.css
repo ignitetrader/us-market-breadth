@@ -704,3 +704,6 @@ tr.idx-sep td{font-size:12px;font-weight:600;color:var(--mute);text-transform:up
 @media(max-width:600px){.wf-secs{grid-template-columns:minmax(0,1fr)}}
 .tk-good{color:var(--up)}.tk-bad{color:var(--dn)}.tk-neu{color:#b7791f}
 .tk-imp{color:#4f7cf7}
+.ai-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}.ai-sum b{font-size:22px;display:block;margin:2px 0}
+.ai-t td{vertical-align:top}.ai-t tr.ai-chips td{border-top:0;padding-top:0;padding-bottom:14px}.ai-t tr:not(.ai-chips) td{border-bottom:0}
+@media(max-width:800px){.ai-sum{grid-template-columns:minmax(0,1fr)}}

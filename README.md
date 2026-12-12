@@ -179,6 +179,10 @@ site/data/us.json           generated data (demo data until the job runs)
 
 `site/money.js` turns the rotation data into one decision flow: a **money map** (risk-on / risk-off from growth vs defensive sectors over 1 month, the 3 sectors money is flowing into and out of, and where to hunt longs and shorts), a **sector rotation table** (each sector placed as Leading, Improving, Weakening or Lagging from its 3-month and 1-month return vs the average stock, with its Stage 2 / Stage 4 split), and a **long / short group board** (the 7 strongest and 7 weakest industry groups with their best candidates and TradingView downloads). The full group explorer stays below it.
 
+## AI theme
+
+Page under *Where the money is* (`site/ai.js`). A hand-picked list of AI-linked stocks split into five layers (chips, networking & hardware, power & data centres, platforms & cloud, AI software), whatever their industry group. Each layer shows its rotation quadrant, 1M and 3M return vs the median stock, share above the 50-day, median RS, setup counts and its stocks. Edit `LAYERS` in `ai.js` to change the list. CSV and TradingView downloads.
+
 ## Rising and falling themes
 
 Page under *Where the money is*. The idea: the money is made when an industry group climbs from the middle of the ranking into the strongest ones, not by sitting in the #1 group (and on the short side, when a group slides from the middle into the weakest).

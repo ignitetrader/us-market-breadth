@@ -28,7 +28,7 @@
     <a href="#indexes">Indexes &amp; VIX</a><a href="#history">Breadth table &amp; charts</a>
     </div>
     <div class="sg sg-money"><div class="sgh">Where the money is</div>
-    <a href="#sectors">Sectors &amp; rotation</a><a href="#themes">Rising &amp; falling themes</a><a href="#leaders">Industry groups</a><a href="#etfs">ETFs &amp; commodities</a>
+    <a href="#sectors">Sectors &amp; rotation</a><a href="#themes">Rising &amp; falling themes</a><a href="#ai">AI theme</a><a href="#leaders">Industry groups</a><a href="#etfs">ETFs &amp; commodities</a>
     </div>
     <div class="sg sg-find"><div class="sgh">Find trades</div>
     <a href="#screener">Stock screener</a>
@@ -275,6 +275,20 @@
       <li><b>Steam check:</b> the daily rank path over the week. <b>Accelerating</b> = best (or worst) rank of the week today. <b>Holding</b> = kept the move. <b>Stalling</b> = gave back part. <b>Faded</b> / <b>Bouncing</b> = gave back most: a likely false start.</li>
       <li><b>Crossing map:</b> each dot is a group. Left to right = rank 5 sessions ago, bottom to top = rank today. Dots above the dashed line improved. The green corner holds groups breaking in; the red corner groups breaking down. Hover a dot for its numbers; click it to jump to its card.</li>
       <li><b>Use it:</b> on a long-bias day, work the rising cards that say Breaking in or Climbing with steam Accelerating or Holding. On a short-bias day, work the falling cards. Against the bias, keep it to a watchlist. Mid-ranked groups give more upside but more false starts than the #1 group, so wait for the steam check to hold 2 to 3 sessions before sizing up.</li>
+    </ul></details>
+  </div>
+</section>
+
+<section class="band" id="ai" hidden>
+  <div class="wrap panel">
+    <div class="phead"><div><h2 id="ai-title">AI theme</h2><p>AI-linked US stocks in one place, split into the layers of the AI build-out, whatever their industry group: chips, networking and hardware, power and data centres, platforms and cloud, and AI software.</p></div>
+      <div class="btns"><button class="btn" id="ai-csv" type="button">CSV ⬇</button><button class="btn" id="ai-tv" type="button">TradingView list ⬇</button></div></div>
+    <div id="ai-body"></div>
+    <details class="how"><summary>How to read this</summary><ul>
+      <li><b>Layers:</b> a hand-picked list, not a data screen. Money usually moves through the layers in waves: chips first, then networking and power, then the software that uses AI.</li>
+      <li><b>Rotation, 1M and 3M vs market:</b> the layer's median stock against the median of all stocks, in percentage points. Leading = ahead on both, Improving = behind over 3 months but ahead this month, Weakening = ahead over 3 months but behind this month, Lagging = behind on both.</li>
+      <li><b>Chips:</b> sorted strongest RS first. Green = buy setup today, purple = short setup, pink = short watch, grey = no setup. Hover for the verdict; click for the chart.</li>
+      <li><b>Use it:</b> buy setups from Leading or Improving layers on a long-bias day; shorts from Lagging layers on a short-bias day.</li>
     </ul></details>
   </div>
 </section>
@@ -748,6 +762,7 @@
 <script src="decide.js"></script>
 <script src="money.js"></script>
 <script src="themes.js"></script>
+<script src="ai.js"></script>
 <script src="flow.js"></script>
 </body>
 </html>

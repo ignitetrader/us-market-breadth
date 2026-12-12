@@ -127,6 +127,9 @@ const T = {
   themes() { const T = window.BPThemesSum; if (!T) return null;
     const r = T.rise.filter(x => x.verdict !== 'Mixed' && x.steam !== 'Faded'), f = T.fall.filter(x => x.verdict !== 'Mixed' && x.steam !== 'Bouncing');
     return [r.length > f.length ? 'good' : f.length > r.length ? 'bad' : 'neu', `${r.length} groups rising with steam${r.length ? ` (${r.slice(0, 3).map(x => x.g).join(', ')})` : ''}, ${f.length} falling${f.length ? ` (${f.slice(0, 3).map(x => x.g).join(', ')})` : ''}. ${r.length > f.length ? 'Money is moving into new groups: the long side is broadening.' : f.length > r.length ? 'More groups are breaking down than breaking in: the short side is broadening.' : 'Rotation is balanced.'}`]; },
+  ai() { const A = window.BPAISum; if (!A) return null; const {fmt} = B();
+    const lv = A.aiA50 >= A.mkA50 + 5 ? 'good' : A.aiA50 <= A.mkA50 - 5 ? 'bad' : 'neu';
+    return [lv, `${fmt(A.aiA50, 0)}% of AI stocks are above their 50-day vs ${fmt(A.mkA50, 0)}% of all stocks. Strongest layer: ${A.best}; weakest: ${A.worst}.`, [['Strongest layer: ', A.best, 'good'], ['weakest: ', A.worst, 'bad']]]; },
   leaders() { const {D} = B(), g = D.rotation?.groups ?? []; if (!g.length) return null;
     const w = g.filter(x => x.n >= 4).slice(-3).reverse();
     return ['neu', `Longs: look first in ${g.slice(0, 3).map(x => x.g).join(', ')}. Shorts: look first in ${w.map(x => x.g).join(', ')}.`]; },
