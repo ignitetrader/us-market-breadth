@@ -44,7 +44,7 @@ window.BPFlow = () => {
   const arrow = '<div class="wf-arrow" aria-hidden="true"></div>';
   box.innerHTML =
     step(1, 'Market bias', 'Which side has the edge, and how big can I be?', `<b>${esc(G.env[0])}</b>: long ${lm}, short ${sm}.${G.wash ? ' Washed out: no new shorts after a flush.' : G.hot ? " Stretched: don't chase longs." : ''}`, side === 'long' ? 'good' : side === 'short' ? 'bad' : 'neu', '#start') + arrow +
-    step(2, 'Confirm with breadth', 'Do most stocks agree with the bias?', `Stage 2 ${s2 == null ? '–' : fmt(s2, 0) + '%'} vs Stage 4 ${s4 == null ? '–' : fmt(s4, 0) + '%'}; ${L.nh52} new highs vs ${L.nl52} lows. ${agree ? 'Breadth agrees: act on the bias.' : 'Breadth disagrees: cut size in half again.'}`, breadthOk, '#breadth') + arrow +
+    step(2, 'Confirm with breadth', 'Do most stocks agree with the bias?', `Stage 2 ${s2 == null ? '–' : fmt(s2, 0) + '%'} vs Stage 4 ${s4 == null ? '–' : fmt(s4, 0) + '%'}; ${L.nh52} new highs vs ${L.nl52} lows. ${agree ? 'Breadth agrees: act on the bias.' : 'Breadth disagrees: cut size in half again.'}`, breadthOk, '#history') + arrow +
     step(3, 'Where the money flows', 'Risk-on or risk-off? Which sectors?', `<b>${esc(M.risk ?? '–')}</b>. Leading: ${esc((M.lead ?? []).join(', ') || 'none')}. Lagging: ${esc((M.lag ?? []).join(', ') || 'none')}.`, M.lv ?? 'neu', '#sectors') + arrow +
     `<div class="wf-branch">
       <div class="wf-path long ${side === 'short' ? 'dim' : ''}"><div class="wf-ph"><span class="vt good">Long path</span><small>${side === 'short' ? 'against the bias: small or skip' : side === 'long' ? 'favoured today' : 'half size'}</small></div>
