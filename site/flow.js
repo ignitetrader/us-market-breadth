@@ -49,7 +49,6 @@ window.BPFlow = () => {
     `<div class="wf-branch">
       <div class="wf-path long ${side === 'short' ? 'dim' : ''}"><div class="wf-ph"><span class="vt good">Long path</span><small>${side === 'short' ? 'against the bias: small or skip' : side === 'long' ? 'favoured today' : 'half size'}</small></div>
         ${step('4L', 'Strongest groups', 'Only buy inside leading groups', esc(gL.join(', ') || '–'), 'good', '#leaders')}
-        ${step('4L↑', 'Rising groups', 'Climbing from the middle into the leaders: the next ones to lead', `<b>${esc(okR.map(r => r.g).join(', ') || '–')}</b>${rBox(okR, false)}`, okR.length ? 'good' : 'neu', '#themes')}
         ${step('4L+', 'Leading themes (ETFs)', 'Top 3 funds beating SPY, with their strongest holdings', `<b>${esc(tL.map(e => e.sym).join(', ') || '–')}</b> <small class="note">· green chip = buy setup today; hover for the verdict</small>${themeBox(tL, false)}${eLine(eR, false)}`, tL.length ? 'good' : 'neu', '#etfs')}
         ${step('5L', 'Long setups', 'RS 70+, above a rising 200-day, tight base or pullback', `<b>${nL}</b> stocks with a buy setup today.`, nL ? 'good' : 'neu', '#ideas')}
         ${step('5L+', 'Liquid mega caps', `$${cap}B+ value, $${dvm >= 1000 ? dvm / 1000 + 'B' : dvm + 'M'}+ a day: the easiest names to trade in size`, `<b>${mL.length}</b> with a buy setup${mL.length ? '' : '; closest to one:'}${megaBox(mL, wL, false)}`, mL.length ? 'good' : 'neu', '#ideas')}
@@ -57,7 +56,6 @@ window.BPFlow = () => {
       </div>
       <div class="wf-path short ${side === 'long' ? 'dim' : ''}"><div class="wf-ph"><span class="vt short">Short path</span><small>${side === 'long' ? 'against the bias: small or skip' : side === 'short' ? 'favoured today' : 'half size'}</small></div>
         ${step('4S', 'Weakest groups', 'Only short inside lagging groups', esc(gS.join(', ') || '–'), 'bad', '#leaders')}
-        ${step('4S↓', 'Falling groups', 'Sliding from the middle toward the bottom: where fresh shorts come from', `<b>${esc(okF.map(r => r.g).join(', ') || '–')}</b>${rBox(okF, true)}`, okF.length ? 'bad' : 'neu', '#themes')}
         ${step('4S+', 'Lagging themes (ETFs)', 'Bottom 3 funds trailing SPY, with their weakest holdings', `<b>${esc(tS.map(e => e.sym).join(', ') || '–')}</b> <small class="note">· purple chip = short setup, pink = short watch</small>${themeBox(tS, true)}${eLine(eF, true)}`, tS.length ? 'bad' : 'neu', '#etfs')}
         ${step('5S', 'Short setups', 'RS 30 or lower, below a falling 200-day, failed bounce or breakdown', `<b>${nS}</b> with a short setup, ${nSW} on short watch.`, nS ? 'bad' : 'neu', '#shorts')}
         ${step('5S+', 'Liquid mega caps', 'Big, liquid names: easy to borrow and to exit', `<b>${mS.length}</b> with a short setup${mS.length ? '' : '; on short watch:'}${megaBox(mS, wS, true)}`, mS.length ? 'bad' : 'neu', '#ideas')}
