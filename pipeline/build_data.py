@@ -735,6 +735,8 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             "sd": setup.get(t, {}).get("sd"), "sw": setup.get(t, {}).get("sw", False),
             "rs": None if pd.isna(rs[t]) else int(rs[t]),
             "a50": bool(last[t] > ma50[t]), "a200": bool(last[t] > ma200[t]),
+            # % distance from the 50 and 200-day averages
+            "p50": r2(100 * (last[t] / ma50[t] - 1)), "p200": r2(100 * (last[t] / ma200[t] - 1)),
             "adr": r2(adr[t]), "rv": r2(vtd[t]), "x50": r2(ext50[t]), "u200": bool(up200[t]) if pd.notna(m200.iloc[-21][t]) else None,
             "vars": None if pd.isna(vars_[t]) else int(vars_[t]),
             "stg": None if pd.isna(stage[t]) else int(stage[t]),

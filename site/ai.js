@@ -89,18 +89,26 @@ window.BPAI = () => {
   const rsTable = rows => {
     const P = rsPeriods(), k = store.get('theme.rsk', 'd');
     const list = rows.flatMap(r => r.a.map(z => { const p = P.get(z.s.t) ?? {}; return {...z, L: r.k, p, d: p.m1 != null && p.m12 != null ? p.m1 - p.m12 : null, tr: rsTrend(p)}; })).filter(x => !inTheme || x.s.t === find);
+    const vOrd = {good: 0, neu: 1, sw: 2, short: 3, bad: 4};
     const ord = {Improving: 0, 'Steady strong': 1, Mixed: 2, 'Steady weak': 3, Slipping: 4};
-    const val = x => k === 't' ? x.s.t : k === 'L' ? x.L : k === 'tr' ? ord[x.tr] : k === 'd' ? -(x.d ?? -999) : -(x.p[k] ?? -1);
+    const val = x => k === 't' ? x.s.t : k === 'L' ? x.L : k === 'tr' ? ord[x.tr] : k === 'd' ? -(x.d ?? -999) : k === 'vd' ? vOrd[x.v.lv] ?? 9
+      : ['rs', 'p50', 'p200'].includes(k) ? -(x.s[k] ?? -999) : k === 'd52' ? (x.s.d52 ?? 999) : -(x.p[k] ?? -1);
     list.sort((a, b) => { const p = val(a), q = val(b); return typeof p === 'string' ? p.localeCompare(q) : p - q; });
+    // price vs a moving average: % away, green above / red below; 200-day gets its slope arrow
+    const ma = (p, above, up) => p == null ? (above == null ? '–' : `<span class="${above ? 'pos' : 'neg'}">${above ? 'above' : 'below'}</span>`)
+      : `<span class="${p >= 0 ? 'pos' : 'neg'}">${p > 0 ? '+' : ''}${fmt(p, 1)}%</span>${up == null ? '' : ` <small class="note" title="200-day average ${up ? 'rising' : 'falling'} over the last month">${up ? '↗' : '↘'}</small>`}`;
     const cnt = t => list.filter(x => x.tr === t).length;
     const th = (key, lbl, num = true) => `<th class="${num ? 'num' : ''}${key === k ? ' sortcol' : ''}" data-rk="${key}" style="cursor:pointer">${lbl}</th>`;
     return `<p class="ai-rsum"><span class="th-pill good">${cnt('Improving')} improving</span><span class="th-pill good">${cnt('Steady strong')} steady strong</span><span class="th-pill neu">${cnt('Mixed')} mixed</span><span class="th-pill bad">${cnt('Steady weak')} steady weak</span><span class="th-pill bad">${cnt('Slipping')} slipping</span></p>
-      <div class="scroll"><table class="ai-rs" id="ai-rs"><thead><tr>${th('t', 'Stock', false)}${th('L', 'Layer', false)}${th('m12', 'RS 12M')}${th('m6', 'RS 6M')}${th('m3', 'RS 3M')}${th('m1', 'RS 1M')}${th('d', '1M vs 12M')}${th('tr', 'Trend', false)}<th style="cursor:default">Verdict today</th></tr></thead><tbody>` +
+      <div class="scroll ai-freeze"><table class="ai-rs" id="ai-rs"><thead><tr>${th('t', 'Stock', false)}${th('L', 'Layer', false)}${th('m12', 'RS 12M')}${th('m6', 'RS 6M')}${th('m3', 'RS 3M')}${th('m1', 'RS 1M')}${th('d', '1M vs 12M')}${th('tr', 'Trend', false)}${th('rs', 'RS rating')}${th('p50', 'vs 50d')}${th('p200', 'vs 200d')}${th('d52', 'Off high')}${th('vd', 'Verdict today', false)}</tr></thead><tbody>` +
       list.map(x => `<tr><td><a href="${tv(x.s.t)}" target="_blank" rel="noopener"><b>${esc(x.s.t)}</b></a>${x.s.age < 63 ? '<sup class="note"> IPO</sup>' : ''}${x.s.ed != null && x.s.ed >= 0 && x.s.ed <= 14 ? ' <b style="color:var(--acc)" title="earnings within 2 weeks">●</b>' : ''} <small class="note">${esc((x.s.n ?? '').slice(0, 16))}</small></td><td><small>${esc(x.L)}</small></td>` +
         ['m12', 'm6', 'm3', 'm1'].map(m => `<td class="num"><span class="hc ${heat(x.p[m])}">${x.p[m] ?? '–'}</span></td>`).join('') +
         `<td class="num">${x.d == null ? '–' : `<b class="${x.d > 0 ? 'pos' : x.d < 0 ? 'neg' : ''}">${x.d > 0 ? '▲' : x.d < 0 ? '▼' : ''}${Math.abs(x.d)}</b>`}</td>` +
-        `<td><span class="th-pill ${TREND[x.tr][0]}" title="${esc(TREND[x.tr][1])}">${x.tr}</span></td><td><span class="vt ${x.v.lv}">${esc(x.v.v)}</span></td></tr>`).join('') +
-      '</tbody></table></div><p class="note">RS by period = the stock\'s 12, 6, 3 and 1-month return ranked against all US stocks (1 to 99). Reading left to right shows the path: rising numbers = improving, falling = slipping. <b>Improving</b>: 1M at least 15 above 12M and not fading this month (1M within 5 of 3M or higher). <b>Slipping</b>: the mirror. <b>Steady strong / weak</b>: 70+ / 30 or lower in every period. Click a column to sort.</p>';
+        `<td><span class="th-pill ${TREND[x.tr][0]}" title="${esc(TREND[x.tr][1])}">${x.tr}</span></td><td class="num"><span class="hc ${heat(x.s.rs)}" title="overall RS rating (weighted 12M, recent quarter counts most): the number the verdict uses">${x.s.rs ?? '–'}</span></td>` +
+        `<td class="num">${ma(x.s.p50, x.s.a50, null)}</td><td class="num">${ma(x.s.p200, x.s.a200, x.s.u200)}</td>` +
+        `<td class="num">${x.s.d52 == null ? '–' : `<span class="${x.s.d52 <= 5 ? 'pos' : x.s.d52 >= 30 ? 'neg' : ''}">−${fmt(x.s.d52, 0)}%</span>`}</td>` +
+        `<td><span class="vt ${x.v.lv}" title="${esc(x.v.why ?? '')}">${esc(x.v.v)}</span><br><small class="note ai-why">${esc(x.v.why ?? '')}</small></td></tr>`).join('') +
+      '</tbody></table></div><p class="note">RS by period = the stock\'s 12, 6, 3 and 1-month return ranked against all US stocks (1 to 99). Reading left to right shows the path: rising numbers = improving, falling = slipping. <b>Improving</b>: 1M at least 15 above 12M and not fading this month (1M within 5 of 3M or higher). <b>Slipping</b>: the mirror. <b>Steady strong / weak</b>: 70+ / 30 or lower in every period. <b>RS rating</b>: the overall score the verdict uses, so a stock can have a top 1M RS but a weak rating. <b>vs 50d / 200d</b>: price above (+) or below (−) each average; ↗/↘ = 200-day rising or falling. <b>Off high</b>: % below the 52-week high. <b>Turnaround watch</b>: weak long term but strong this month and above its 50-day, so neither a short nor a buy until it clears the 200-day. Click a column to sort.</p>';
   };
   box.innerHTML = `<div class="ai-sum">
       <div class="mm-card ${tA50 >= mkA50 + 5 ? 'good' : tA50 <= mkA50 - 5 ? 'bad' : 'neu'}"><span class="mm-k">${esc(th.name)} stocks above the 50-day</span><b>${fmt(tA50, 0)}%</b><p>vs ${fmt(mkA50, 0)}% of all stocks: ${esc(th.name)} is ${tA50 >= mkA50 + 5 ? 'stronger than' : tA50 <= mkA50 - 5 ? 'weaker than' : 'in line with'} the market.</p></div>

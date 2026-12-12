@@ -59,6 +59,11 @@ window.BPShortPlan = shortPlan;
    Short: weak (below a falling 200-day or RS 30 or lower), below the 50-day, a short setup, group in the bottom half.
    Size follows the market bias (see signals): full size with the bias, small against it.
    Returns {lv, v, why, plan}. lv: good (long setup), short (short setup), sw (short watch), neu (wait), bad (avoid). */
+// 1-month return as a 1-99 percentile against all stocks (cached per data load)
+let M1 = null, M1S = null;
+const m1Pct = s => { const {S} = B(); if (M1S !== S) { M1S = S; M1 = new Map(); const a = S.filter(x => x.r20 != null).sort((x, y) => x.r20 - y.r20);
+  a.forEach((x, i) => M1.set(x.t, Math.round(1 + 98 * i / Math.max(1, a.length - 1)))); } return M1.get(s.t); };
+window.BPM1 = m1Pct;
 const sizeTxt = m => m >= 1 ? '' : m >= 0.5 ? ', half size' : ', small';
 window.BPVerdict = s => {
   const {D, fmt, dWk, sig} = B(), G = sig() ?? {lm: 0.5, sm: 0.5};
@@ -73,6 +78,9 @@ window.BPVerdict = s => {
       why: `${sp.type.toLowerCase()} below ${$f(sp.entry)}, stop ${$f(sp.stop)} (${fmt(sp.risk, 1)}%)`};
     if (sp && rs <= 40 && !s.a50) return {lv: 'sw', v: 'Short watch', plan: sp, why: `${sp.type.toLowerCase()} set up, but its group is not weak (#${gr} of ${n})`};
     if (!s.a50 && rs <= 40) return {lv: 'sw', v: 'Short watch', why: 'downtrend, no entry yet: short a bounce to the 20-day or a break of a tight range'};
+    // strong 1-month momentum and back above the 50-day: a possible turnaround, not a short
+    const m1 = m1Pct(s);
+    if (s.a50 && m1 != null && m1 >= 70) return {lv: 'neu', v: 'Turnaround watch', why: `weak long term, but 1M RS ${m1} and above its 50-day${s.p200 != null ? ` (${fmt(Math.abs(s.p200), 1)}% ${s.p200 < 0 ? 'under' : 'over'} the 200-day)` : ''}: buy only once it holds above the 200-day; short only if it fails there`};
     if (s.a50 && !s.a200 && s.u200 === false) return {lv: 'sw', v: 'Short watch', why: 'bouncing into its falling 200-day: short a rejection there (failed rally), stop above the 200-day'};
     return {lv: 'bad', v: 'Avoid', why: s.a50 ? 'weak long term but bouncing above its 50-day: no edge either side' : `weak RS ${rs}, mixed trend`};
   }
