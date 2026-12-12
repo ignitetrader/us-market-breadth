@@ -56,6 +56,25 @@ window.BPMoney = () => {
       <div class="mm-side ${side === 'long' ? 'dim' : ''}"><span class="vt short">Short ideas</span> hunt in <b>${grp.short.slice(0, 3).map(g => esc(g.g)).join(', ') || '–'}</b> <small>(weakest groups)</small></div>
       <small class="note">Market bias today: <b>${esc(G?.env?.[0] ?? '–')}</b>${side === 'long' ? ': favour the long list' : side === 'short' ? ': favour the short list' : ': both lists at half size'}.</small>
     </div>`;
+  // ---- 1b. best names in the sectors money is flowing into (longs) and out of (shorts)
+  const nb = $('#mm-names');
+  if (nb) {
+    const ord = {good: 0, short: 0, sw: 1, neu: 2, bad: 3};
+    const best = (r, sh) => r.a.filter(s => s.rs != null && (s.dv ?? 0) >= 20 && (sh ? !s.a50 && s.rs <= 30 : s.a50 && s.rs >= 70)).map(s => ({s, v: window.BPVerdict(s)}))
+      .filter(z => sh ? ['short', 'sw'].includes(z.v.lv) : z.v.lv !== 'bad')
+      .sort((a, b) => (ord[a.v.lv] ?? 2) - (ord[b.v.lv] ?? 2) || (sh ? a.s.rs - b.s.rs : b.s.rs - a.s.rs));
+    const nChip = ({s, v}) => `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · ${esc(s.ind ?? '')} · RS ${s.rs} · 1M ${sgn(s.r20)}% · ${esc(v.v)}: ${esc(v.why)}">${esc(s.t)}<span class="r">${s.rs}</span></a>`;
+    const card = (r, sh, i) => { const all = best(r, sh), p = all.slice(0, 8), ns = all.filter(z => z.v.lv === (sh ? 'short' : 'good')).length;
+      return `<li><div class="lsg-top"><span class="rk">${i + 1}</span><b>${esc(r.k)}</b><small class="${pctCls(r.y)}">${sgn(r.y)} pts</small><span class="lsg-m">${r.n} stocks · ${fmt(r.a50, 0)}% above 50-day · ${all.length} ${sh ? 'weak names (RS 30 or lower, below the 50-day)' : 'strong names (RS 70+, above the 50-day)'}${ns ? ` · <b class="${sh ? 'neg' : 'pos'}">${ns} ${sh ? 'short' : 'buy'} setup${ns > 1 ? 's' : ''}</b>` : ''}</span></div>` +
+        `<div class="chips">${p.length ? p.map(nChip).join('') : `<span class="note">No ${sh ? 'weak' : 'strong'} liquid name right now.</span>`}</div></li>`; };
+    nb.innerHTML = `<div class="ls">
+        <div><div class="ls-h good"><b>Flowing in: best longs</b><span>3 sectors gaining money</span><button class="btn" id="mm-tv-in" type="button">TradingView list ⬇</button></div><ol class="lsg">${inn.map((r, i) => card(r, false, i)).join('')}</ol></div>
+        <div><div class="ls-h bad"><b>Flowing out: best shorts</b><span>3 sectors losing money</span><button class="btn" id="mm-tv-out" type="button">TradingView list ⬇</button></div><ol class="lsg">${out.map((r, i) => card(r, true, i)).join('')}</ol></div>
+      </div><p class="note" style="margin:6px 0 14px">Liquid names only ($20M+ traded a day). Up to 8 per sector: buy setups (dark green) and short setups (purple) first, then by RS. Hover a chip for its group and verdict.</p>`;
+    const tvTxt = (list, sh) => list.map(r => { const p = best(r, sh).slice(0, 8); return p.length ? `###${r.k} ${sh ? 'shorts' : 'longs'},${p.map(z => z.s.t).join(',')}` : ''; }).filter(Boolean).join(',');
+    $('#mm-tv-in').onclick = e => saveFile(tvTxt(inn, false), 'Money flowing in', 'txt', e.currentTarget);
+    $('#mm-tv-out').onclick = e => saveFile(tvTxt(out, true), 'Money flowing out', 'txt', e.currentTarget);
+  }
   window.BPMoneySum = {risk: risk[0], lv: risk[1], lead: secs.filter(r => r.q === 'Leading').map(r => r.k), imp: secs.filter(r => r.q === 'Improving').map(r => r.k), lag: secs.filter(r => r.q === 'Lagging').map(r => r.k)};
   $('#sec-title').textContent = `${risk[0]}: money is moving into ${inn.slice(0, 2).map(r => r.k).join(' and ')}, out of ${out.slice(0, 2).map(r => r.k).join(' and ')}`;
 
