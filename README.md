@@ -178,3 +178,7 @@ site/data/us.json           generated data (demo data until the job runs)
 ## Where the money is (Sectors, Industry groups)
 
 `site/money.js` turns the rotation data into one decision flow: a **money map** (risk-on / risk-off from growth vs defensive sectors over 1 month, the 3 sectors money is flowing into and out of, and where to hunt longs and shorts), a **sector rotation table** (each sector placed as Leading, Improving, Weakening or Lagging from its 3-month and 1-month return vs the average stock, with its Stage 2 / Stage 4 split), and a **long / short group board** (the 7 strongest and 7 weakest industry groups with their best candidates and TradingView downloads). The full group explorer stays below it.
+
+## Decision workflow
+
+`site/flow.js` renders the **Decision workflow** section (Today group): market bias → confirm with breadth → where the money flows → a long path and a short path (groups, setups, plan; the path against the bias is dimmed) → risk check (events, earnings) → execute and journal. Every step shows today's live answer and links to its section. The ETFs page opens with an ETF map (leading and lagging themes, plus a macro risk read from gold, bonds, dollar, oil, bitcoin and copper) and a compact table with a Rotation label per fund.

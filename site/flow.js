@@ -1,0 +1,43 @@
+{
+/* Decision workflow: the site's sections as one flow from market to trade, with today's answer in every step.
+   Market bias -> confirm with breadth -> where money flows -> long path / short path (groups, stocks, plan) -> risk check -> execute & journal. */
+const B = () => window.BP;
+const $ = s => document.querySelector(s);
+
+window.BPFlow = () => {
+  const box = $('#wf'); if (!box) return;
+  const {D, S, H, esc, fmt, sig, upcoming, dWk} = B(), G = sig(); if (!G) return;
+  const L = H.at(-1), side = G.side, M = window.BPMoneySum ?? {};
+  const tot = (L.s1 ?? 0) + (L.s2 ?? 0) + (L.s3 ?? 0) + (L.s4 ?? 0), s2 = tot ? 100 * L.s2 / tot : null, s4 = tot ? 100 * L.s4 / tot : null;
+  const grp = (D.rotation?.groups ?? []).filter(g => g.n >= 4), gL = grp.slice(0, 3).map(g => g.g), gS = grp.slice(-3).reverse().map(g => g.g);
+  let nL = 0, nS = 0, nSW = 0;
+  for (const s of S) { const v = window.BPVerdict(s); if (v.lv === 'good') nL++; else if (v.lv === 'short') nS++; else if (v.lv === 'sw') nSW++; }
+  const ev = upcoming(3).filter(e => e.imp === 'High');
+  const earn = S.filter(s => s.ed != null && s.ed >= 0 && s.ed <= 2).length;
+  const breadthOk = s2 == null ? 'neu' : s2 > s4 ? 'good' : s4 >= 50 ? 'bad' : 'neu';
+  const agree = (side === 'long' && breadthOk === 'good') || (side === 'short' && breadthOk === 'bad') || side === 'both';
+  const lm = G.lm >= 1 ? 'full size' : G.lm >= 0.5 ? 'half size' : 'small or skip', sm = G.sm >= 1 ? 'full size' : G.sm >= 0.5 ? 'half size' : 'small or skip';
+  const step = (n, title, q, ans, lv, href, cls = '') => `<div class="wf-step ${cls}"><span class="wf-n">${n}</span><div><b>${title}</b><small class="wf-q">${q}</small>` +
+    `<p class="wf-a"><i class="lg ${lv}"></i><span>${ans}</span></p><a class="wf-go" href="${href}">Open →</a></div></div>`;
+  const arrow = '<div class="wf-arrow" aria-hidden="true"></div>';
+  box.innerHTML =
+    step(1, 'Market bias', 'Which side has the edge, and how big can I be?', `<b>${esc(G.env[0])}</b>: long ${lm}, short ${sm}.${G.wash ? ' Washed out: no new shorts after a flush.' : G.hot ? " Stretched: don't chase longs." : ''}`, side === 'long' ? 'good' : side === 'short' ? 'bad' : 'neu', '#start') + arrow +
+    step(2, 'Confirm with breadth', 'Do most stocks agree with the bias?', `Stage 2 ${s2 == null ? '–' : fmt(s2, 0) + '%'} vs Stage 4 ${s4 == null ? '–' : fmt(s4, 0) + '%'}; ${L.nh52} new highs vs ${L.nl52} lows. ${agree ? 'Breadth agrees: act on the bias.' : 'Breadth disagrees: cut size in half again.'}`, breadthOk, '#breadth') + arrow +
+    step(3, 'Where the money flows', 'Risk-on or risk-off? Which sectors?', `<b>${esc(M.risk ?? '–')}</b>. Leading: ${esc((M.lead ?? []).join(', ') || 'none')}. Lagging: ${esc((M.lag ?? []).join(', ') || 'none')}.`, M.lv ?? 'neu', '#sectors') + arrow +
+    `<div class="wf-branch">
+      <div class="wf-path long ${side === 'short' ? 'dim' : ''}"><div class="wf-ph"><span class="vt good">Long path</span><small>${side === 'short' ? 'against the bias: small or skip' : side === 'long' ? 'favoured today' : 'half size'}</small></div>
+        ${step('4L', 'Strongest groups', 'Only buy inside leading groups', esc(gL.join(', ') || '–'), 'good', '#leaders')}
+        ${step('5L', 'Long setups', 'RS 70+, above a rising 200-day, tight base or pullback', `<b>${nL}</b> stocks with a buy setup today.`, nL ? 'good' : 'neu', '#ideas')}
+        ${step('6L', 'Plan', 'Entry above the trigger, stop under the base', 'Buy-stop entry, stop 1.5 to 8% away, sell a third at 2R, trail the rest.', 'neu', '#sizer')}
+      </div>
+      <div class="wf-path short ${side === 'long' ? 'dim' : ''}"><div class="wf-ph"><span class="vt short">Short path</span><small>${side === 'long' ? 'against the bias: small or skip' : side === 'short' ? 'favoured today' : 'half size'}</small></div>
+        ${step('4S', 'Weakest groups', 'Only short inside lagging groups', esc(gS.join(', ') || '–'), 'bad', '#leaders')}
+        ${step('5S', 'Short setups', 'RS 30 or lower, below a falling 200-day, failed bounce or breakdown', `<b>${nS}</b> with a short setup, ${nSW} on short watch.`, nS ? 'bad' : 'neu', '#shorts')}
+        ${step('6S', 'Plan', 'Entry below the trigger, stop above the bounce', 'Sell-stop entry, stop above the bounce high, cover a third at 2R, trail the rest.', 'neu', '#sizer')}
+      </div>
+    </div>` + arrow +
+    step(7, 'Risk check', 'Anything that can gap the trade overnight?', `${ev.length ? `High-impact: ${esc(ev.map(e => `${e.ev} ${dWk(e.d)}`).join(', '))}. ` : 'No high-impact events in the next 2 sessions. '}${earn} stocks report earnings within 2 days: skip those.`, ev.length ? 'neu' : 'good', '#events') + arrow +
+    step(8, 'Execute and journal', 'Size it, place the orders, log the plan', 'Risk 0.25 to 1% of the account per trade (sizer), set alerts at each entry, wait 30 minutes after the open, never chase. Log every trade and review on Sunday.', 'neu', '#journal');
+  $('#wf-title').textContent = `Today: ${G.env[0]}. ${side === 'long' ? 'Follow the long path' : side === 'short' ? 'Follow the short path' : 'Use both paths at half size'}${agree ? '' : ', smaller, because breadth disagrees'}`;
+};
+}

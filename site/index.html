@@ -22,7 +22,7 @@
 <aside class="side" id="side">
   <nav class="snav" aria-label="Sections" data-for="main">
     <div class="sg sg-today"><div class="sgh">Today</div>
-    <a href="#start">Verdict</a><a href="#ideas">Trade ideas</a><a href="#events">Events ahead</a>
+    <a href="#start">Verdict</a><a href="#workflow">Decision workflow</a><a href="#ideas">Trade ideas</a><a href="#events">Events ahead</a>
     </div>
     <div class="sg sg-health"><div class="sgh">Market health</div>
     <a href="#breadth">Market breadth</a><a href="#indexes">Indexes &amp; VIX</a><a href="#history">Breadth table &amp; charts</a>
@@ -88,6 +88,19 @@
       </div>
     </div>
     </div>
+  </div>
+</section>
+
+<section class="band" id="workflow" hidden>
+  <div class="wrap panel">
+    <div class="phead"><div><h2 id="wf-title">Decision workflow</h2><p>The site as one flow, from the market down to a single trade. Each step shows today's answer; work through them in order and stop when a step says no.</p></div></div>
+    <div class="wf" id="wf"></div>
+    <details class="how"><summary>How to use it</summary><ul>
+      <li><b>Top down, always:</b> market first, then sectors and groups, then the stock. Most of a stock's move comes from its market and group, so a great chart in a weak group (for longs) or a strong group (for shorts) is a low-odds trade.</li>
+      <li><b>Two paths, one bias:</b> the bias picks which path gets full size. The other path is still open, but small. When breadth (step 2) disagrees with the bias, halve size again.</li>
+      <li><b>Stop rules:</b> no setup in step 5 means no trade today; a high-impact event or earnings in step 7 means wait for the reaction. Doing nothing is a position.</li>
+      <li>Each "Open →" jumps to the section with the details. Education, not advice.</li>
+    </ul></details>
   </div>
 </section>
 
@@ -312,9 +325,10 @@
 <section class="band" id="etfs" hidden>
   <div class="wrap panel">
     <div class="phead"><div><h2 id="etf-title">Industry group ETFs</h2>
-      <p>Performance of the main market, sector and industry ETFs. One fund per theme gives a fast read on which corners of the market are winning.</p></div>
+      <p>One fund per theme: which themes lead and lag the S&amp;P 500, and what gold, bonds, the dollar and bitcoin say about risk appetite.</p></div>
       <div class="btns"><button class="btn" data-copy="etf-csv">CSV ⬇</button><button class="btn" data-copy="etf-tv">TradingView list ⬇</button></div>
     </div>
+    <div class="mm-map" id="etf-map"></div>
     <div class="ctrls">
       <div class="seg" id="etf-view" role="group" aria-label="View"><button data-v="grp" aria-pressed="true">By group</button><button data-v="rank" aria-pressed="false">Ranked</button><button data-v="hold" aria-pressed="false">Stocks by RS</button></div>
       <div class="f"><span>Period</span><div class="seg" id="etf-perseg" role="group" aria-label="Period"><button type="button" data-v="c1" aria-pressed="false">Today</button><button type="button" data-v="r5" aria-pressed="false">1W</button><button type="button" data-v="r20" aria-pressed="true">1M</button><button type="button" data-v="r63" aria-pressed="false">3M</button><button type="button" data-v="r126" aria-pressed="false">6M</button><button type="button" data-v="ytd" aria-pressed="false">YTD</button><button type="button" data-v="rs" aria-pressed="false" title="Sort by RS rating">RS</button></div><input type="hidden" id="etf-per" value="r20"></div>
@@ -327,13 +341,16 @@
     <textarea class="copybox" readonly aria-label="Copied text"></textarea>
     <details class="how"><summary>How to read this</summary><ul>
       <li><b>Start with SPY and QQQ:</b> they are the market. An ETF doing better than SPY ("vs SPY" above zero) is a leader; below zero is a laggard.</li>
+      <li><b>Rotation:</b> the same four labels as the sector table, against SPY: Leading (ahead over 3 months and this month: longs), Improving (behind over 3 months but ahead this month: early longs), Weakening (ahead but fading), Lagging (behind and still falling: shorts).</li>
+      <li><b>Macro read:</b> gold, long bonds (TLT) and the dollar rising together = risk-off; bitcoin, copper and oil rising = risk-on.</li>
+      <li><b>Columns:</b> Day, 1M and 3M are always shown; pick another period and it is added and highlighted.</li>
       <li><b>Trend dots:</b> the three dots show whether the ETF is above its 20, 50 and 200-day averages. Three green is a strong uptrend; three red is a downtrend.</li>
       <li><b>Find the theme, then the stock:</b> when an industry ETF (for example SMH for chips) leads over 1 and 3 months, open that industry in the groups below and look for its stocks with RS 80+.</li>
       <li><b>Stocks by RS:</b> each ETF's stocks, strongest RS first, coloured by the freshest high made today. The best ideas are dark chips with high RS inside the top-ranked ETFs. <b>Find a ticker</b> shows only the ETFs that hold it, with its chip outlined. Funds marked "top 10" only publish their 10 biggest holdings for free. In this view the download buttons save the stocks shown (respecting the RS filter), one TradingView section per ETF.</li>
       <li><b>Defensive tell:</b> gold, Treasuries (TLT), utilities and staples leading together often means investors are nervous.</li>
     </ul></details>
   </div>
-<div class="sub" id="h-commod">
+<div class="sub" id="h-commod" hidden>
   <div class="wrap panel">
     <div class="phead"><div><h2 id="h-com-title">Commodities, bonds, dollar and bitcoin</h2><p>Trend of each, from its ETF.</p></div></div>
     <div class="scroll" id="h-comtbl"></div>
@@ -713,5 +730,6 @@
 <script src="edu.js"></script>
 <script src="decide.js"></script>
 <script src="money.js"></script>
+<script src="flow.js"></script>
 </body>
 </html>

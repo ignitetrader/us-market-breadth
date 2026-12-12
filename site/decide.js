@@ -158,7 +158,7 @@ const T = {
   'h-commod'() { const {D} = B(), E = (D.etfs ?? []).filter(e => /Commodit/.test(e.grp)); if (!E.length) return null; const up = E.filter(e => e.a50 && e.a200);
     return ['neu', `${up.length} of ${E.length} in uptrends${up.length ? `: ${up.slice(0, 5).map(e => e.sym).join(', ')}` : ''}.`]; },
 };
-const KIND = {events: 'cal', news: 'news', sizer: null, journal: null, education: null, glossary: null, 'h-how': null, 'h-data': null, 'r-read': 'px', start: 'px'};
+const KIND = {workflow: null, events: 'cal', news: 'news', sizer: null, journal: null, education: null, glossary: null, 'h-how': null, 'h-data': null, 'r-read': 'px', start: 'px'};
 
 /* screener presets + hide empty news */
 window.BPScr = p => {

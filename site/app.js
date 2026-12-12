@@ -414,6 +414,7 @@ function etfs() {
   $('#etf-title').textContent = best ? `${best.sym} (${best.name}) leads ${what} ${per === 'rs' ? 'on RS rating' : `over ${PER[per]}, ${sgn(best[per])}%`}; ${beat} of ${E.length - 1} funds beat SPY over 3 months` : 'Industry group ETFs';
   const dots = e => `<span class="tdots" title="Above 20d / 50d / 200d">${[e.a20, e.a50, e.a200].map(b => `<i style="background:${b == null ? 'var(--g0)' : b ? 'var(--up)' : 'var(--dn)'}"></i>`).join('')}</span>`;
   const pc = v => v == null ? '–' : `<span class="${pctCls(v)}">${sgn(v)}%</span>`;
+  etfMap(E, spy);
   $('#etf-minrs-l').hidden = $('#etf-find-l').hidden = $('#etf-open-l').hidden = $('#etf-legend').hidden = etfView !== 'hold';
   if (etfView === 'hold') return etfHoldings(E, per);
   if (etfView === 'rank') {
@@ -429,14 +430,36 @@ function etfs() {
     return;
   }
   const groups = [...new Set(E.map(e => e.grp))];
-  const H2 = ['ETF', 'Last', 'Day', '1W', '1M', '3M', '6M', 'YTD', 'vs SPY 3M', 'Off high', 'Trend', 'RS', '6 months'];
-  const KEYS = [null, null, 'c1', 'r5', 'r20', 'r63', 'r126', 'ytd', null, null, null, 'rs', null];
-  $('#etf-body').innerHTML = `<div class="scroll"><table class="etf"><thead><tr>${H2.map((h, i) => `<th class="${i && i < 10 || i === 11 ? 'num' : ''}${KEYS[i] === per ? ' sortcol' : ''}" style="cursor:default"${KEYS[i] === per ? ' title="Rows in each group are sorted by this column"' : ''}>${h}${KEYS[i] === per ? ' ▼' : ''}</th>`).join('')}</tr></thead><tbody>` +
-    groups.map(g => `<tr class="gh"><td colspan="13">${esc(g)}</td></tr>` + E.filter(e => e.grp === g).sort((a, b) => g === 'Broad market' ? 0 : (b[per] ?? -1e9) - (a[per] ?? -1e9)).map(e =>
+  // compact table: Day, 1M and 3M always; the period you pick is added (and highlighted) if it isn't one of them
+  const PC = [['c1', 'Day'], ['r5', '1W'], ['r20', '1M'], ['r63', '3M'], ['r126', '6M'], ['ytd', 'YTD']].filter(([k]) => ['c1', 'r20', 'r63'].includes(k) || k === per);
+  const rot = e => { if (e.sym === 'SPY' || spy?.r20 == null || e.r20 == null || e.vs == null) return ''; const x = e.vs, y = e.r20 - spy.r20;
+    const q = x >= 0 ? (y >= 0 ? ['Leading', 'q-lead'] : ['Weakening', 'q-weak']) : (y >= 0 ? ['Improving', 'q-imp'] : ['Lagging', 'q-lag']);
+    return `<span class="mm-q ${q[1]}" title="3M ${sgn(x)} pts and 1M ${sgn(y)} pts vs SPY">${q[0]}</span>`; };
+  const nC = 6 + PC.length;
+  $('#etf-body').innerHTML = `<div class="scroll"><table class="etf"><thead><tr><th style="cursor:default">ETF</th><th class="num" style="cursor:default">Last</th>` +
+    PC.map(([k, h]) => `<th class="num${k === per ? ' sortcol' : ''}" style="cursor:default"${k === per ? ' title="Rows in each group are sorted by this column"' : ''}>${h}${k === per ? ' ▼' : ''}</th>`).join('') +
+    `<th class="num" style="cursor:default">vs SPY 3M</th><th style="cursor:default">Rotation</th><th style="cursor:default">Trend</th><th class="num${per === 'rs' ? ' sortcol' : ''}" style="cursor:default">RS${per === 'rs' ? ' ▼' : ''}</th><th style="cursor:default">6 months</th></tr></thead><tbody>` +
+    groups.map(g => `<tr class="gh"><td colspan="${nC + 1}">${esc(g)}</td></tr>` + E.filter(e => e.grp === g).sort((a, b) => g === 'Broad market' ? 0 : (b[per] ?? -1e9) - (a[per] ?? -1e9)).map(e =>
       `<tr class="${e.sym === 'SPY' || e.sym === 'QQQ' ? 'spy' : ''}"><td class="nm"><a href="${tv(e.sym)}" target="_blank" rel="noopener">${esc(e.sym)}</a><small>${esc(e.name)}</small></td><td class="num">${fmt(e.last, 2)}</td>` +
-      ['c1', 'r5', 'r20', 'r63', 'r126', 'ytd'].map(k => `<td class="num${k === per ? ' sortcol' : ''}">${pc(e[k])}</td>`).join('') +
-      `<td class="num">${pc(e.vs)}</td><td class="num">${fmt(e.d52)}%</td><td>${dots(e)}</td><td class="num${per === 'rs' ? ' sortcol' : ''}">${rsBadge(e.rs)}</td><td>${spark(e.spark, e.spark.at(-1) >= e.spark[0])}</td></tr>`).join('')).join('') + '</tbody></table></div>' +
+      PC.map(([k]) => `<td class="num${k === per ? ' sortcol' : ''}">${pc(e[k])}</td>`).join('') +
+      `<td class="num">${pc(e.vs)}</td><td>${rot(e)}</td><td>${dots(e)}</td><td class="num${per === 'rs' ? ' sortcol' : ''}">${rsBadge(e.rs)}</td><td>${spark(e.spark, e.spark.at(-1) >= e.spark[0])}</td></tr>`).join('')).join('') + '</tbody></table></div>' +
     `<p class="note" style="margin-top:8px">The numbers never change with the Period buttons: they only re-sort the funds inside each group, best first, by the highlighted column (Broad market keeps its fixed order).</p>`;
+}
+
+/* ETF map: leading and lagging themes plus the macro read (gold, bonds, dollar, oil, bitcoin) */
+function etfMap(E, spy) {
+  const box = $('#etf-map'); if (!box || !spy) return;
+  const th = E.filter(e => !['Broad market', 'Commodities, bonds & crypto'].includes(e.grp) && e.vs != null && e.r20 != null)
+    .map(e => ({...e, y: e.r20 - spy.r20, sc: e.vs + 2 * (e.r20 - spy.r20)}));
+  const lead = [...th].filter(e => e.a50).sort((a, b) => b.sc - a.sc).slice(0, 5), lag = [...th].filter(e => !e.a50).sort((a, b) => a.sc - b.sc).slice(0, 5);
+  const row = e => `<a class="mm-chip" href="${tv(e.sym)}" target="_blank" rel="noopener"><b>${esc(e.sym)}</b> <span class="note">${esc(e.name)}</span><small class="${pctCls(e.sc)}">${sgn(e.vs)} / ${sgn(e.y)}</small></a>`;
+  const M = s => E.find(e => e.sym === s), up = e => e && e.a50 && (e.r20 ?? 0) > 0, dn = e => e && !e.a50 && (e.r20 ?? 0) < 0;
+  const mac = [['GLD', 'Gold'], ['TLT', 'Long bonds'], ['UUP', 'Dollar'], ['USO', 'Oil'], ['IBIT', 'Bitcoin'], ['CPER', 'Copper']].map(([s, n]) => [s, n, M(s)]).filter(x => x[2]);
+  const safe = ['GLD', 'TLT', 'UUP'].filter(s => up(M(s))).length, risk = ['IBIT', 'CPER', 'USO'].filter(s => up(M(s))).length;
+  const read = safe >= 2 && risk <= 1 ? ['Risk-off', 'bad', 'Safe havens (gold, bonds, dollar) are rising: investors are defensive.'] : risk >= 2 && safe <= 1 ? ['Risk-on', 'good', 'Bitcoin, copper and oil are rising while safe havens lag: investors want risk.'] : ['Mixed', 'neu', 'Safe havens and risk assets are not giving a clear signal.'];
+  box.innerHTML = `<div class="mm-card"><span class="mm-k">Leading themes <small>(3M / 1M vs SPY, above 50-day)</small></span><div class="mm-chips">${lead.map(row).join('') || '<span class="note">None above the 50-day.</span>'}</div><small class="note">Longs: look inside these funds (Stocks by RS).</small></div>` +
+    `<div class="mm-card"><span class="mm-k">Lagging themes <small>(below 50-day)</small></span><div class="mm-chips">${lag.map(row).join('') || '<span class="note">None below the 50-day.</span>'}</div><small class="note">Shorts: look inside these funds.</small></div>` +
+    `<div class="mm-card ${read[1]}"><span class="mm-k">Macro read</span><b>${read[0]}</b><p>${read[2]}</p><div class="mm-mac">${mac.map(([s, n, e]) => `<span title="${esc(n)}: 1M ${sgn(e.r20)}%"><i class="${up(e) ? 'up' : dn(e) ? 'dn' : ''}"></i>${esc(n)} <small class="${pctCls(e.r20)}">${sgn(e.r20)}%</small></span>`).join('')}</div></div>`;
 }
 
 let etfHoldRows = [];
@@ -708,7 +731,7 @@ load().then(data => {
     return true;
   };
   for (const v of ['rot', 'hist']) { try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } }
-  try { window.BPClean?.(); window.BPJournal?.(); window.BPEdu?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPGrades?.(); shortList(); window.BPMoney?.(); window.BPDecide?.(); window.BPHeavy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
+  try { window.BPClean?.(); window.BPJournal?.(); window.BPEdu?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPGrades?.(); shortList(); window.BPMoney?.(); window.BPDecide?.(); window.BPFlow?.(); window.BPHeavy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
   ['#sz-acct', '#sz-cap'].forEach(q => $(q).addEventListener('change', () => { try { window.BPIdeas?.(); } catch (e) { console.error(e); } }));
   BP.setView = setView; BP.goTo = goTo;
   $$('#viewsw button').forEach(b => b.onclick = () => setView(b.dataset.view));
