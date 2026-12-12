@@ -134,6 +134,7 @@ def themes(closes: dict[str, pd.Series], close: pd.DataFrame, high: pd.DataFrame
 
     snaps = [snap(i) for i in idx]
     now, ago = snaps[-1], snaps[-1 - look]
+    ago2 = snaps[-1 - 2 * look] if len(snaps) > 2 * look else None
     r1 = lambda x: None if x is None or pd.isna(x) else round(float(x), 1)
     names = {sx: (nm, g) for sx, nm, g in ALL}
     out = []
@@ -141,7 +142,8 @@ def themes(closes: dict[str, pd.Series], close: pd.DataFrame, high: pd.DataFrame
         pair = lambda k, m=100: [r1(ago.loc[sx, k] * m), r1(now.loc[sx, k] * m)]
         out.append({"sym": sx, "name": names[sx][0], "grp": names[sx][1], "n": len(hold[sx]),
                     "path": [None if pd.isna(sn.loc[sx, "rank"]) else int(sn.loc[sx, "rank"]) for sn in snaps],
-                    "a50": pair("a50"), "n26": pair("n26"), "rs": pair("rs", 1), "r20": pair("r20")})
+                    "a50": pair("a50"), "n26": pair("n26"), "rs": pair("rs", 1), "r20": pair("r20"),
+                    "p10": {k: (r1(ago2.loc[sx, k] * m) if ago2 is not None else None) for k, m in (("a50", 100), ("n26", 100), ("rs", 1))}})
     return {"look": look, "dates": [close.index[i].strftime("%Y-%m-%d") for i in idx], "total": len(syms), "groups": out}
 
 

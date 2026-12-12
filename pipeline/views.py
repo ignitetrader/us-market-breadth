@@ -106,6 +106,7 @@ def themes(close: pd.DataFrame, high: pd.DataFrame, groups: pd.Series, look: int
 
     snaps = [stats_at(i) for i in idx]
     now, ago = snaps[-1], snaps[-1 - look]
+    ago2 = snaps[-1 - 2 * look] if len(snaps) > 2 * look else None
     r1 = lambda x: None if x is None or pd.isna(x) else round(float(x), 1)
     out = []
     for grp in now.index:
@@ -113,8 +114,10 @@ def themes(close: pd.DataFrame, high: pd.DataFrame, groups: pd.Series, look: int
         a = ago.loc[grp] if grp in ago.index else None
         nw = now.loc[grp]
         pair = lambda k, m=100: [r1(a[k] * m) if a is not None else None, r1(nw[k] * m)]
+        b = ago2.loc[grp] if ago2 is not None and grp in ago2.index else None
+        p10 = {k: (r1(b[k] * m) if b is not None else None) for k, m in (("a50", 100), ("n26", 100), ("rs", 1))}
         out.append({"g": grp, "n": int(sizes[grp]), "path": pth,
-                    "a50": pair("a50"), "n26": pair("n26"), "n52": pair("near"), "rs": pair("rs", 1), "r20": pair("r20")})
+                    "a50": pair("a50"), "n26": pair("n26"), "n52": pair("near"), "rs": pair("rs", 1), "r20": pair("r20"), "p10": p10})
     return {"look": look, "dates": [close.index[i].strftime("%Y-%m-%d") for i in idx], "total": len(now), "groups": out}
 
 
