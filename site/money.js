@@ -17,7 +17,8 @@ const med = a => { const b = a.filter(x => x != null && !isNaN(x)).sort((x, y) =
 
 function sectorRows() {
   const {S} = B(), mk20 = med(S.map(s => s.r20)), mk63 = med(S.map(s => s.r63)), g = {};
-  for (const s of S) if (s.sec) (g[s.sec] ??= []).push(s);
+  const SEC = {Technology: 'Information Technology', Finance: 'Financials', 'Basic Materials': 'Materials', Telecommunications: 'Communication Services'};
+  for (const s of S) { const k = SEC[s.sec] ?? s.sec; if (k && !['Miscellaneous', 'Other'].includes(k)) (g[k] ??= []).push(s); }
   return Object.entries(g).map(([k, a]) => {
     const r20 = med(a.map(s => s.r20)), r63 = med(a.map(s => s.r63));
     const x = (r63 ?? 0) - (mk63 ?? 0), y = (r20 ?? 0) - (mk20 ?? 0);
