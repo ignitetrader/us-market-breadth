@@ -389,6 +389,35 @@ def index_snapshot(frames: dict[str, pd.DataFrame]) -> list[dict]:
     return rows
 
 
+MARKET_CARDS = [  # (yahoo symbol, card label, display name) for the quick market cards
+    ("^VIX", "VIX", "Volatility index"), ("SPY", "SPY", "S&P 500 ETF"), ("QQQ", "QQQ", "Nasdaq 100 ETF"),
+    ("IWM", "IWM", "Russell 2000 ETF"), ("^KS11", "KOSPI", "Korea composite"), ("BTC-USD", "BTCUSD", "Bitcoin"),
+    ("GC=F", "GOLD", "Gold futures"), ("SI=F", "SILVER", "Silver futures"), ("CL=F", "OILUSD", "WTI crude futures"),
+]
+
+
+def market_cards(demo: bool = False, idx: dict | None = None) -> list[dict]:
+    """Last price, day change and a 30-session spark for each quick market card."""
+    if demo:
+        rng = np.random.default_rng(5)
+        base = {"^VIX": 16, "SPY": 600, "QQQ": 520, "IWM": 220, "^KS11": 2600, "BTC-USD": 90000, "GC=F": 2650, "SI=F": 31, "CL=F": 70}
+        series = {s: pd.Series(base[s] * np.exp(np.cumsum(rng.normal(0, 0.012, 40)))) for s, _, _ in MARKET_CARDS}
+    else:
+        import yfinance as yf
+        df = yf.download([s for s, _, _ in MARKET_CARDS], period="3mo", interval="1d", auto_adjust=True, progress=False)["Close"]
+        series = {s: df[s].dropna() for s, _, _ in MARKET_CARDS if s in df}
+    out = []
+    for s, lab, name in MARKET_CARDS:
+        c = series.get(s)
+        if c is None or len(c) < 2:
+            continue
+        last, prev = float(c.iloc[-1]), float(c.iloc[-2])
+        out.append({"sym": s, "lab": lab, "name": name, "last": round(last, 2), "ch": round(last - prev, 2),
+                    "c1": round(100 * (last / prev - 1), 2), "spark": [round(float(v), 2) for v in c.tail(30)],
+                    "at": c.index[-1].strftime("%Y-%m-%d") if hasattr(c.index[-1], "strftime") else None})
+    return out
+
+
 # --------------------------------------------------------------------------
 # Metrics
 # --------------------------------------------------------------------------
@@ -742,6 +771,12 @@ def main() -> None:
 
     data = compute(uni, px)
     data["indices"] = index_snapshot(idx)
+    try:
+        data["mkts"] = market_cards(a.demo)
+        print(f"[markets] {len(data['mkts'])} cards")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[markets] failed: {exc}")
+        data["mkts"] = []
     for key, sym in (("spx", "^GSPC"), ("ndx", "^IXIC"), ("rut", "^RUT"), ("vix", "^VIX")):
         if sym in idx:
             ser = idx[sym]["close"]
