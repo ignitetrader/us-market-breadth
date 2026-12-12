@@ -28,7 +28,7 @@
     <a href="#indexes">Indexes &amp; VIX</a><a href="#history">Breadth table &amp; charts</a>
     </div>
     <div class="sg sg-money"><div class="sgh">Where the money is</div>
-    <a href="#sectors">Sectors &amp; rotation</a><a href="#themes">Rising &amp; falling themes</a><a href="#ai">AI theme</a><a href="#leaders">Industry groups</a><a href="#etfs">ETFs &amp; commodities</a>
+    <a href="#sectors">Sectors &amp; rotation</a><a href="#themes">Rising &amp; falling themes</a><a href="#ai">AI &amp; food themes</a><a href="#leaders">Industry groups</a><a href="#etfs">ETFs &amp; commodities</a>
     </div>
     <div class="sg sg-find"><div class="sgh">Find trades</div>
     <a href="#screener">Stock screener</a>
@@ -281,11 +281,13 @@
 
 <section class="band" id="ai" hidden>
   <div class="wrap panel">
-    <div class="phead"><div><h2 id="ai-title">AI theme</h2><p>AI-linked US stocks in one place, split into the layers of the AI build-out, whatever their industry group: chips, networking and hardware, power and data centres, platforms and cloud, and AI software.</p></div>
+    <div class="phead"><div><h2 id="ai-title">AI theme</h2><p>Hand-picked theme baskets of US stocks, split into layers whatever their industry group. Pick a theme: AI (chips to software) or Agriculture &amp; food (fertilizer to food makers).</p></div>
       <div class="btns"><button class="btn" id="ai-csv" type="button">CSV ⬇</button><button class="btn" id="ai-tv" type="button">TradingView list ⬇</button></div></div>
+    <div class="ctrls"><div class="seg" id="ai-seg" role="group" aria-label="Theme"></div></div>
     <div id="ai-body"></div>
     <details class="how"><summary>How to read this</summary><ul>
-      <li><b>Layers:</b> a hand-picked list, not a data screen. Money usually moves through the layers in waves: chips first, then networking and power, then the software that uses AI.</li>
+      <li><b>Layers:</b> a hand-picked list, not a data screen. In AI, money usually moves through the layers in waves: chips first, then networking and power, then the software that uses AI. In Agriculture &amp; food, crop inputs and grain traders move first on supply shocks; food makers feel it later through costs.</li>
+      <li><b>Strength (0–100):</b> how the layer ranks against the theme's other layers on median RS, share above the 50-day, and 1M and 3M return vs the market. Layers are listed strongest first.</li>
       <li><b>Rotation, 1M and 3M vs market:</b> the layer's median stock against the median of all stocks, in percentage points. Leading = ahead on both, Improving = behind over 3 months but ahead this month, Weakening = ahead over 3 months but behind this month, Lagging = behind on both.</li>
       <li><b>Chips:</b> sorted strongest RS first. Green = buy setup today, purple = short setup, pink = short watch, grey = no setup. Hover for the verdict; click for the chart.</li>
       <li><b>Use it:</b> buy setups from Leading or Improving layers on a long-bias day; shorts from Lagging layers on a short-bias day.</li>
