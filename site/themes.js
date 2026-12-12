@@ -94,6 +94,7 @@ window.BPThemes = () => {
   const A = srcK === 'etf' ? AE : AG;
   if (!A) { box.innerHTML = '<p class="empty">Theme history is not in the data file yet. It appears after the next data run.</p>'; return; }
   const {N, L, Q, rows, rise, fall, lead, T} = A, isE = srcK === 'etf', U = isE ? 'ETFs' : 'groups', U1 = isE ? 'ETF' : 'group';
+  const dd = (v, u = ' pts') => v == null ? '' : Math.round(v) === 0 ? '<small class="note">=</small>' : `<small class="${pctCls(v)}">${v > 0 ? '▲' : v < 0 ? '▼' : ''}${fmt(Math.abs(v), 0)}${u}</small>`;
   const pts = v => v == null ? '–' : `<span class="${pctCls(v)}">${sgn(v, 0)}</span>`;
   const chip = ({s, v}) => `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs} · ${esc(v.v)}: ${esc(v.why)}">${esc(s.t)}<span class="r">${s.rs}</span></a>`;
   const pill = (txt, lv, why) => `<span class="th-pill ${lv}" title="${esc(why)}">${esc(txt)}</span>`;
@@ -129,12 +130,10 @@ window.BPThemes = () => {
   const card = r => {
     const short = r.side === 'dn', p = picks(r, short), ns = p.filter(x => x.v.lv === (short ? 'short' : 'good')).length;
     return `<article class="th-card ${r.side}" id="th-${encodeURIComponent(r.g).replace(/%/g, '')}">
-      <header><div class="th-pills">${vPill(r)}${sPill(r)}</div><h4>${isE ? `<a href="${tv(r.sym)}" target="_blank" rel="noopener">${esc(r.sym)}</a> · ${esc(r.name)}` : esc(r.g)}</h4><small class="note">${isE ? `${r.a.length} holdings tracked · ${esc(r.grp)} · fund 1M` : `${r.n} stocks · 1M median`} <span class="${pctCls(r.r20?.[1])}">${sgn(r.r20?.[1])}%</span></small></header>
+      <header title="${esc(why(r))} Steam check: ${esc(STEAM[r.side][r.steam][1])}."><div class="th-pills">${vPill(r)}${sPill(r)}</div><h4>${isE ? `<a href="${tv(r.sym)}" target="_blank" rel="noopener">${esc(r.sym)}</a> · ${esc(r.name)}` : esc(r.g)}</h4></header>
       <div class="th-journey"><div class="th-rk">${r.r10 != null ? `<span class="th-from th-f10" title="${2 * L} sessions ago">#${r.r10}</span><span class="th-ar">→</span>` : ''}<span class="th-from" title="${L} sessions ago">#${r.ago}</span><span class="th-arr ${short ? 'neg' : 'pos'}">${short ? '▼' : '▲'} ${Math.abs(r.d)}</span><span class="th-to">#${r.now}</span></div>${spark(r)}</div>
-      ${meter('Above 50-day', r.a50)}${meter('Near 26-wk high', r.n26)}${meter('Median RS', r.rs, 'rs')}
-      <p class="th-why">${esc(why(r))} Steam check: ${esc(STEAM[r.side][r.steam][1])}.</p>
-      <div class="th-stk"><small class="note">${short ? 'Weakest names below the 50-day' : 'Strongest names above the 50-day'}${ns ? ` · ${ns} with a ${short ? 'short' : 'buy'} setup today` : ''}</small>
-        <div class="chips">${p.length ? p.map(chip).join('') : `<span class="note">No stock ${short ? 'below' : 'above'} its 50-day.</span>`}</div></div>
+      <p class="th-one">${fmt(r.a50?.[1], 0)}% above the 50-day ${dd(r.da50)} · median RS ${fmt(r.rs?.[1], 0)}${ns ? ` · <b>${ns} ${short ? 'short' : 'buy'} setup${ns > 1 ? 's' : ''}</b>` : ''}</p>
+      <div class="chips">${p.length ? p.slice(0, 5).map(chip).join('') : `<span class="note">No stock ${short ? 'below' : 'above'} its 50-day.</span>`}</div>
     </article>`;
   };
 
@@ -174,7 +173,6 @@ window.BPThemes = () => {
   const spot = focus ? `<div class="th-spot ${focus.side}"><span class="mm-k">${focus.side === 'up' ? 'Rising theme to work today' : 'Falling theme to work today'}${sp ? '' : ' <small>(not confirmed yet)</small>'}</span>
       <h3>${esc(focus.g)}</h3><div class="th-pills">${vPill(focus)}${sPill(focus)}</div>
       <div class="th-big"><span>#${focus.ago}</span><b class="${focus.side === 'up' ? 'pos' : 'neg'}">${focus.side === 'up' ? '→' : '→'}</b><span class="${focus.side === 'up' ? 'pos' : 'neg'}">#${focus.now}</span><small>of ${N} ${U}</small></div>
-      <p>${esc(why(focus))}</p>
       <p class="th-plan"><b>${focus.side === 'up' ? 'Plan' : 'Plan'}:</b> ${focus.side === 'up' ? 'buy pullbacks or tight bases in its strongest names; drop it if the steam check turns to Faded.' : 'short failed bounces in its weakest names; drop it if the steam check turns to Bouncing.'}${(focus.side === 'up' && side === 'short') || (focus.side === 'dn' && side === 'long') ? ' Against today\'s market bias: small size or watchlist only.' : ''}</p>
       <div class="chips">${picks(focus, focus.side === 'dn').slice(0, 5).map(chip).join('')}</div></div>` : `<div class="th-spot"><span class="mm-k">Theme to work today</span><h3>No ${U1} is crossing right now</h3><p>No ${U1} moved ${Math.max(4, Math.round(N * 0.08))}+ places in ${L} sessions from the middle of the ranking. Stay with the strongest and weakest ${U} below.</p></div>`;
 
@@ -194,9 +192,9 @@ window.BPThemes = () => {
     const val = r => k === 'g' ? r.g : k === 'now' ? r.now : k === 'd' ? r.d : k === 'a50' ? r.da50 ?? -999 : k === 'n26' ? r.dn26 ?? -999 : k === 'rs' ? r.rs?.[1] ?? -1 : k === 'drs' ? r.drs ?? -999 : r.d;
     const srt = [...all].sort((a, b) => { const p = val(a), q = val(b); return typeof p === 'string' ? p.localeCompare(q) : dir * (p - q); });
     const th = (key, lbl, num = true) => `<th class="${num ? 'num' : ''}${key === k ? ' sortcol' : ''}" data-tk="${key}">${lbl}</th>`;
-    $('#th-tbl').innerHTML = `<table class="th-t"><thead><tr><th style="cursor:default">Verdict</th>${th('g', 'Theme', false)}${th('now', `Rank<br><small>${2 * L}d → ${L}d → now</small>`)}${th('d', 'Places<br><small>last ${L}d</small>')}${th('a50', `Above 50-day<br><small>${2 * L}d → ${L}d → now</small>`)}${th('n26', `Near 26-wk high<br><small>${2 * L}d → ${L}d → now</small>`)}${th('rs', `Median RS<br><small>${2 * L}d → ${L}d → now</small>`)}<th style="cursor:default">Rising / falling</th><th style="cursor:default">Steam</th></tr></thead><tbody>` +
+    $('#th-tbl').innerHTML = `<table class="th-t"><thead><tr><th style="cursor:default">Verdict</th>${th('g', 'Theme', false)}${th('now', `Rank<br><small>${2 * L}d → ${L}d → now</small>`)}${th('d', 'Places<br><small>last ${L}d</small>')}${th('a50', `Above 50-day<br><small>${2 * L}d → ${L}d → now</small>`)}<th style="cursor:default">Rising / falling</th><th style="cursor:default">Steam</th></tr></thead><tbody>` +
       srt.map(r => `<tr class="${r.side ?? ''}"><td>${tv2(r)}</td><td><b>${esc(r.g)}</b> <small class="note">${isE ? r.a.length : r.n}</small></td><td class="num">${rtri(r)}</td><td class="num ${k === 'd' ? 'sortcol' : ''}">${r.d ? `<span class="${r.d > 0 ? 'pos' : 'neg'}">${r.d > 0 ? '▲' : '▼'} ${Math.abs(r.d)}</span>` : '<span class="note">=</span>'}</td>` +
-        `<td class="num">${tri(r.t50, '%')}</td><td class="num">${tri(r.t26, '%')}</td><td class="num">${tri(r.trs)}</td>` +
+        `<td class="num">${tri(r.t50, '%')}</td>` +
         `<td>${r.verdict ? vPill(r) : '<small class="note">steady</small>'}</td><td>${r.steam ? sPill(r) : ''}</td></tr>`).join('') + '</tbody></table>';
   };
 
@@ -210,26 +208,24 @@ window.BPThemes = () => {
   const ar = (a, b, th = 0.5) => a == null || b == null ? '<span class="th-ar">→</span>' : `<span class="th-ar ${b - a > th ? 'pos' : b - a < -th ? 'neg' : ''}">→</span>`;
   const tri = (t, u = '') => `<span class="th-tri">${t[0] == null ? '–' : fmt(t[0], 0)}${ar(t[0], t[1])}${t[1] == null ? '–' : fmt(t[1], 0)}${ar(t[1], t[2])}<b>${t[2] == null ? '–' : fmt(t[2], 0)}${u}</b></span>`;
   const rtri = r => `<span class="th-tri">${r.r10 ?? '–'}${ar(r.ago, r.r10)}${r.ago}${ar(r.now, r.ago)}<b>${r.now}</b></span>`;
-  const dd = (v, u = ' pts') => v == null ? '' : Math.round(v) === 0 ? '<small class="note">=</small>' : `<small class="${pctCls(v)}">${v > 0 ? '▲' : v < 0 ? '▼' : ''}${fmt(Math.abs(v), 0)}${u}</small>`;
-  const strongTbl = `<table class="th-t th-strong"><thead><tr><th style="cursor:default">Verdict</th><th style="cursor:default">Theme</th><th class="num" style="cursor:default">Rank of ${N}<br><small>${2 * L}d → ${L}d → now</small></th><th class="num" style="cursor:default">% above 50-DMA<br><small>${2 * L}d → ${L}d → now</small></th><th class="num" style="cursor:default">% near 26w high<br><small>${2 * L}d → ${L}d → now</small></th><th class="num" style="cursor:default">Median RS<br><small>${2 * L}d → ${L}d → now</small></th><th style="cursor:default">Steam check</th></tr></thead><tbody>` +
-    strong.map(r => `<tr class="${r.side === 'up' ? 'up' : ''}"><td>${tv2(r)}</td><td><b>${esc(r.g)}</b> <small class="note">${isE ? r.a.length : r.n}</small>${r.side === 'up' ? ` <span class="th-new">${r.now <= Q ? 'new' : 'rising'}</span>` : ''}</td><td class="num">${rtri(r)}</td>` +
-      `<td class="num">${tri(r.t50, '%')}</td><td class="num">${tri(r.t26, '%')}</td><td class="num">${tri(r.trs)}</td>` +
+  const strongTbl = `<table class="th-t th-strong"><thead><tr><th style="cursor:default">Verdict</th><th style="cursor:default">Theme</th><th class="num" style="cursor:default">Rank of ${N}<br><small>${2 * L}d → ${L}d → now</small></th><th class="num" style="cursor:default">% above 50-DMA<br><small>${2 * L}d → ${L}d → now</small></th><th style="cursor:default">Steam check</th></tr></thead><tbody>` +
+    strong.map(r => `<tr class="${r.side === 'up' ? 'up' : ''}"><td>${tv2(r)}</td><td title="Near a 26-week high: ${r.t26.map(v => v == null ? '–' : fmt(v, 0) + '%').join(' → ')} · median RS: ${r.trs.map(v => v == null ? '–' : fmt(v, 0)).join(' → ')}"><b>${esc(r.g)}</b> <small class="note">${isE ? r.a.length : r.n}</small>${r.side === 'up' ? ` <span class="th-new">${r.now <= Q ? 'new' : 'rising'}</span>` : ''}</td><td class="num">${rtri(r)}</td>` +
+      `<td class="num">${tri(r.t50, '%')}</td>` +
       `<td>${pill(r.hold, r.hold === 'Holding' ? 'good' : 'bad', r.hold === 'Holding' ? 'today\'s rank is within a few places of its best this week' : 'today\'s rank has slipped from its best this week')}</td></tr>`).join('') + '</tbody></table>';
 
-  box.innerHTML = `<div class="th-strip">${strip}</div>
-    <h3 class="bxh">Strong themes <small class="note">top ${Q} of ${N} ${U} today, plus every ${U1} climbing into them</small></h3>
+  box.innerHTML = `<h3 class="bxh">Strong themes <small class="note">top ${Q} of ${N} ${U} today, plus every ${U1} climbing into them</small></h3>
     <div class="scroll">${strongTbl}</div>
     <h3 class="bxh">Crossing map</h3>
     <div class="th-top"><figure class="th-fig">${map}<div class="th-tip" hidden></div>
-      <figcaption class="legend"><span><i style="background:var(--up)"></i>Rising (${rise.length})</span><span><i style="background:var(--dn)"></i>Falling (${fall.length})</span><span><i style="background:var(--neu)"></i>Steady</span><span>Faint dot = rank moved but breadth does not confirm</span></figcaption></figure>
-      <div class="th-side">${spot}${leadTxt}</div></div>
+      <figcaption class="legend"><span><i style="background:var(--up)"></i>Rising (${rise.length})</span><span><i style="background:var(--dn)"></i>Falling (${fall.length})</span><span><i style="background:var(--neu)"></i>Steady</span></figcaption></figure>
+      <div class="th-side">${spot}${lead ? `<p class="note th-leadln">#1 today: <b>${esc(isE ? lead.sym + ' · ' + lead.name : lead.g)}</b>${lead.top3 >= 8 ? ', a long-running leader (crowded)' : ''}.</p>` : ''}</div></div>
     <div class="ls th-cols">
       <div><div class="ls-h good"><b>Rising: the next leaders</b><span>${rise.length} ${U}</span><button class="btn" id="th-tv-up" type="button">TradingView list ⬇</button></div>
-        <div class="th-list">${rise.slice(0, 6).map(card).join('') || `<p class="empty">No ${U1} climbed ${Math.max(4, Math.round(N * 0.08))}+ places from the middle in ${L} sessions.</p>`}</div></div>
+        <div class="th-list">${rise.slice(0, 3).map(card).join('') || `<p class="empty">No ${U1} climbed ${Math.max(4, Math.round(N * 0.08))}+ places from the middle in ${L} sessions.</p>`}</div></div>
       <div><div class="ls-h bad"><b>Falling: the next laggards</b><span>${fall.length} ${U}</span><button class="btn" id="th-tv-dn" type="button">TradingView list ⬇</button></div>
-        <div class="th-list">${fall.slice(0, 6).map(card).join('') || `<p class="empty">No ${U1} dropped ${Math.max(4, Math.round(N * 0.08))}+ places from the middle in ${L} sessions.</p>`}</div></div>
+        <div class="th-list">${fall.slice(0, 3).map(card).join('') || `<p class="empty">No ${U1} dropped ${Math.max(4, Math.round(N * 0.08))}+ places from the middle in ${L} sessions.</p>`}</div></div>
     </div>
-    <details class="th-all"><summary>All ${all.length} ${U}: rank ${L} sessions ago vs today</summary><div class="scroll" id="th-tbl"></div></details>`;
+    <details class="th-all"><summary>All ${all.length} ${U}${rise.length > 3 || fall.length > 3 ? ` (${Math.max(0, rise.length - 3) + Math.max(0, fall.length - 3)} more rising or falling)` : ''}</summary><div class="scroll" id="th-tbl"></div></details>`;
   tbl();
   $('#th-tbl').onclick = e => { const h = e.target.closest('th[data-tk]'); if (!h) return; B().store.set('th.sort', h.dataset.tk); tbl(); };
 
