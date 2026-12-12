@@ -119,7 +119,8 @@ const T = {
     return [up && L.mcc > 0 ? 'good' : !up && L.mcc < 0 ? 'bad' : 'neu', `A/D line is ${up ? "rising" : "falling"} over the last month and the McClellan oscillator is ${sgn(L.mcc, 0)} (${L.mcc > 0 ? 'positive' : 'negative'} momentum).`]; },
   sectors() { const M = window.BPMoneySum; if (!M) return null;
     const ls = a => a.length ? a.join(', ') : 'none';
-    return [M.lv, `${M.risk}. Leading (longs): ${ls(M.lead)}. Improving (early longs): ${ls(M.imp)}. Lagging (shorts): ${ls(M.lag)}.`]; },
+    return [M.lv, `${M.risk}. Leading (longs): ${ls(M.lead)}. Improving (early longs): ${ls(M.imp)}. Lagging (shorts): ${ls(M.lag)}.`,
+      [['', M.risk, M.lv], ['. ', 'Leading (longs)', 'good'], ['. ', 'Improving (early longs)', 'imp'], ['. ', 'Lagging (shorts)', 'bad']]]; },
   etfs() { const {D, fmt, sgn} = B(), E = (D.etfs ?? []).filter(e => e.vs != null && e.sym !== 'SPY'); if (!E.length) return null;
     const beat = E.filter(e => e.vs > 0).length, top = [...E].sort((a, b) => b.vs - a.vs)[0];
     return [beat / E.length >= 0.5 ? 'good' : beat / E.length < 0.3 ? 'bad' : 'neu', `${beat} of ${E.length} ETFs beat SPY over 3 months. Strongest: ${top.sym} (${sgn(top.vs)} pts vs SPY).`]; },
