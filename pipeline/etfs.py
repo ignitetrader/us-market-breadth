@@ -147,6 +147,38 @@ def load_holdings(max_per_fund: int = 200) -> dict:
     return {"funds": funds, "src": src}
 
 
+def merge_holdings_cache(fresh: dict, cache_path, as_of: str, max_age_days: int = 45) -> dict:
+    """Holdings sources fail now and then (Yahoo answers 401). Fill any fund missing today from the last
+    good copy (holdings change slowly), then save today's fresh lists back into the cache."""
+    import datetime as dt
+    import json
+    from pathlib import Path
+    cache_path = Path(cache_path)
+    try:
+        cache = json.loads(cache_path.read_text())
+    except Exception:  # noqa: BLE001
+        cache = {"funds": {}, "src": {}, "seen": {}}
+    for k in ("funds", "src", "seen"):
+        cache.setdefault(k, {})
+    funds, src, cached = dict(fresh.get("funds", {})), dict(fresh.get("src", {})), {}
+    today = dt.date.fromisoformat(as_of)
+    for sym, lst in cache["funds"].items():
+        seen = cache["seen"].get(sym)
+        if sym in funds or not lst or not seen:
+            continue
+        if (today - dt.date.fromisoformat(seen)).days <= max_age_days:
+            funds[sym], src[sym], cached[sym] = lst, cache["src"].get(sym, "top10"), seen
+    for sym, lst in fresh.get("funds", {}).items():
+        cache["funds"][sym], cache["src"][sym], cache["seen"][sym] = lst, fresh["src"].get(sym, "top10"), as_of
+    try:
+        cache_path.write_text(json.dumps(cache, separators=(",", ":")))
+    except Exception as exc:  # noqa: BLE001
+        print(f"[holdings] cache not saved: {exc}")
+    if cached:
+        print(f"[holdings] {len(cached)} funds filled from cache: {', '.join(sorted(cached))}")
+    return {"funds": funds, "src": src, "cached": cached}
+
+
 def make_demo_holdings(stocks: list[dict], seed: int = 31) -> dict:
     rng = np.random.default_rng(seed)
     tick = [s["t"] for s in stocks]

@@ -393,10 +393,13 @@ const PER = {c1: '1 day', r5: '1 week', r20: '1 month', r63: '3 months', r126: '
 function etfs() {
   const E = D.etfs ?? [], per = $('#etf-per').value;
   if (!E.length) { $('#etf-body').innerHTML = '<div class="empty">ETF data was not available in this build.</div>'; return; }
-  const spy = E.find(e => e.sym === 'SPY'), ind = E.filter(e => !['Broad market', 'Sectors'].includes(e.grp));
-  const best = [...ind].sort((a, b) => (b[per] ?? -1e9) - (a[per] ?? -1e9))[0];
+  const spy = E.find(e => e.sym === 'SPY'), HF = D.etfHold?.funds ?? {};
+  // the headline describes the list on screen: industry funds (not commodities/bonds), or only funds with holdings in Stocks by RS
+  const pool = etfView === 'hold' ? E.filter(e => HF[e.sym]) : E.filter(e => !['Broad market', 'Sectors', 'Commodities, bonds & crypto'].includes(e.grp));
+  const best = [...pool].filter(e => e[per] != null).sort((a, b) => b[per] - a[per])[0];
   const beat = E.filter(e => e.vs != null && e.vs > 0 && e.sym !== 'SPY').length;
-  $('#etf-title').textContent = best ? `${best.sym} (${best.name}) leads industry ETFs ${per === 'rs' ? 'on RS rating' : `over ${PER[per]}, ${sgn(best[per])}%`}; ${beat} of ${E.length - 1} funds beat SPY over 3 months` : 'Industry group ETFs';
+  const what = etfView === 'hold' ? `the ${pool.length} funds with holdings` : 'industry ETFs';
+  $('#etf-title').textContent = best ? `${best.sym} (${best.name}) leads ${what} ${per === 'rs' ? 'on RS rating' : `over ${PER[per]}, ${sgn(best[per])}%`}; ${beat} of ${E.length - 1} funds beat SPY over 3 months` : 'Industry group ETFs';
   const dots = e => `<span class="tdots" title="Above 20d / 50d / 200d">${[e.a20, e.a50, e.a200].map(b => `<i style="background:${b == null ? 'var(--g0)' : b ? 'var(--up)' : 'var(--dn)'}"></i>`).join('')}</span>`;
   const pc = v => v == null ? '–' : `<span class="${pctCls(v)}">${sgn(v)}%</span>`;
   $('#etf-minrs-l').hidden = $('#etf-find-l').hidden = $('#etf-open-l').hidden = $('#etf-legend').hidden = etfView !== 'hold';
@@ -443,7 +446,8 @@ function etfHoldings(E, per) {
       <span class="who" style="grid-column:auto;margin:0">${at3} of ${tracked.length} at 3-month highs</span>
       <span class="ret ${per === 'rs' ? '' : pctCls(e[per])}">${per === 'rs' ? 'RS ' + e.rs : sgn(e[per]) + '%'}</span>
     </summary><div class="chips">${chips || `<span class="note">No holdings with RS ${minRs}+.</span>`}${hidden ? `<span class="note" style="align-self:center">+${hidden} below RS ${minRs}</span>` : ''}${untr ? `<span class="note" style="align-self:center"> · ${untr} not tracked here (small or foreign)</span>` : ''}</div></details>`;
-  }).join('') + `<p class="note" style="margin-top:8px">${find ? `${rows.length} ETF${rows.length === 1 ? '' : 's'} hold ${esc(find)}. ` : ''}ETFs are ordered by the selected period. Bond, commodity and crypto funds hold no stocks, so they're left out here.</p>`;
+  }).join('') + `<p class="note" style="margin-top:8px">${find ? `${rows.length} ETF${rows.length === 1 ? '' : 's'} hold ${esc(find)}. ` : ''}${(() => { const miss = E.filter(e => !HF[e.sym] && e.grp !== 'Commodities, bonds & crypto').map(e => e.sym), ca = Object.keys(D.etfHold?.cached ?? {});
+    return (miss.length ? `Holdings not available today for ${miss.join(', ')}, so they're not listed. ` : '') + (ca.length ? `Holdings for ${ca.join(', ')} are from the last good download (they change slowly). ` : ''); })()}ETFs are ordered by the selected period. Bond, commodity and crypto funds hold no stocks, so they're left out here.</p>`;
 }
 
 /* ---------- events, extras, news ---------- */

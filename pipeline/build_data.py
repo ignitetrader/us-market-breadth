@@ -673,6 +673,8 @@ def main() -> None:
     try:
         data["etfs"] = etfs.etf_snapshot(etfs.make_demo_etfs(px) if a.demo else etfs.load_etfs_yahoo())
         data["etfHold"] = etfs.make_demo_holdings(data["stocks"]) if a.demo else etfs.load_holdings()
+        if not a.demo:
+            data["etfHold"] = etfs.merge_holdings_cache(data["etfHold"], Path(a.out).parent / "etf-holdings-cache.json", data["asOf"])
     except Exception as exc:  # noqa: BLE001
         print(f"[etfs] failed: {exc}")
         data["etfs"] = data.get("etfs", [])
