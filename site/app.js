@@ -382,7 +382,7 @@ function leaders() {
       names: st.filter(s => s.h3m).map(s => s.t)};
   }).sort((x, y) => (y[sortK] ?? -1e9) - (x[sortK] ?? -1e9) || y.p1 - x.p1);
   const top = [...leadRows].sort((x, y) => y.p3 - x.p3)[0];
-  $('#lead-title').textContent = top && top.p3 > 0 ? `${top.k} leads: ${top.h3} of its ${top.n} stocks hit a 3-month high today` : 'Few groups are making new highs today';
+  $('#lead-title').textContent = top && top.p3 > 0 ? `Explore all groups · ${top.k} leads: ${top.h3} of its ${top.n} stocks hit a 3-month high today` : 'Explore all groups · few are making new highs today';
   let rows = leadRows;
   const hit = find ? leadRows.findIndex(r => r.a.some(s => s.t === find)) : -1;
   const lim = groupsAll || find ? rows.length : 20;
@@ -708,7 +708,7 @@ load().then(data => {
     return true;
   };
   for (const v of ['rot', 'hist']) { try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } }
-  try { window.BPClean?.(); window.BPJournal?.(); window.BPEdu?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPGrades?.(); shortList(); window.BPDecide?.(); window.BPHeavy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
+  try { window.BPClean?.(); window.BPJournal?.(); window.BPEdu?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPGrades?.(); shortList(); window.BPMoney?.(); window.BPDecide?.(); window.BPHeavy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
   ['#sz-acct', '#sz-cap'].forEach(q => $(q).addEventListener('change', () => { try { window.BPIdeas?.(); } catch (e) { console.error(e); } }));
   BP.setView = setView; BP.goTo = goTo;
   $$('#viewsw button').forEach(b => b.onclick = () => setView(b.dataset.view));

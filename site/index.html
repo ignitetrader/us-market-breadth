@@ -231,15 +231,17 @@
 <!-- ===== WHERE THE MONEY IS ===== -->
 <section class="band" id="sectors" hidden>
   <div class="wrap panel">
-    <div class="phead"><div><h2 id="sec-title">Sector scoreboard</h2><p>The 11 market sectors, ranked by how many of their stocks are above the 50-day average.</p></div></div>
+    <div class="phead"><div><h2 id="sec-title">Where the money is going</h2><p>Three questions, in order: is money taking risk or hiding, which sectors is it moving into and out of, and where should you hunt for longs and shorts.</p></div></div>
+    <div class="mm-map" id="mm-map"></div>
+    <h3 class="bxh">Sector rotation</h3>
     <div class="scroll" id="sec-tbl"></div>
     <details class="how"><summary>How to read this</summary><ul>
-      <li><b>Leaders:</b> sectors at the top with rising 1-month returns are where money is flowing; that's where to look for stocks.</li>
-      <li><b>Risk-on vs risk-off:</b> technology, consumer discretionary and industrials leading is risk-on (healthy). Utilities, staples and health care leading is defensive (caution).</li>
-      <li><b>Rotation:</b> a sector with a weak 3-month return but a strong 1-month return is turning up.</li>
+      <li><b>Risk appetite:</b> compares growth and cyclical sectors with defensive ones (utilities, staples, health care, real estate) over the last month. Risk-off with the index falling is a bearish tell: favour shorts.</li>
+      <li><b>Rotation:</b> each sector's median stock against the average stock. <b>Leading</b> = ahead over 3 months and still gaining (longs). <b>Improving</b> = behind over 3 months but gaining this month (early longs). <b>Weakening</b> = ahead but fading (take profits, no new longs). <b>Lagging</b> = behind and still falling (shorts). Sectors usually rotate in that order: Improving → Leading → Weakening → Lagging.</li>
+      <li><b>Stage 2 / 4:</b> share of the sector's stocks in Weinstein uptrends vs downtrends.</li>
     </ul></details>
   </div>
-<div class="sub" id="r-read">
+<div class="sub" id="r-read" hidden>
   <div class="wrap hero">
     <div><h2 id="r-title" class="big">Sector rotation</h2><p class="lede">Which industry groups lead and where money is rotating.</p></div>
     <div class="panel"><h2>The read</h2><div id="r-readtext" class="readtext"></div><div class="strip" id="r-strip"></div></div>
@@ -248,7 +250,21 @@
 </section>
 
 <section class="band" id="leaders" hidden>
-<div class="sub" id="r-top">
+<div class="sub" id="ls-board">
+  <div class="wrap panel">
+    <div class="phead"><div><h2 id="ls-title">Strongest and weakest groups</h2><p>Trade with the group: longs from the strongest industry groups, shorts from the weakest. Each group shows its best candidates (highest RS above the 50-day on the long side, lowest RS below it on the short side).</p></div></div>
+    <div class="ls">
+      <div><div class="ls-h good"><b>Long side</b><span>7 strongest groups</span><button class="btn" id="ls-tv-long" type="button">TradingView list ⬇</button></div><ol class="lsg" id="ls-long"></ol></div>
+      <div><div class="ls-h bad"><b>Short side</b><span>7 weakest groups</span><button class="btn" id="ls-tv-short" type="button">TradingView list ⬇</button></div><ol class="lsg" id="ls-short"></ol></div>
+    </div>
+    <details class="how"><summary>How to read this</summary><ul>
+      <li><b>Group score (the bar):</b> each industry group ranked against all others on 1 and 3-month returns, share above the 50-day, share near a 52-week high and share of leaders, re-scored weekly. ▲▼ = rank change since last week.</li>
+      <li><b>Chips:</b> the group's best long candidates (green, highest RS above the 50-day) or short candidates (red, lowest RS below the 50-day). The number is the RS rating. Hover for the stock's verdict; click for its chart.</li>
+      <li><b>Use it:</b> take longs only from the left list and shorts only from the right, and size them by the market bias on the Verdict page. Groups that stay on a list for 3+ weeks are more reliable than one-week jumps.</li>
+    </ul></details>
+  </div>
+</div>
+<div class="sub" id="r-top" hidden>
   <div class="wrap panel">
     <div class="phead"><div><h2 id="r-top-title">Top 7 industry groups</h2><p>Groups ranked by a 0–100 score, re-scored every week. Arrows show the change from last week's rank.</p></div>
       <div class="btns"><button class="btn" data-rcopy="top7">TradingView list ⬇</button></div></div>
@@ -261,7 +277,7 @@
     </ul></details>
   </div>
 </div>
-<div class="sub" id="r-strong">
+<div class="sub" id="r-strong" hidden>
   <div class="wrap panel">
     <div class="phead"><div><h2>Strongest stocks in the Top 7</h2><p>The six highest-RS stocks in each top group.</p></div>
       <div class="btns"><button class="btn" data-rcopy="strong">TradingView list ⬇</button></div></div>
@@ -271,7 +287,7 @@
 </div>
   <div class="wrap panel">
     <div class="phead"><div><h2 id="lead-title">Industry groups</h2>
-      <p>Every stock grouped by industry or sector. Groups are ranked by the share of their stocks at fresh 3-month highs. Open a group to see all its stocks; colour shows the freshest high each one made today.</p></div>
+      <p>Explore every group: all stocks grouped by industry or sector, ranked by the share at fresh 3-month highs. Use Find a ticker to see which group a stock is in.</p></div>
       <div class="btns"><button class="btn" data-copy="lead-csv">CSV ⬇</button><button class="btn" data-copy="lead-tv">TradingView list ⬇</button></div>
     </div>
     <div class="ctrls">
@@ -696,5 +712,6 @@
 <script src="journal.js"></script>
 <script src="edu.js"></script>
 <script src="decide.js"></script>
+<script src="money.js"></script>
 </body>
 </html>

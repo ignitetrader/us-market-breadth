@@ -114,16 +114,15 @@ const T = {
       `${L.nh52} new 52-week highs vs ${L.nl52} lows; ${L.nh1m} vs ${L.nl1m} on a 1-month basis. ${L.nh52 > L.nl52 ? 'Leaders are breaking out.' : L.nh1m > L.nl1m ? 'Short-term improving, long-term lows still dominate.' : 'More stocks are breaking down than out.'}`]; },
   ad() { const {H, fmt, sgn} = B(), L = H.at(-1), M = H.at(-21) ?? H[0], up = L.adl > M.adl;
     return [up && L.mcc > 0 ? 'good' : !up && L.mcc < 0 ? 'bad' : 'neu', `A/D line is ${up ? "rising" : "falling"} over the last month and the McClellan oscillator is ${sgn(L.mcc, 0)} (${L.mcc > 0 ? 'positive' : 'negative'} momentum).`]; },
-  sectors() { const {S, fmt} = B(), g = {};
-    for (const s of S) if (s.sec) (g[s.sec] ??= []).push(s);
-    const r = Object.entries(g).map(([k, a]) => [k, 100 * a.filter(s => s.a50).length / a.length]).sort((a, b) => b[1] - a[1]);
-    const def = ['Utilities', 'Consumer Staples', 'Health Care', 'Real Estate'], nDef = r.slice(0, 3).filter(x => def.includes(x[0])).length, broad = r.filter(x => x[1] >= 50).length;
-    return [nDef >= 2 ? 'bad' : broad >= 7 ? 'good' : 'neu', `Leading: ${r.slice(0, 3).map(x => `${x[0]} (${fmt(x[1], 0)}%)`).join(', ')}. ${broad} of ${r.length} sectors have most stocks above the 50-day.${nDef >= 2 ? ' Defensive sectors lead: money is playing safe.' : ''}`]; },
+  sectors() { const M = window.BPMoneySum; if (!M) return null;
+    const ls = a => a.length ? a.join(', ') : 'none';
+    return [M.lv, `${M.risk}. Leading (longs): ${ls(M.lead)}. Improving (early longs): ${ls(M.imp)}. Lagging (shorts): ${ls(M.lag)}.`]; },
   etfs() { const {D, fmt, sgn} = B(), E = (D.etfs ?? []).filter(e => e.vs != null && e.sym !== 'SPY'); if (!E.length) return null;
     const beat = E.filter(e => e.vs > 0).length, top = [...E].sort((a, b) => b.vs - a.vs)[0];
     return [beat / E.length >= 0.5 ? 'good' : beat / E.length < 0.3 ? 'bad' : 'neu', `${beat} of ${E.length} ETFs beat SPY over 3 months. Strongest: ${top.sym} (${sgn(top.vs)} pts vs SPY).`]; },
   leaders() { const {D} = B(), g = D.rotation?.groups ?? []; if (!g.length) return null;
-    return ['neu', `Strongest industry groups this week: ${g.slice(0, 3).map(x => x.g).join(', ')}. Look for ideas here first.`]; },
+    const w = g.filter(x => x.n >= 4).slice(-3).reverse();
+    return ['neu', `Longs: look first in ${g.slice(0, 3).map(x => x.g).join(', ')}. Shorts: look first in ${w.map(x => x.g).join(', ')}.`]; },
   screener() { const {S, fmt} = B(), n = S.filter(s => s.rs >= 80 && s.a50).length, nh = S.filter(s => s.d52 != null && s.d52 <= 5).length, pc = 100 * nh / S.length;
     const w = S.filter(s => s.rs != null && s.rs <= 20 && !s.a50 && !s.a200).length;
     return [n > w ? 'good' : w > n ? 'bad' : 'neu', `${n} strong stocks (RS 80+, above the 50-day) for longs and ${w} weak ones (RS 20 or lower, below the 50 and 200-day) for shorts; ${nh} (${fmt(pc, 0)}%) are within 5% of a 52-week high. ${n > 2 * w ? 'The long side has far more candidates.' : w > 2 * n ? 'The short side has far more candidates.' : 'Candidates on both sides.'}`]; },

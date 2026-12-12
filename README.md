@@ -174,3 +174,7 @@ site/data/us.json           generated data (demo data until the job runs)
 - **Price cache:** the workflow keeps about 3 years of daily prices in the GitHub Actions cache (`pipeline/.cache`, not committed). Each run downloads only the last month and merges it; tickers that Yahoo re-adjusted for a split or dividend, and new tickers, are fetched in full. With no cache (first run, or older than 20 days) it does a full download.
 - **Failure alert:** every run writes `site/data/status.json`. If the data build fails, the site keeps the last good data, shows a red "Data update failed" banner with the error, and the run is marked failed (the `alert` job) so GitHub emails you.
 - **Fallbacks:** thin partial days from Yahoo are dropped, NaN values become null instead of breaking the file, and ETF holdings fall back to `site/data/etf-holdings-cache.json` when a download is refused.
+
+## Where the money is (Sectors, Industry groups)
+
+`site/money.js` turns the rotation data into one decision flow: a **money map** (risk-on / risk-off from growth vs defensive sectors over 1 month, the 3 sectors money is flowing into and out of, and where to hunt longs and shorts), a **sector rotation table** (each sector placed as Leading, Improving, Weakening or Lagging from its 3-month and 1-month return vs the average stock, with its Stage 2 / Stage 4 split), and a **long / short group board** (the 7 strongest and 7 weakest industry groups with their best candidates and TradingView downloads). The full group explorer stays below it.
