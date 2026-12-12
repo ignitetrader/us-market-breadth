@@ -201,7 +201,12 @@ def _read_cache() -> dict[str, pd.DataFrame] | None:
     return None
 
 
-def _write_cache(px: dict[str, pd.DataFrame], keep_rows: int) -> None:
+def _write_cache(px: dict[str, pd.DataFrame], keep_rows: int, old: dict[str, pd.DataFrame] | None = None) -> None:
+    """Save px, keeping every other ticker already in the cache (the main universe and index members share it)."""
+    if old is None:
+        old = _read_cache()
+    if old is not None:
+        px = {f: (px[f].combine_first(old[f]) if f in old else px[f]).sort_index() for f in FIELDS if f in px}
     try:
         PRICE_CACHE.parent.mkdir(parents=True, exist_ok=True)
         tmp = PRICE_CACHE.with_suffix(".tmp")
@@ -221,7 +226,7 @@ def load_prices_cached(tickers: list[str], period: str = "3y", keep_rows: int = 
         cache = None
     if cache is None:
         px = load_prices_yahoo(tickers, period=period)
-        _write_cache(px, keep_rows)
+        _write_cache(px, keep_rows, old={})
         return px
     c = cache["close"]
     have = [t for t in tickers if t in c.columns and c[t].notna().sum() >= 60]
@@ -231,7 +236,7 @@ def load_prices_cached(tickers: list[str], period: str = "3y", keep_rows: int = 
     if have and (not fresh or fresh.get("close") is None or fresh["close"].empty):
         print("[cache] incremental download returned nothing; using a full download")
         px = load_prices_yahoo(tickers, period=period)
-        _write_cache(px, keep_rows)
+        _write_cache(px, keep_rows, old=cache)
         return px
     # Yahoo back-adjusts history after splits and dividends: if the overlap disagrees, refetch that ticker in full
     refetch = list(new)
@@ -248,10 +253,10 @@ def load_prices_cached(tickers: list[str], period: str = "3y", keep_rows: int = 
         missing = [t for t in have if t not in fc.columns]
         if missing:
             print(f"[cache] {len(missing)} cached tickers got no new bars today")
-    if len(refetch) > 0.4 * len(tickers):
-        print("[cache] too many tickers to refetch; doing a full download")
+    if have and len(refetch) - len(new) > 0.4 * len(have):
+        print("[cache] too many re-adjusted tickers; doing a full download")
         px = load_prices_yahoo(tickers, period=period)
-        _write_cache(px, keep_rows)
+        _write_cache(px, keep_rows, old=cache)
         return px
     full = load_prices_yahoo(refetch, period=period) if refetch else {}
     merged = {}
@@ -263,7 +268,7 @@ def load_prices_cached(tickers: list[str], period: str = "3y", keep_rows: int = 
             m = m.drop(columns=[t for t in full[f].columns if t in m.columns])
             m = pd.concat([m, full[f]], axis=1)
         merged[f] = m.sort_index()
-    _write_cache(merged, keep_rows)                                          # the cache keeps every ticker seen
+    _write_cache(merged, keep_rows, old={})                                  # merged already holds every cached ticker
     start = merged["close"].index.max() - pd.DateOffset(years=int(period.rstrip("y")) if period.endswith("y") else 3)
     out = {f: merged[f].loc[merged[f].index >= start].reindex(columns=tickers) for f in FIELDS}
     return _drop_thin(out)
