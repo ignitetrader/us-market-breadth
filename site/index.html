@@ -282,8 +282,11 @@
 <section class="band" id="ai" hidden>
   <div class="wrap panel">
     <div class="phead"><div><h2 id="ai-title">AI theme</h2><p>Hand-picked theme baskets of US stocks, split into layers whatever their industry group. Pick a theme: AI (chips to software) or Agriculture &amp; food (fertilizer to food makers).</p></div>
-      <div class="btns"><button class="btn" id="ai-csv" type="button">CSV ⬇</button><button class="btn" id="ai-tv" type="button">TradingView list ⬇</button></div></div>
-    <div class="ctrls"><div class="seg" id="ai-seg" role="group" aria-label="Theme"></div><div class="seg" id="ai-view" role="group" aria-label="View"></div></div>
+</div>
+    <div class="ctrls"><div class="seg" id="ai-seg" role="group" aria-label="Theme"></div><div class="seg" id="ai-view" role="group" aria-label="View"></div>
+      <label class="f">Find a ticker<input type="text" id="ai-find" placeholder="NVDA" autocomplete="off" style="width:9em;text-transform:uppercase"></label>
+      <div class="btns" style="margin-left:auto"><button class="btn" id="ai-csv" type="button">CSV ⬇</button><button class="btn" id="ai-tv" type="button">TradingView list ⬇</button></div></div>
+    <p class="note" id="ai-findmsg" hidden></p>
     <div id="ai-body"></div>
     <details class="how"><summary>How to read this</summary><ul>
       <li><b>Layers:</b> a hand-picked list, not a data screen. In AI, money usually moves through the layers in waves: chips first, then networking and power, then the software that uses AI. In Agriculture &amp; food, crop inputs and grain traders move first on supply shocks; food makers feel it later through costs.</li>

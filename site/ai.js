@@ -71,16 +71,24 @@ window.BPAI = () => {
   $('#ai-view').innerHTML = [['layers', 'Layers'], ['rs', 'RS trend (12M → 1M)']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === view}">${l}</button>`).join('');
   $('#ai-view').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) { store.set('theme.v', b.dataset.v); window.BPAI(); } };
   const best = layerRows(th);
+  const find = ($('#ai-find')?.value ?? '').trim().toUpperCase();
+  $('#ai-find').oninput = () => { clearTimeout(window.__aiF); window.__aiF = setTimeout(() => window.BPAI(), 250); };
+  const inTheme = find && best.some(r => r.a.some(z => z.s.t === find));
+  const other = find && !inTheme ? Object.entries(THEMES).find(([k2, t2]) => k2 !== key && t2.layers.some(L => L.t.split(' ').includes(find))) : null;
+  const fm = $('#ai-findmsg');
+  fm.hidden = !find || inTheme;
+  if (find && !inTheme) fm.innerHTML = other ? `${esc(find)} is in the <button type="button" class="linkbtn" id="ai-go">${esc(other[1].name)}</button> theme.` : `${esc(find)} isn't in the ${esc(th.name)} theme${B().S.some(s => s.t === find) ? '' : ' or in this dashboard\'s universe'}.`;
+  if (other) $('#ai-go').onclick = () => { store.set('theme.k', other[0]); window.BPAI(); window.BPTake?.('main'); };
   if (!best.length) { box.innerHTML = '<p class="empty">None of this watchlist is in the data file.</p>'; return; }
   const all = best.flatMap(r => r.a), tA50 = 100 * all.filter(z => z.s.a50).length / all.length, mkA50 = 100 * S.filter(s => s.a50).length / S.length;
-  const chip = ({s, v}) => `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · 1M ${sgn(s.r20)}% · ${esc(v.v)}: ${esc(v.why)}${s.e && s.ed != null && s.ed >= 0 ? ` · earnings ${esc(B().dShort(s.e))} (in ${s.ed} days)` : ''}${s.age < 63 ? ` · IPO, listed ${s.age} sessions ago` : ''}">${esc(s.t)}${s.age < 63 ? '<sup>IPO</sup>' : ''}<span class="r">${s.rs ?? '–'}</span>${s.ed != null && s.ed >= 0 && s.ed <= 14 ? '<span class="e"></span>' : ''}</a>`;
+  const chip = ({s, v}) => `<a${s.t === find ? ' id="ai-hit"' : ''} class="chip${s.t === find ? ' find' : ''} ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · 1M ${sgn(s.r20)}% · ${esc(v.v)}: ${esc(v.why)}${s.e && s.ed != null && s.ed >= 0 ? ` · earnings ${esc(B().dShort(s.e))} (in ${s.ed} days)` : ''}${s.age < 63 ? ` · IPO, listed ${s.age} sessions ago` : ''}">${esc(s.t)}${s.age < 63 ? '<sup>IPO</sup>' : ''}<span class="r">${s.rs ?? '–'}</span>${s.ed != null && s.ed >= 0 && s.ed <= 14 ? '<span class="e"></span>' : ''}</a>`;
   const sortStocks = a => [...a].sort((p, q) => (q.s.rs ?? 100) - (p.s.rs ?? 100));   // new listings (no RS yet) first
   const sc = v => `<span class="ai-sc"><i style="width:${v}%;background:${v >= 60 ? 'var(--up)' : v >= 40 ? 'var(--neu-d)' : 'var(--dn)'}"></i></span><b>${v}</b>`;
   const top = best[0], bot = best.at(-1);
   const heat = v => v == null ? '' : v >= 80 ? 'h-up2' : v >= 60 ? 'h-up1' : v <= 20 ? 'h-dn2' : v <= 40 ? 'h-dn1' : '';
   const rsTable = rows => {
     const P = rsPeriods(), k = store.get('theme.rsk', 'd');
-    const list = rows.flatMap(r => r.a.map(z => { const p = P.get(z.s.t) ?? {}; return {...z, L: r.k, p, d: p.m1 != null && p.m12 != null ? p.m1 - p.m12 : null, tr: rsTrend(p)}; }));
+    const list = rows.flatMap(r => r.a.map(z => { const p = P.get(z.s.t) ?? {}; return {...z, L: r.k, p, d: p.m1 != null && p.m12 != null ? p.m1 - p.m12 : null, tr: rsTrend(p)}; })).filter(x => !inTheme || x.s.t === find);
     const ord = {Improving: 0, 'Steady strong': 1, Mixed: 2, 'Steady weak': 3, Slipping: 4};
     const val = x => k === 't' ? x.s.t : k === 'L' ? x.L : k === 'tr' ? ord[x.tr] : k === 'd' ? -(x.d ?? -999) : -(x.p[k] ?? -1);
     list.sort((a, b) => { const p = val(a), q = val(b); return typeof p === 'string' ? p.localeCompare(q) : p - q; });
@@ -108,6 +116,7 @@ window.BPAI = () => {
     $('#ai-main').innerHTML = rsTable(best);
     $('#ai-rs').onclick = e => { const h = e.target.closest('th[data-rk]'); if (!h) return; store.set('theme.rsk', h.dataset.rk); window.BPAI(); };
   }
+  if (inTheme && view !== 'rs') document.getElementById('ai-hit')?.scrollIntoView({block: 'center', behavior: 'smooth'});
   const lead = best.filter(r => r.q[0] === 'Leading' || r.q[0] === 'Improving');
   $('#ai-title').textContent = lead.length ? `${th.title}: money favours ${lead.slice(0, 2).map(r => r.k.toLowerCase()).join(' and ')}` : `${th.title}: ${top.k} is the strongest layer, but every layer trails the market`;
   // takeaway always summarises the AI theme

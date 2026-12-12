@@ -715,3 +715,4 @@ tr.idx-sep td{font-size:12px;font-weight:600;color:var(--mute);text-transform:up
 .hc.h-dn2{background:color-mix(in srgb,var(--dn) 34%,transparent)}.hc.h-dn1{background:color-mix(in srgb,var(--dn) 14%,transparent)}
 .ai-rsum{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 .ai-rs td,.ai-rs th{padding-inline:6px}.ai-rs small{font-size:11.5px}
+#ai .phead>div{flex:1 1 100%}#ai-title{text-wrap:pretty;max-width:none}#ai .phead p{max-width:none}
