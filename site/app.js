@@ -424,7 +424,7 @@ function etfs() {
   $('#etf-title').textContent = best ? `${best.sym} (${best.name}) leads ${what} ${per === 'rs' ? 'on RS rating' : `over ${PER[per]}, ${sgn(best[per])}%`}; ${beat} of ${E.length - 1} funds beat SPY over 3 months` : 'Industry group ETFs';
   const dots = e => `<span class="tdots" title="Above 20d / 50d / 200d">${[e.a20, e.a50, e.a200].map(b => `<i style="background:${b == null ? 'var(--g0)' : b ? 'var(--up)' : 'var(--dn)'}"></i>`).join('')}</span>`;
   const pc = v => v == null ? '–' : `<span class="${pctCls(v)}">${sgn(v)}%</span>`;
-  etfMap(E, spy);
+  etfMap();
   $('#etf-minrs-l').hidden = $('#etf-find-l').hidden = $('#etf-open-l').hidden = $('#etf-legend').hidden = etfView !== 'hold';
   if (etfView === 'hold') return etfHoldings(E, per);
   if (etfView === 'rank') {
@@ -456,20 +456,30 @@ function etfs() {
     `<p class="note" style="margin-top:8px">The numbers never change with the Period buttons: they only re-sort the funds inside each group, best first, by the highlighted column (Broad market keeps its fixed order).</p>`;
 }
 
-/* ETF map: leading and lagging themes plus the macro read (gold, bonds, dollar, oil, bitcoin) */
-function etfMap(E, spy) {
-  const box = $('#etf-map'); if (!box || !spy) return;
-  const th = E.filter(e => !['Broad market', 'Commodities, bonds & crypto'].includes(e.grp) && e.vs != null && e.r20 != null)
-    .map(e => ({...e, y: e.r20 - spy.r20, sc: e.vs + 2 * (e.r20 - spy.r20)}));
-  const lead = [...th].filter(e => e.a50).sort((a, b) => b.sc - a.sc).slice(0, 5), lag = [...th].filter(e => !e.a50).sort((a, b) => a.sc - b.sc).slice(0, 5);
-  const row = e => `<a class="mm-chip" href="${tv(e.sym)}" target="_blank" rel="noopener"><b>${esc(e.sym)}</b> <span class="note">${esc(e.name)}</span><small class="${pctCls(e.sc)}">${sgn(e.vs)} / ${sgn(e.y)}</small></a>`;
-  const M = s => E.find(e => e.sym === s), up = e => e && e.a50 && (e.r20 ?? 0) > 0, dn = e => e && !e.a50 && (e.r20 ?? 0) < 0;
-  const mac = [['GLD', 'Gold'], ['TLT', 'Long bonds'], ['UUP', 'Dollar'], ['USO', 'Oil'], ['IBIT', 'Bitcoin'], ['CPER', 'Copper']].map(([s, n]) => [s, n, M(s)]).filter(x => x[2]);
-  const safe = ['GLD', 'TLT', 'UUP'].filter(s => up(M(s))).length, risk = ['IBIT', 'CPER', 'USO'].filter(s => up(M(s))).length;
-  const read = safe >= 2 && risk <= 1 ? ['Risk-off', 'bad', 'Safe havens (gold, bonds, dollar) are rising: investors are defensive.'] : risk >= 2 && safe <= 1 ? ['Risk-on', 'good', 'Bitcoin, copper and oil are rising while safe havens lag: investors want risk.'] : ['Mixed', 'neu', 'Safe havens and risk assets are not giving a clear signal.'];
-  box.innerHTML = `<div class="mm-card"><span class="mm-k">Leading themes <small>(3M / 1M vs SPY, above 50-day)</small></span><div class="mm-chips">${lead.map(row).join('') || '<span class="note">None above the 50-day.</span>'}</div><small class="note">Longs: look inside these funds (Stocks by RS).</small></div>` +
-    `<div class="mm-card"><span class="mm-k">Lagging themes <small>(below 50-day)</small></span><div class="mm-chips">${lag.map(row).join('') || '<span class="note">None below the 50-day.</span>'}</div><small class="note">Shorts: look inside these funds.</small></div>` +
-    `<div class="mm-card ${read[1]}"><span class="mm-k">Macro read</span><b>${read[0]}</b><p>${read[2]}</p><div class="mm-mac">${mac.map(([s, n, e]) => `<span title="${esc(n)}: 1M ${sgn(e.r20)}%"><i class="${up(e) ? 'up' : dn(e) ? 'dn' : ''}"></i>${esc(n)} <small class="${pctCls(e.r20)}">${sgn(e.r20)}%</small></span>`).join('')}</div></div>`;
+/* ETF long / short board: the 7 strongest and 7 weakest theme funds (ranked on their holdings' breadth),
+   each with its best long or short candidates among the holdings */
+function etfMap() {
+  const box = $('#etf-map'); if (!box) return;
+  const T = D.etfThemes, HF = D.etfHold?.funds ?? {};
+  if (!T?.groups?.length) { box.innerHTML = ''; return; }
+  const byT = new Map(S.map(s => [s.t, s])), n = T.total ?? T.groups.length, look = T.look ?? 5;
+  const g = T.groups.filter(x => x.path?.length).map(x => ({...x, rank: x.path.at(-1), prev: x.path.length > look ? x.path.at(-1 - look) : null}));
+  const long = [...g].sort((a, b) => a.rank - b.rank).slice(0, 7), short = [...g].sort((a, b) => b.rank - a.rank).slice(0, 7);
+  const score = x => Math.round(100 * (n - x.rank) / Math.max(1, n - 1));
+  const pick = (x, sh) => (HF[x.sym] ?? []).map(([t]) => byT.get(t)).filter(s => s && s.rs != null && (sh ? !s.a50 : s.a50))
+    .sort((p, q) => sh ? p.rs - q.rs : q.rs - p.rs).slice(0, 5);
+  const chip = (s, sh) => `<a class="chip ${sh ? 'sh' : (s.rs >= 80 ? 'h6' : 'h3')}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs} · 1M ${sgn(s.r20)}%">${esc(s.t)}<span class="r">${s.rs}</span></a>`;
+  const mv = x => x.prev == null ? '' : x.prev === x.rank ? '<small class="note">=</small>' : `<small class="${x.prev > x.rank ? 'pos' : 'neg'}">${x.prev > x.rank ? '▲' : '▼'} ${Math.abs(x.prev - x.rank)}</small>`;
+  const card = (x, sh) => { const p = pick(x, sh);
+    return `<li><div class="lsg-top"><span class="rk">${x.rank}</span><b><a href="${tv(x.sym)}" target="_blank" rel="noopener">${esc(x.sym)}</a> <span class="note" style="font-weight:400">${esc(x.name)}</span></b>${mv(x)}<span class="lsg-m">${x.a50?.[1] == null ? 'holdings mostly outside the US (ranked on the fund price)' : `${x.n} US holdings · ${fmt(x.a50[1], 0)}% above 50-day`} · 1M <span class="${pctCls(x.r20?.[1])}">${sgn(x.r20?.[1])}%</span>${x.rs?.[1] == null ? '' : ` · median RS ${fmt(x.rs[1], 0)}`}</span><span class="lsg-sc" title="Rank among ${n} theme funds"><i style="width:${score(x)}%;background:${sh ? 'var(--dn)' : 'var(--up)'}"></i></span></div>` +
+      `<div class="chips">${p.length ? p.map(s => chip(s, sh)).join('') : `<span class="note">No holding ${sh ? 'below' : 'above'} its 50-day.</span>`}</div></li>`; };
+  box.innerHTML = `<div class="ls">
+      <div><div class="ls-h good"><b>Long side</b><span>7 strongest theme funds</span><button class="btn" id="etf-tv-long" type="button">TradingView list ⬇</button></div><ol class="lsg">${long.map(x => card(x, false)).join('')}</ol></div>
+      <div><div class="ls-h bad"><b>Short side</b><span>7 weakest theme funds</span><button class="btn" id="etf-tv-short" type="button">TradingView list ⬇</button></div><ol class="lsg">${short.map(x => card(x, true)).join('')}</ol></div>
+    </div><p class="note" style="margin:6px 0 14px">Funds ranked 1–${n} on their holdings' breadth and RS; ▲▼ = rank change over ${look} sessions. Chips: the fund's strongest holdings above the 50-day (long) or weakest below it (short); the number is the RS rating.</p>`;
+  const tvTxt = (list, sh) => list.map(x => { const p = pick(x, sh); return p.length ? `###${x.sym} ${x.name.replace(/[,&]/g, ' ')},${p.map(s => s.t).join(',')}` : ''; }).filter(Boolean).join(',');
+  $('#etf-tv-long').onclick = e => saveFile(tvTxt(long, false), 'Long theme funds', 'txt', e.currentTarget);
+  $('#etf-tv-short').onclick = e => saveFile(tvTxt(short, true), 'Short theme funds', 'txt', e.currentTarget);
 }
 
 let etfHoldRows = [];

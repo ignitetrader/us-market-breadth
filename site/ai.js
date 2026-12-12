@@ -60,28 +60,27 @@ function layerRows(th) {
   return rows.sort((a, b) => b.score - a.score || (b.rs ?? 0) - (a.rs ?? 0));
 }
 
-window.BPAI = () => {
-  const box = $('#ai-body'); if (!box) return;
-  const {S, esc, fmt, sgn, pctCls, tv, saveFile, store} = B();
-  let key = store.get('theme.k', 'ai'); if (!THEMES[key]) key = 'ai';
-  const th = THEMES[key];
-  $('#ai-seg').innerHTML = Object.entries(THEMES).map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="${k === key}">${esc(t.name)}</button>`).join('');
-  $('#ai-seg').onclick = e => { const b = e.target.closest('button[data-k]'); if (b) { store.set('theme.k', b.dataset.k); window.BPAI(); window.BPTake?.('main'); } };
+window.BPAI = () => { for (const k of Object.keys(THEMES)) renderTheme(k); };
+function renderTheme(key) {
+  const q = id => document.getElementById(`${key}-${id}`);
+  const box = q('body'); if (!box) return;
+  const {S, esc, fmt, sgn, pctCls, tv, saveFile, store, sig} = B();
+  const th = THEMES[key], G = sig?.();
   const view = store.get('theme.v', 'layers');
-  $('#ai-view').innerHTML = [['layers', 'Layers'], ['rs', 'RS trend (12M → 1M)']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === view}">${l}</button>`).join('');
-  $('#ai-view').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) { store.set('theme.v', b.dataset.v); window.BPAI(); } };
+  q('view').innerHTML = [['layers', 'Layers'], ['rs', 'RS trend (12M → 1M)']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === view}">${l}</button>`).join('');
+  q('view').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) { store.set('theme.v', b.dataset.v); window.BPAI(); } };
   const best = layerRows(th);
-  const find = ($('#ai-find')?.value ?? '').trim().toUpperCase();
-  $('#ai-find').oninput = () => { clearTimeout(window.__aiF); window.__aiF = setTimeout(() => window.BPAI(), 250); };
+  const find = (q('find')?.value ?? '').trim().toUpperCase();
+  q('find').oninput = () => { clearTimeout(window['__aiF' + key]); window['__aiF' + key] = setTimeout(() => renderTheme(key), 250); };
   const inTheme = find && best.some(r => r.a.some(z => z.s.t === find));
   const other = find && !inTheme ? Object.entries(THEMES).find(([k2, t2]) => k2 !== key && t2.layers.some(L => L.t.split(' ').includes(find))) : null;
-  const fm = $('#ai-findmsg');
+  const fm = q('findmsg');
   fm.hidden = !find || inTheme;
-  if (find && !inTheme) fm.innerHTML = other ? `${esc(find)} is in the <button type="button" class="linkbtn" id="ai-go">${esc(other[1].name)}</button> theme.` : `${esc(find)} isn't in the ${esc(th.name)} theme${B().S.some(s => s.t === find) ? '' : ' or in this dashboard\'s universe'}.`;
-  if (other) $('#ai-go').onclick = () => { store.set('theme.k', other[0]); window.BPAI(); window.BPTake?.('main'); };
+  if (find && !inTheme) fm.innerHTML = other ? `${esc(find)} is in the <button type="button" class="linkbtn" id="${key}-go">${esc(other[1].name)}</button> theme page.` : `${esc(find)} isn't in the ${esc(th.name)} theme${B().S.some(s => s.t === find) ? '' : ' or in this dashboard\'s universe'}.`;
+  if (other) q('go').onclick = () => { const f = document.getElementById(`${other[0]}-find`); if (f) f.value = find; renderTheme(other[0]); B().goTo?.(other[0]); };
   if (!best.length) { box.innerHTML = '<p class="empty">None of this watchlist is in the data file.</p>'; return; }
   const all = best.flatMap(r => r.a), tA50 = 100 * all.filter(z => z.s.a50).length / all.length, mkA50 = 100 * S.filter(s => s.a50).length / S.length;
-  const chip = ({s, v}) => `<a${s.t === find ? ' id="ai-hit"' : ''} class="chip${s.t === find ? ' find' : ''} ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · 1M ${sgn(s.r20)}% · ${esc(v.v)}: ${esc(v.why)}${s.e && s.ed != null && s.ed >= 0 ? ` · earnings ${esc(B().dShort(s.e))} (in ${s.ed} days)` : ''}${s.age < 63 ? ` · IPO, listed ${s.age} sessions ago` : ''}">${esc(s.t)}${s.age < 63 ? '<sup>IPO</sup>' : ''}<span class="r">${s.rs ?? '–'}</span>${s.ed != null && s.ed >= 0 && s.ed <= 14 ? '<span class="e"></span>' : ''}</a>`;
+  const chip = ({s, v}) => `<a${s.t === find ? ` id="${key}-hit"` : ''} class="chip${s.t === find ? ' find' : ''} ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · 1M ${sgn(s.r20)}% · ${esc(v.v)}: ${esc(v.why)}${s.e && s.ed != null && s.ed >= 0 ? ` · earnings ${esc(B().dShort(s.e))} (in ${s.ed} days)` : ''}${s.age < 63 ? ` · IPO, listed ${s.age} sessions ago` : ''}">${esc(s.t)}${s.age < 63 ? '<sup>IPO</sup>' : ''}<span class="r">${s.rs ?? '–'}</span>${s.ed != null && s.ed >= 0 && s.ed <= 14 ? '<span class="e"></span>' : ''}</a>`;
   const sortStocks = a => [...a].sort((p, q) => (q.s.rs ?? 100) - (p.s.rs ?? 100));   // new listings (no RS yet) first
   const sc = v => `<span class="ai-sc"><i style="width:${v}%;background:${v >= 60 ? 'var(--up)' : v >= 40 ? 'var(--neu-d)' : 'var(--dn)'}"></i></span><b>${v}</b>`;
   const top = best[0], bot = best.at(-1);
@@ -100,7 +99,7 @@ window.BPAI = () => {
     const cnt = t => list.filter(x => x.tr === t).length;
     const th = (key, lbl, num = true) => `<th class="${num ? 'num' : ''}${key === k ? ' sortcol' : ''}" data-rk="${key}" style="cursor:pointer">${lbl}</th>`;
     return `<p class="ai-rsum"><span class="th-pill good">${cnt('Improving')} improving</span><span class="th-pill good">${cnt('Steady strong')} steady strong</span><span class="th-pill neu">${cnt('Mixed')} mixed</span><span class="th-pill bad">${cnt('Steady weak')} steady weak</span><span class="th-pill bad">${cnt('Slipping')} slipping</span></p>
-      <div class="scroll ai-freeze"><table class="ai-rs" id="ai-rs"><thead><tr>${th('t', 'Stock', false)}${th('L', 'Layer', false)}${th('m12', 'RS 12M')}${th('m6', 'RS 6M')}${th('m3', 'RS 3M')}${th('m1', 'RS 1M')}${th('d', '1M vs 12M')}${th('tr', 'Trend', false)}${th('rs', 'RS rating')}${th('p50', 'vs 50d')}${th('p200', 'vs 200d')}${th('d52', 'Off high')}${th('vd', 'Verdict today', false)}</tr></thead><tbody>` +
+      <div class="scroll ai-freeze"><table class="ai-rs" id="${key}-rs"><thead><tr>${th('t', 'Stock', false)}${th('L', 'Layer', false)}${th('m12', 'RS 12M')}${th('m6', 'RS 6M')}${th('m3', 'RS 3M')}${th('m1', 'RS 1M')}${th('d', '1M vs 12M')}${th('tr', 'Trend', false)}${th('rs', 'RS rating')}${th('p50', 'vs 50d')}${th('p200', 'vs 200d')}${th('d52', 'Off high')}${th('vd', 'Verdict today', false)}</tr></thead><tbody>` +
       list.map(x => `<tr><td><a href="${tv(x.s.t)}" target="_blank" rel="noopener"><b>${esc(x.s.t)}</b></a>${x.s.age < 63 ? '<sup class="note"> IPO</sup>' : ''}${x.s.ed != null && x.s.ed >= 0 && x.s.ed <= 14 ? ' <b style="color:var(--acc)" title="earnings within 2 weeks">●</b>' : ''} <small class="note">${esc((x.s.n ?? '').slice(0, 16))}</small></td><td><small>${esc(x.L)}</small></td>` +
         ['m12', 'm6', 'm3', 'm1'].map(m => `<td class="num"><span class="hc ${heat(x.p[m])}">${x.p[m] ?? '–'}</span></td>`).join('') +
         `<td class="num">${x.d == null ? '–' : `<b class="${x.d > 0 ? 'pos' : x.d < 0 ? 'neg' : ''}">${x.d > 0 ? '▲' : x.d < 0 ? '▼' : ''}${Math.abs(x.d)}</b>`}</td>` +
@@ -110,29 +109,49 @@ window.BPAI = () => {
         `<td><span class="vt ${x.v.lv}" title="${esc(x.v.why ?? '')}">${esc(x.v.v)}</span><br><small class="note ai-why">${esc(x.v.why ?? '')}</small></td></tr>`).join('') +
       '</tbody></table></div><p class="note">RS by period = the stock\'s 12, 6, 3 and 1-month return ranked against all US stocks (1 to 99). Reading left to right shows the path: rising numbers = improving, falling = slipping. <b>Improving</b>: 1M at least 15 above 12M and not fading this month (1M within 5 of 3M or higher). <b>Slipping</b>: the mirror. <b>Steady strong / weak</b>: 70+ / 30 or lower in every period. <b>RS rating</b>: the overall score the verdict uses, so a stock can have a top 1M RS but a weak rating. <b>vs 50d / 200d</b>: price above (+) or below (−) each average; ↗/↘ = 200-day rising or falling. <b>Off high</b>: % below the 52-week high. <b>Turnaround watch</b>: weak long term but strong this month and above its 50-day, so neither a short nor a buy until it clears the 200-day. Click a column to sort.</p>';
   };
-  box.innerHTML = `<div class="ai-sum">
-      <div class="mm-card ${tA50 >= mkA50 + 5 ? 'good' : tA50 <= mkA50 - 5 ? 'bad' : 'neu'}"><span class="mm-k">${esc(th.name)} stocks above the 50-day</span><b>${fmt(tA50, 0)}%</b><p>vs ${fmt(mkA50, 0)}% of all stocks: ${esc(th.name)} is ${tA50 >= mkA50 + 5 ? 'stronger than' : tA50 <= mkA50 - 5 ? 'weaker than' : 'in line with'} the market.</p></div>
-      <div class="mm-card ${top.score >= 60 && ['Leading', 'Improving'].includes(top.q[0]) ? 'good' : 'neu'}"><span class="mm-k">Strongest layer</span><b>${esc(top.k)}</b><p>score ${top.score} · median RS ${fmt(top.rs, 0)} · ${fmt(top.a50, 0)}% above the 50-day</p></div>
-      <div class="mm-card bad"><span class="mm-k">Weakest layer</span><b>${esc(bot.k)}</b><p>score ${bot.score} · median RS ${fmt(bot.rs, 0)} · ${fmt(bot.a50, 0)}% above the 50-day</p></div>
+  // ---- decision box: theme call, where to hunt, what to buy, watch, avoid
+  const P = rsPeriods(), hot = best.filter(r => ['Leading', 'Improving'].includes(r.q[0]));
+  const call = tA50 >= mkA50 + 5 && hot.length && ['Leading', 'Improving'].includes(top.q[0]) ? ['Buy the theme', 'good', `${fmt(tA50, 0)}% of its stocks are above the 50-day vs ${fmt(mkA50, 0)}% of the market, and the strongest layer is ${top.q[0].toLowerCase()}.`]
+    : tA50 <= mkA50 - 5 && !hot.length ? ['Stay away', 'bad', `only ${fmt(tA50, 0)}% of its stocks are above the 50-day vs ${fmt(mkA50, 0)}% of the market, and no layer is beating the market this month.`]
+    : ['Be selective', 'neu', `${fmt(tA50, 0)}% of its stocks are above the 50-day vs ${fmt(mkA50, 0)}% of the market: buy only the best names in the layers below.`];
+  const hunt = (hot.length ? hot : best).slice(0, 2);
+  const buys = all.filter(z => z.v.lv === 'good').sort((p, q2) => (q2.s.rs ?? 0) - (p.s.rs ?? 0)).slice(0, 3);
+  const near = buys.length ? [] : all.filter(z => z.v.lv === 'neu' && (z.s.rs ?? 0) >= 70).sort((p, q2) => (q2.s.rs ?? 0) - (p.s.rs ?? 0)).slice(0, 3);
+  const lay = new Map(best.flatMap(r => r.a.map(z => [z.s.t, r.k])));
+  const watch = all.filter(z => z.v.lv !== 'good' && !near.includes(z)).map(z => { const p = P.get(z.s.t) ?? {}; return {...z, p, d: p.m1 != null && p.m12 != null ? p.m1 - p.m12 : -99, tr: rsTrend(p)}; })
+    .filter(z => z.v.v === 'Turnaround watch' || (z.tr === 'Improving' && (z.p.m1 ?? 0) >= 70 && z.s.a50)).sort((p, q2) => q2.d - p.d).slice(0, 4);
+  const avoid = all.filter(z => z.v.lv === 'short' || z.v.lv === 'sw').sort((p, q2) => (p.v.lv === 'short' ? 0 : 1) - (q2.v.lv === 'short' ? 0 : 1) || (p.s.rs ?? 0) - (q2.s.rs ?? 0)).slice(0, 4);
+  const earn = all.filter(z => z.s.ed != null && z.s.ed >= 0 && z.s.ed <= 7).sort((p, q2) => p.s.ed - q2.s.ed);
+  const tk = z => `<a href="${tv(z.s.t)}" target="_blank" rel="noopener"><b>${esc(z.s.t)}</b></a> <small class="note">${esc(lay.get(z.s.t) ?? '')}</small>`;
+  const li = (z, extra) => `<li>${tk(z)}<span class="ai-dx">${extra}</span></li>`;
+  const $f = v => '$' + fmt(v, 2);
+  const buyList = buys.length ? buys.map(z => li(z, `RS ${z.s.rs} · buy above <b>${$f(z.v.plan.entry)}</b>, stop ${$f(z.v.plan.stop)} (${fmt(z.v.plan.risk, 1)}%)`)).join('')
+    : near.length ? near.map(z => li(z, `RS ${z.s.rs} · needs: ${esc(z.v.why)}`)).join('') : '<li class="note">No strong name is close to a setup.</li>';
+  const bias = G?.side === 'short' ? ' Market bias favours shorts today: keep longs small.' : G?.side === 'long' ? ' Market bias favours longs today.' : '';
+  const decision = `<div class="ai-dec">
+      <div class="mm-card ${call[1]} ai-call"><span class="mm-k">Theme call</span><b>${call[0]}</b><p>${esc(call[2])}${bias}</p></div>
+      <div class="mm-card ai-hunt"><span class="mm-k">Where to hunt</span>${hunt.map(r => `<div><b>${esc(r.k)}</b> <span class="mm-q ${r.q[1]}">${r.q[0]}</span><small class="note"> strength ${r.score} · ${fmt(r.a50, 0)}% above 50-day · median RS ${fmt(r.rs, 0)}</small></div>`).join('')}</div>
+      <div class="mm-card ai-l good"><span class="mm-k">${buys.length ? `Top ${buys.length} to buy now` : 'No buy setup yet: closest'}</span><ul>${buyList}</ul></div>
+      <div class="mm-card ai-l"><span class="mm-k">Watch next <small>(RS improving fast)</small></span><ul>${watch.length ? watch.map(z => li(z, `1M RS ${z.p.m1 ?? '–'} vs 12M ${z.p.m12 ?? '–'} · ${esc(z.v.v)}`)).join('') : '<li class="note">No name is turning up sharply.</li>'}</ul></div>
+      <div class="mm-card ai-l bad"><span class="mm-k">Avoid / short</span><ul>${avoid.length ? avoid.map(z => li(z, `RS ${z.s.rs ?? '–'} · <span class="vt ${z.v.lv}">${esc(z.v.v)}</span>`)).join('') : '<li class="note">No weak name with a short signal.</li>'}</ul></div>
     </div>
-    <div id="ai-main"><div class="scroll"><table class="ai-t"><thead><tr><th style="cursor:default">Layer</th><th style="cursor:default">Strength</th><th style="cursor:default">Rotation</th><th class="num" style="cursor:default">Median RS</th><th class="num" style="cursor:default">Above 50d</th><th class="num" style="cursor:default">1M vs mkt</th><th class="num" style="cursor:default">3M vs mkt</th></tr></thead><tbody>` +
+    ${earn.length ? `<p class="ai-earn"><b style="color:var(--acc)">●</b> <b>Earnings this week:</b> ${earn.map(z => `${esc(z.s.t)} (${esc(B().dShort?.(z.s.e) ?? '')})`).join(', ')}. Don't open a new position right before the report.</p>` : ''}`;
+  box.innerHTML = `${decision}<div id="${key}-main"><div class="scroll"><table class="ai-t"><thead><tr><th style="cursor:default">Layer</th><th style="cursor:default">Strength</th><th style="cursor:default">Rotation</th><th class="num" style="cursor:default">Median RS</th><th class="num" style="cursor:default">Above 50d</th><th class="num" style="cursor:default">1M vs mkt</th><th class="num" style="cursor:default">3M vs mkt</th></tr></thead><tbody>` +
     best.map(r => `<tr><td><b>${esc(r.k)}</b> <small class="note">${r.n}</small><br><small class="note">${esc(r.d)}${r.buy ? ` · <span class="pos">${r.buy} buy setup${r.buy > 1 ? 's' : ''}</span>` : ''}${r.sh ? ` · <span class="neg">${r.sh} short setup${r.sh > 1 ? 's' : ''}</span>` : ''}${r.earn.length ? ` · <span style="color:var(--acc)">earnings soon: ${r.earn.map(esc).join(', ')}</span>` : ''}</small></td>` +
       `<td>${sc(r.score)}</td><td><span class="mm-q ${r.q[1]}">${r.q[0]}</span></td><td class="num">${fmt(r.rs, 0)}</td><td class="num">${fmt(r.a50, 0)}%</td>` +
       `<td class="num"><span class="${pctCls(r.y)}">${sgn(r.y)}</span></td><td class="num"><span class="${pctCls(r.x)}">${sgn(r.x)}</span></td></tr>` +
       `<tr class="ai-chips"><td colspan="7"><div class="chips">${sortStocks(r.a).map(chip).join('')}</div></td></tr>`).join('') + '</tbody></table></div><p class="note">Strength (0–100): how the layer ranks against the other layers on median RS, share above the 50-day, and 1M and 3M return vs the market. Chips: strongest RS first. Green = buy setup, purple = short setup, pink = short watch, grey = no setup. <b style="color:var(--acc)">●</b> = earnings within 2 weeks. IPO = listed under 3 months; RS needs about 3 months of history, so new listings show –.</p></div>';
   if (view === 'rs') {
-    $('#ai-main').innerHTML = rsTable(best);
-    $('#ai-rs').onclick = e => { const h = e.target.closest('th[data-rk]'); if (!h) return; store.set('theme.rsk', h.dataset.rk); window.BPAI(); };
+    q('main').innerHTML = rsTable(best);
+    q('rs').onclick = e => { const h = e.target.closest('th[data-rk]'); if (!h) return; store.set('theme.rsk', h.dataset.rk); window.BPAI(); };
   }
-  if (inTheme && view !== 'rs') document.getElementById('ai-hit')?.scrollIntoView({block: 'center', behavior: 'smooth'});
+  if (inTheme && view !== 'rs') q('hit')?.scrollIntoView({block: 'center', behavior: 'smooth'});
   const lead = best.filter(r => r.q[0] === 'Leading' || r.q[0] === 'Improving');
-  $('#ai-title').textContent = lead.length ? `${th.title}: money favours ${lead.slice(0, 2).map(r => r.k.toLowerCase()).join(' and ')}` : `${th.title}: ${top.k} is the strongest layer, but every layer trails the market`;
-  // takeaway always summarises the AI theme
-  const ai = key === 'ai' ? best : layerRows(THEMES.ai), aiAll = ai.flatMap(r => r.a);
-  window.BPAISum = {aiA50: aiAll.length ? 100 * aiAll.filter(z => z.s.a50).length / aiAll.length : 0, mkA50, best: ai[0]?.k, worst: ai.at(-1)?.k, name: th.name, tA50, tBest: top.k, tWorst: bot.k};
+  q('title').textContent = lead.length ? `${th.title}: money favours ${lead.slice(0, 2).map(r => r.k.toLowerCase()).join(' and ')}` : `${th.title}: ${top.k} is the strongest layer, but every layer trails the market`;
+  (window.BPThemeSum ??= {})[key] = {name: th.name, tA50, mkA50, tBest: top.k, tWorst: bot.k, call: call[0], lv: call[1]};
   const fname = th.title;
   const tvTxt = () => best.map(r => `###${r.k.replace(/&/g, 'and').replace(/,/g, ' ')},${sortStocks(r.a).map(z => z.s.t).join(',')}`).join(',');
-  $('#ai-tv').onclick = e => saveFile(tvTxt(), fname, 'txt', e.currentTarget);
-  $('#ai-csv').onclick = e => saveFile('Layer,Ticker,Name,RS,1M %,Above 50-day,Verdict\n' + best.flatMap(r => sortStocks(r.a).map(({s, v}) => [`"${r.k}"`, s.t, `"${(s.n ?? '').replace(/"/g, '')}"`, s.rs ?? '', s.r20 ?? '', s.a50 ? 'yes' : 'no', v.v].join(','))).join('\n'), fname, 'csv', e.currentTarget);
-};
+  q('tv').onclick = e => saveFile(tvTxt(), fname, 'txt', e.currentTarget);
+  q('csv').onclick = e => saveFile('Layer,Ticker,Name,RS,1M %,Above 50-day,Verdict\n' + best.flatMap(r => sortStocks(r.a).map(({s, v}) => [`"${r.k}"`, s.t, `"${(s.n ?? '').replace(/"/g, '')}"`, s.rs ?? '', s.r20 ?? '', s.a50 ? 'yes' : 'no', v.v].join(','))).join('\n'), fname, 'csv', e.currentTarget);
+}
 }

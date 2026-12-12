@@ -124,12 +124,12 @@ const T = {
   etfs() { const {D, fmt, sgn} = B(), E = (D.etfs ?? []).filter(e => e.vs != null && e.sym !== 'SPY'); if (!E.length) return null;
     const beat = E.filter(e => e.vs > 0).length, top = [...E].sort((a, b) => b.vs - a.vs)[0];
     return [beat / E.length >= 0.5 ? 'good' : beat / E.length < 0.3 ? 'bad' : 'neu', `${beat} of ${E.length} ETFs beat SPY over 3 months. Strongest: ${top.sym} (${sgn(top.vs)} pts vs SPY).`]; },
-  themes() { const T = window.BPThemesSum; if (!T) return null;
-    const r = T.rise.filter(x => x.verdict !== 'Mixed' && x.steam !== 'Faded'), f = T.fall.filter(x => x.verdict !== 'Mixed' && x.steam !== 'Bouncing');
-    return [r.length > f.length ? 'good' : f.length > r.length ? 'bad' : 'neu', `${r.length} groups rising with steam${r.length ? ` (${r.slice(0, 3).map(x => x.g).join(', ')})` : ''}, ${f.length} falling${f.length ? ` (${f.slice(0, 3).map(x => x.g).join(', ')})` : ''}. ${r.length > f.length ? 'Money is moving into new groups: the long side is broadening.' : f.length > r.length ? 'More groups are breaking down than breaking in: the short side is broadening.' : 'Rotation is balanced.'}`]; },
-  ai() { const A = window.BPAISum; if (!A) return null; const {fmt} = B();
-    const lv = A.tA50 >= A.mkA50 + 5 ? 'good' : A.tA50 <= A.mkA50 - 5 ? 'bad' : 'neu';
-    return [lv, `${fmt(A.tA50, 0)}% of ${A.name} stocks are above their 50-day vs ${fmt(A.mkA50, 0)}% of all stocks. Strongest layer: ${A.tBest}; weakest: ${A.tWorst}.`, [['Strongest layer: ', A.tBest, 'good'], ['weakest: ', A.tWorst, 'bad']]]; },
+  themes() { const T = window.BPThemesSum; if (!T?.L1) return null;
+    const b = T.best, l = T.L1, sl = T.slip;
+    const txt = `Leader: ${l.g} (#${l.now}, ${l.hold.toLowerCase()}). ${b ? `Riser to watch: ${b.g} (${b.ago} → ${b.now}, ${b.steam.toLowerCase()})` : 'No group is rising from the middle'}.${sl ? ` Slipping: ${sl.g} (${sl.ago} → ${sl.now}).` : ''}`;
+    return [b ? 'good' : 'neu', txt, [['Leader: ', l.g, 'neu'], ...(b ? [['Riser to watch: ', b.g, 'good']] : []), ...(sl ? [['Slipping: ', sl.g, 'bad']] : [])]]; },
+  ai() { return themeTake('ai'); },
+  food() { return themeTake('food'); },
   leaders() { const {D} = B(), g = D.rotation?.groups ?? []; if (!g.length) return null;
     const w = g.filter(x => x.n >= 4).slice(-3).reverse();
     return ['neu', `Longs: look first in ${g.slice(0, 3).map(x => x.g).join(', ')}. Shorts: look first in ${w.map(x => x.g).join(', ')}.`]; },
@@ -184,6 +184,8 @@ window.BPClean = () => {
 
 // colour the verdict words of a takeaway: t[2] = [[text just before, words to colour, 'good' | 'neu' | 'bad'], ...]
 const hl = t => { let h = esc(t[1]); for (const [pre, ph, lv] of t[2] ?? []) { const a = esc(pre), e = esc(ph), m = h.lastIndexOf(a + e); if (m >= 0) h = h.slice(0, m + a.length) + `<b class="tk-${lv}">${e}</b>` + h.slice(m + a.length + e.length); } return h; };
+function themeTake(k) { const A = window.BPThemeSum?.[k]; if (!A) return null; const {fmt} = B();
+  return [A.lv, `${A.call}. ${fmt(A.tA50, 0)}% of ${A.name} stocks are above their 50-day vs ${fmt(A.mkA50, 0)}% of all stocks. Strongest layer: ${A.tBest}; weakest: ${A.tWorst}.`, [['', A.call, A.lv], ['Strongest layer: ', A.tBest, 'good'], ['weakest: ', A.tWorst, 'bad']]]; }
 window.BPTake = v => {
   const main = document.querySelector({main: '#v-main', rot: '#v-rot', hist: '#v-hist'}[v]); if (!main) return;
   for (const sec of main.querySelectorAll(':scope > section')) {
