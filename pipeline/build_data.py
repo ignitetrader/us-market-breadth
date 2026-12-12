@@ -160,20 +160,113 @@ def load_prices_yahoo(tickers: list[str], period: str = "3y", batch: int = 150) 
         wide = pd.concat(lst, axis=1) if lst else pd.DataFrame()
         wide = wide.loc[:, ~wide.columns.duplicated()].rename(columns=back).sort_index()
         out[f.lower()] = wide
-    # Yahoo sometimes returns a stray latest row (a date only a handful of tickers have). Drop trailing
-    # rows covering under half the usual number of tickers so "today" isn't a nearly empty session.
+    return _drop_thin(out)
+
+
+def _drop_thin(out: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    """Yahoo sometimes returns a stray latest row (a date only a handful of tickers have). Drop trailing
+    rows covering under half the usual number of tickers so "today" isn't a nearly empty session."""
     c = out.get("close")
-    if c is not None and len(c) > 5:
-        cov = c.notna().sum(axis=1)
-        typical = cov.iloc[-30:].median()
-        keep = len(c)
-        while keep > 1 and cov.iloc[keep - 1] < 0.5 * typical:
-            keep -= 1
-        if keep < len(c):
-            print(f"[prices] dropped {len(c) - keep} thin trailing row(s): "
-                  f"{', '.join(f'{d.date()} ({int(cov.loc[d])} tickers)' for d in c.index[keep:])}")
-            out = {k: v.iloc[:keep] if len(v) == len(c) else v.loc[v.index <= c.index[keep - 1]] for k, v in out.items()}
+    if c is None or len(c) <= 5:
+        return out
+    cov = c.notna().sum(axis=1)
+    typical = cov.iloc[-30:].median()
+    keep = len(c)
+    while keep > 1 and cov.iloc[keep - 1] < 0.5 * typical:
+        keep -= 1
+    if keep < len(c):
+        print(f"[prices] dropped {len(c) - keep} thin trailing row(s): "
+              f"{', '.join(f'{d.date()} ({int(cov.loc[d])} tickers)' for d in c.index[keep:])}")
+        last = c.index[keep - 1]
+        out = {k: v.loc[v.index <= last] for k, v in out.items()}
     return out
+
+
+# ---------------------------------------------------------------------------
+# Price cache: keep ~3 years of daily bars between runs (GitHub Actions cache, not the repo) and download
+# only the last month each run. Far fewer bytes from Yahoo, so far fewer blocked or partial downloads.
+# ---------------------------------------------------------------------------
+PRICE_CACHE = Path(__file__).resolve().parent / ".cache" / "prices.pkl.gz"
+FIELDS = ("open", "high", "low", "close", "volume")
+
+
+def _read_cache() -> dict[str, pd.DataFrame] | None:
+    try:
+        if PRICE_CACHE.exists():
+            c = pd.read_pickle(PRICE_CACHE)
+            if isinstance(c, dict) and "close" in c and not c["close"].empty:
+                return {k: v.astype("float64") for k, v in c.items()}
+    except Exception as exc:  # noqa: BLE001
+        print(f"[cache] unreadable, ignoring: {exc}")
+    return None
+
+
+def _write_cache(px: dict[str, pd.DataFrame], keep_rows: int) -> None:
+    try:
+        PRICE_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = PRICE_CACHE.with_suffix(".tmp")
+        pd.to_pickle({k: v.iloc[-keep_rows:].astype("float32") for k, v in px.items() if k in FIELDS}, tmp, compression="gzip")
+        tmp.replace(PRICE_CACHE)
+        print(f"[cache] saved {px['close'].shape[1]} tickers x {min(len(px['close']), keep_rows)} days "
+              f"({PRICE_CACHE.stat().st_size / 1e6:.1f} MB)")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[cache] not saved: {exc}")
+
+
+def load_prices_cached(tickers: list[str], period: str = "3y", keep_rows: int = 800) -> dict[str, pd.DataFrame]:
+    """Same result as load_prices_yahoo(tickers, period), but incremental when a recent cache exists."""
+    cache = _read_cache()
+    if cache is not None and (pd.Timestamp.now().normalize() - cache["close"].index.max()).days > 20:
+        print("[cache] older than 20 days, doing a full download")
+        cache = None
+    if cache is None:
+        px = load_prices_yahoo(tickers, period=period)
+        _write_cache(px, keep_rows)
+        return px
+    c = cache["close"]
+    have = [t for t in tickers if t in c.columns and c[t].notna().sum() >= 60]
+    new = [t for t in tickers if t not in set(have)]
+    print(f"[cache] {len(have)} tickers cached through {c.index.max().date()}; {len(new)} new need full history")
+    fresh = load_prices_yahoo(have, period="1mo") if have else {}
+    if have and (not fresh or fresh.get("close") is None or fresh["close"].empty):
+        print("[cache] incremental download returned nothing; using a full download")
+        px = load_prices_yahoo(tickers, period=period)
+        _write_cache(px, keep_rows)
+        return px
+    # Yahoo back-adjusts history after splits and dividends: if the overlap disagrees, refetch that ticker in full
+    refetch = list(new)
+    if have:
+        fc = fresh["close"]
+        ov = fc.index.intersection(c.index)[:-1]          # skip the newest shared day (may have been partial)
+        if len(ov):
+            cols = [t for t in have if t in fc.columns]
+            ratio = (fc.loc[ov, cols] / c.loc[ov, cols]).median()
+            drift = ratio[(ratio - 1).abs() > 0.005].index.tolist()
+            if drift:
+                print(f"[cache] {len(drift)} tickers re-adjusted by Yahoo (split/dividend), refetching: {', '.join(drift[:15])}{' …' if len(drift) > 15 else ''}")
+            refetch += drift
+        missing = [t for t in have if t not in fc.columns]
+        if missing:
+            print(f"[cache] {len(missing)} cached tickers got no new bars today")
+    if len(refetch) > 0.4 * len(tickers):
+        print("[cache] too many tickers to refetch; doing a full download")
+        px = load_prices_yahoo(tickers, period=period)
+        _write_cache(px, keep_rows)
+        return px
+    full = load_prices_yahoo(refetch, period=period) if refetch else {}
+    merged = {}
+    for f in FIELDS:
+        base = cache.get(f, pd.DataFrame())
+        upd = fresh.get(f, pd.DataFrame()) if fresh else pd.DataFrame()
+        m = upd.combine_first(base) if not upd.empty else base.copy()      # fresh bars win on shared dates
+        if full and f in full and not full[f].empty:
+            m = m.drop(columns=[t for t in full[f].columns if t in m.columns])
+            m = pd.concat([m, full[f]], axis=1)
+        merged[f] = m.sort_index()
+    _write_cache(merged, keep_rows)                                          # the cache keeps every ticker seen
+    start = merged["close"].index.max() - pd.DateOffset(years=int(period.rstrip("y")) if period.endswith("y") else 3)
+    out = {f: merged[f].loc[merged[f].index >= start].reindex(columns=tickers) for f in FIELDS}
+    return _drop_thin(out)
 
 
 def make_demo_prices(n_stocks: int = 600, n_days: int = 780, seed: int = 7):
@@ -629,7 +722,7 @@ def main() -> None:
         source = "Demo data (synthetic prices, not real stocks)"
     else:
         uni = load_universe(a.universe, a.min_cap)
-        px = load_prices_yahoo(uni.ticker.tolist(), period=f"{a.years}y")
+        px = load_prices_cached(uni.ticker.tolist(), period=f"{a.years}y")
         try:
             idx = load_indices_yahoo(period=f"{a.years}y")
         except Exception as exc:  # noqa: BLE001
@@ -655,7 +748,7 @@ def main() -> None:
             extra = sorted({t for lst in mem.values() for t in lst} - have)
             if extra:
                 print(f"[members] downloading {len(extra)} index members outside the main universe")
-                xp = load_prices_yahoo(extra, period="2y")
+                xp = load_prices_cached(extra, period="2y")
                 px = {k: pd.concat([px[k], xp[k]], axis=1) if k in xp and not xp[k].empty else px[k] for k in px}
         data["bx"] = {k: members.index_counts(px, v) for k, v in mem.items()}
         data["bxSrc"] = msrc

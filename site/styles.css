@@ -549,3 +549,6 @@ table.etf tr.spy td.sortcol{background:light-dark(rgba(79,124,247,.13),rgba(79,1
 .vt.sw{background:light-dark(#e9c6dc,#4a2a3c);color:light-dark(#6b1f4d,#f1c4dd)}
 .dk-exp b .dk-side{display:block;font-size:clamp(18px,2.2vw,26px);line-height:1.25}
 .dk-side.good{color:var(--up)}.dk-side.neu{color:var(--neu-d)}.dk-side.short{color:#7a2e8e}.dk-side.bad{color:var(--mute)}
+
+.buildfail{grid-column:1/-1;margin:0;padding:8px 16px;background:light-dark(#fde7ec,#3a1820);color:light-dark(#8a1230,#ffb3c4);border-bottom:1px solid light-dark(#f5b8c6,#5a2432);font-size:14px}
+.buildfail small{display:block;opacity:.75;font-size:12px;margin-top:2px}

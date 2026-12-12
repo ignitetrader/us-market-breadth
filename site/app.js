@@ -64,6 +64,18 @@ function hero() {
   $('#src2').textContent = `Earnings: ${so.earnings ?? 'not loaded'}. Economic calendar: ${so.econ ?? 'not loaded (needs free FRED key)'}. News: ${so.news ?? 'not loaded (needs free Finnhub key)'}. Put/call: Cboe daily statistics. Distribution days: computed from index price and volume.`;
 }
 
+/* ---------- data-update failure banner (status.json is written by every workflow run) ---------- */
+async function buildStatus() {
+  try {
+    const r = await fetch('data/status.json?t=' + Date.now()); if (!r.ok) return;
+    const st = await r.json(), el = $('#buildfail'); if (!el) return;
+    if (st.ok === false) {
+      el.hidden = false;
+      el.innerHTML = `<b>Data update failed</b> at ${esc(new Date(st.at).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'}))}. You're seeing the last good data (prices to ${esc(dLong(D.asOf))}). It retries on the next scheduled run.${st.msg ? ` <small>${esc(st.msg)}</small>` : ''}`;
+    } else el.hidden = true;
+  } catch { /* no status file yet */ }
+}
+
 /* ---------- generic svg time chart ---------- */
 function timeChart(box, opts) {
   const svg = $('svg', box), tip = $('.tip', box);
@@ -656,7 +668,7 @@ load().then(data => {
   $('#loading').remove(); $$('main section').forEach(s => s.hidden = false);
   $$('.secsel').forEach(s => s.innerHTML = secOpts());
   restore(); bind(); hero(); buildCharts(); setRange([63, 126, 260].includes(range) ? range : 126);
-  attachEarnings(); signals(); indexes(); idxExtras(); events(); news(); sectors(); etfs(); breadthToday(); leaders(); momentum(); nearHighs(); rsList(); sessionLog(); sizer();
+  buildStatus(); attachEarnings(); signals(); indexes(); idxExtras(); events(); news(); sectors(); etfs(); breadthToday(); leaders(); momentum(); nearHighs(); rsList(); sessionLog(); sizer();
   window.BP = {saveFile, D, S, H, $, $$, esc, fmt, sgn, pctCls, tv, chip, fresh, rsBadge, med, spark, dShort, dLong, parseD, regColor, REG, niceStep, csv, toast, daysTo, todayStr, X, table, sig: () => SIG, upcoming, dWk, whenTxt, impTag, tradingDaysAhead, isHoliday, store};
   const views = {main: '#v-main'}, built = {main: true};   // one page: rotation and history live in the main page
   let curView = 'main';

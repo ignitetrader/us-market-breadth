@@ -31,6 +31,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      failed: ${{ steps.data.outputs.failed }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -39,18 +41,33 @@ jobs:
           cache: pip
           cache-dependency-path: pipeline/requirements.txt
       - run: pip install -r pipeline/requirements.txt
+      # ~3 years of daily prices kept between runs, so each run downloads only the last month from Yahoo
+      - name: Price cache
+        uses: actions/cache@v4
+        with:
+          path: pipeline/.cache
+          key: prices-${{ github.run_id }}
+          restore-keys: prices-
       - name: Build data
+        id: data
         env:
           # Optional free keys: add them in Settings > Secrets and variables > Actions
           FINNHUB_KEY: ${{ secrets.FINNHUB_KEY }}
           FRED_KEY: ${{ secrets.FRED_KEY }}
         # If the free source fails (e.g. Yahoo rate limit), keep the last good file.
         # Only if no file exists at all, publish demo data so the site still renders.
+        # A failure is shown on the site (status.json) and marks the run failed, so GitHub emails you.
         run: |
-          python pipeline/build_data.py --universe us_all --min-cap 1000000000 --out site/data/us.json.new \
-            && mv site/data/us.json.new site/data/us.json \
-            || { echo "::warning::Live data build failed, keeping previous data"; \
-                 test -f site/data/us.json || python pipeline/build_data.py --demo --out site/data/us.json; }
+          set -o pipefail
+          if python pipeline/build_data.py --universe us_all --min-cap 1000000000 --out site/data/us.json.new 2>&1 | tee /tmp/build.log; then
+            mv site/data/us.json.new site/data/us.json
+            python -c "import json,datetime as d;json.dump({'ok':True,'at':d.datetime.now(d.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')},open('site/data/status.json','w'))"
+          else
+            echo "::warning::Live data build failed, keeping previous data"
+            echo "failed=1" >> "$GITHUB_OUTPUT"
+            python -c "import json,datetime as d,re;L=open('/tmp/build.log',errors='ignore').read().splitlines();e=[x for x in L if re.search(r'(Error|Exception)\b',x)];json.dump({'ok':False,'at':d.datetime.now(d.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),'msg':(e[-1] if e else (L[-1] if L else 'unknown error'))[:240]},open('site/data/status.json','w'))"
+            test -f site/data/us.json || python pipeline/build_data.py --demo --out site/data/us.json
+          fi
       - name: Commit data (end-of-day and manual runs only, to keep the repo small)
         if: (github.event_name == 'workflow_dispatch' && !inputs.intraday) || github.event.schedule == '45 21 * * 1-5'
         run: |
@@ -72,3 +89,12 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  # Marks the run as failed (GitHub emails you) when the site had to keep old data. The site still deploys.
+  alert:
+    needs: [build, deploy]
+    if: needs.build.outputs.failed == '1'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::Live data build failed; the site is still showing the previous data. Open the 'build' job log for the error."
+          exit 1

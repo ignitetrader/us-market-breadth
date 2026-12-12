@@ -168,3 +168,9 @@ site/data/us.json           generated data (demo data until the job runs)
 * A gap-resistance check (old unfilled gaps just above the entry), which today you still check on the chart.
 
 *Market information only, not investment advice.*
+
+## Reliability
+
+- **Price cache:** the workflow keeps about 3 years of daily prices in the GitHub Actions cache (`pipeline/.cache`, not committed). Each run downloads only the last month and merges it; tickers that Yahoo re-adjusted for a split or dividend, and new tickers, are fetched in full. With no cache (first run, or older than 20 days) it does a full download.
+- **Failure alert:** every run writes `site/data/status.json`. If the data build fails, the site keeps the last good data, shows a red "Data update failed" banner with the error, and the run is marked failed (the `alert` job) so GitHub emails you.
+- **Fallbacks:** thin partial days from Yahoo are dropped, NaN values become null instead of breaking the file, and ETF holdings fall back to `site/data/etf-holdings-cache.json` when a download is refused.
