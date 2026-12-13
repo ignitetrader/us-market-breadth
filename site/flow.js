@@ -54,37 +54,36 @@ window.BPFlow = () => {
   if (TS.slip) thBits.push(`slipping: <b class="neg">${esc(TS.slip.g)}</b> (${TS.slip.ago} → ${TS.slip.now})`);
   const callTag = k => TH[k] ? `<span class="wf-sec ${TH[k].lv === 'good' ? 'up' : TH[k].lv === 'bad' ? 'dn' : 'imp'}">${esc(TH[k].name)}: ${esc(TH[k].call)}</span>` : '';
 
-  // ---- 6. hunting grounds per side: strongest/weakest groups, the riser/slipper, the top/bottom funds
-  const grp = (D.rotation?.groups ?? []).filter(g => g.n >= 4);
-  const grounds = sh => {
-    const out = [], seen = new Set(), add = (label, kind, stocks) => { if (seen.has(label)) return; seen.add(label); out.push({label, kind, stocks}); };
-    (sh ? grp.slice(-3).reverse() : grp.slice(0, 3)).forEach(g => add(g.g, `group #${g.rank}`, byI[g.g] ?? []));
-    const th = sh ? TS.slip : TS.best; if (th) add(th.g, sh ? `slipping ${th.ago}→${th.now}` : `rising ${th.ago}→${th.now}`, th.a ?? byI[th.g] ?? []);
-    (sh ? fS : fL).slice(0, 2).forEach(x => add(`${x.sym} ${x.name}`, `fund #${x.rank}`, fundStocks(x)));
-    return out;
-  };
-  const gL = grounds(false), gS = grounds(true);
+  // ---- 6. where to hunt: only liquid names from the Themes section (liquid mega caps, AI, agriculture & food), by sub-group
+  const cap = +store.get('mega.cap', '200'), dvm = +store.get('mega.dv', D.mode === 'demo' ? '250' : '1000');
+  const isMega = s => (s.cap ?? 0) >= cap && (s.dv ?? 0) >= dvm, liquid = s => (s.dv ?? 0) >= 20;
+  const megaBy = {}; for (const s of S) if (isMega(s) && s.ind) (megaBy[s.ind] ??= []).push(s);
+  const TD = window.BPThemeDefs ?? {};
+  const BOX = [{k: 'mega', title: 'Liquid mega caps', href: '#ideas', subs: Object.entries(megaBy).map(([label, st]) => ({label, stocks: st}))}]
+    .concat(['ai', 'food'].filter(k => TD[k]).map(k => ({k, title: TD[k].name, href: '#' + k,
+      subs: TD[k].layers.map(L => ({label: L.k, stocks: L.t.split(' ').map(t => byT.get(t)).filter(s => s && liquid(s))}))})));
+  const medRS = a => { const b = a.map(s => s.rs).filter(x => x != null).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 50; };
+  for (const b of BOX) for (const u of b.subs) u.rs = medRS(u.stocks);
+  const grounds = sh => BOX.map(b => ({...b, subs: b.subs.filter(u => u.stocks.length).sort((x, y) => sh ? x.rs - y.rs : y.rs - x.rs)
+    .map(u => ({...u, label: u.label, full: `${b.title} · ${u.label}`, kind: `median RS ${u.rs}`}))}));
+  const bL = grounds(false), bS = grounds(true);
+  const flat = bx => bx.flatMap(b => b.subs.map(u => ({label: u.full, kind: u.kind, stocks: u.stocks})));
+  const gL = flat(bL), gS = flat(bS);
   const ord = {good: 0, short: 0, sw: 1, neu: 2, bad: 3};
   const picks = (st, sh) => st.filter(s => s.rs != null && (s.dv ?? 0) >= 20 && (sh ? !s.a50 : s.a50))
     .sort((a, b) => (ord[V.get(a.t).lv] ?? 2) - (ord[V.get(b.t).lv] ?? 2) || (sh ? a.rs - b.rs : b.rs - a.rs)).slice(0, 5);
   const chip = s => { const v = V.get(s.t); return `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs} · ${esc(v.v)}: ${esc(v.why)}">${esc(s.t)}<span class="r">${s.rs}</span></a>`; };
-  const gBox = (list, sh) => list.length ? `<ul class="wf-mega">${list.map(g => { const p = picks(g.stocks, sh);
-    return `<li><b>${esc(g.label)}</b> <small class="note">${esc(g.kind)}</small><div class="chips">${p.map(chip).join('') || `<span class="note">no liquid stock ${sh ? 'below' : 'above'} its 50-day</span>`}</div></li>`; }).join('')}</ul>` : '<p class="note">No data.</p>';
+  const tBox = (bx, sh) => bx.map(b => { const rows = b.subs.map(u => ({u, p: picks(u.stocks, sh)})).filter(r => r.p.length).slice(0, b.k === 'mega' ? 5 : 6);
+    return `<div class="wf-tbox"><div class="wf-tbh"><b>${esc(b.title)}</b> <a class="note" href="${b.href}">open →</a></div>${rows.length ? `<ul class="wf-mega">${rows.map(({u, p}) =>
+      `<li><b>${esc(u.label)}</b> <small class="note">${esc(u.kind)}</small><div class="chips">${p.map(chip).join('')}</div></li>`).join('')}</ul>` : `<p class="note">No liquid name ${sh ? 'below' : 'above'} its 50-day.</p>`}</div>`; }).join('');
 
-  // ---- 7. setups to act on: every liquid buy/short setup, hunting grounds first, with shares from the sizer
-  const cap = +store.get('mega.cap', '200'), dvm = +store.get('mega.dv', D.mode === 'demo' ? '250' : '1000');
-  const isMega = s => (s.cap ?? 0) >= cap && (s.dv ?? 0) >= dvm;
-  const gRank = new Map(grp.map(g => [g.g, g.rank]));
+  // ---- 7. setups to act on: buy/short setups among the step 6 names, with shares from the sizer
   const setups = (list, sh) => {
     const from = new Map();
     for (const g of list) for (const s of g.stocks) if (!from.has(s.t)) from.set(s.t, g.label);
-    const inG = new Set(from.keys());
-    for (const s of S) if (isMega(s) && !from.has(s.t)) from.set(s.t, 'Liquid mega cap');
-    // every other liquid setup still counts: the verdict already checks the group side
-    for (const s of S) if (!from.has(s.t)) { const r = gRank.get(s.ind); from.set(s.t, r ? `${s.ind} (group #${r})` : (s.ind ?? "–")); }
     const want = sh ? 'short' : 'good';
-    const go = [...from].map(([t, f]) => ({s: byT.get(t), f, v: V.get(t), g: inG.has(t) ? 0 : 1})).filter(z => z.s && z.v.lv === want && z.v.plan && (z.s.dv ?? 0) >= 20 && !earnSoon(z.s))
-      .sort((a, b) => a.g - b.g || (sh ? a.s.rs - b.s.rs : b.s.rs - a.s.rs));
+    const go = [...from].map(([t, f]) => ({s: byT.get(t), f, v: V.get(t)})).filter(z => z.s && z.v.lv === want && z.v.plan && (z.s.dv ?? 0) >= 20 && !earnSoon(z.s))
+      .sort((a, b) => sh ? a.s.rs - b.s.rs : b.s.rs - a.s.rs);
     const total = go.length;
     const near = go.length ? [] : [...from].map(([t, f]) => ({s: byT.get(t), f, v: V.get(t)}))
       .filter(z => z.s && (z.s.dv ?? 0) >= 20 && (sh ? z.v.lv === 'sw' : z.v.lv === 'neu' && z.s.a50 && (z.s.rs ?? 0) >= 80)).sort((a, b) => sh ? a.s.rs - b.s.rs : b.s.rs - a.s.rs).slice(0, 5);
@@ -109,13 +108,13 @@ window.BPFlow = () => {
       return p ? `short a bounce to the 20-day ${$f(p.m20)} or a break of the 10-day low ${$f(p.lo10)}` : v.why; };
     const top = out.sort((a, b) => a.s.rs - b.s.rs).slice(0, 8); nextTk.push(...top.map(z => z.s.t));
     return top.map(z => `<li><a href="${tv(z.s.t)}" target="_blank" rel="noopener"><b>${esc(z.s.t)}</b></a> <span class="vt sw">Short watch</span> <small>RS ${z.s.rs} · ${esc(z.g)} · ${esc(lvl(z))}</small></li>`).join(''); })();
-  const nextT = nextUp ? `<div class="wf-next"><b>Next up</b> <small class="note">short watches in the hunting grounds: not an entry yet, set alerts at these levels</small><ul class="wf-mega">${nextUp}</ul></div>` : '';
+  const nextT = nextUp ? `<div class="wf-next"><b>Next up</b> <small class="note">short watches from step 6: not an entry yet, set alerts at these levels</small><ul class="wf-mega">${nextUp}</ul></div>` : '';
   const longT = `<div class="wf-sub"><span class="vt good">Longs</span> <small class="note">${lm}${sL.total > 10 ? ` · top 10 of ${sL.total}` : ''}</small>${tbl(sL, false)}</div>`, shortT = `<div class="wf-sub"><span class="vt short">Shorts</span> <small class="note">${sm}${sS.total > 10 ? ` · top 10 of ${sS.total}` : ''}</small>${tbl(sS, true)}${nextT}</div>`;
   const tvBtn = sL.total + sS.total + nextTk.length ? `<button class="btn wf-tv" type="button" title="Download every setup and the Next up names as a TradingView watchlist (Import list in TradingView)">TradingView list ⬇</button>` : '';
   const setTbls = tvBtn + (side === 'short' ? shortT + longT : longT + shortT);
 
   // ---- game plan: the answer first
-  const focusL = gL.slice(0, 2).map(g => g.label).join(', '), focusS = gS.slice(0, 2).map(g => g.label).join(', ');
+  const focus = bx => bx.filter(b => b.subs.length).map(b => `${b.title}: ${b.subs[0].label}`).join('; '), focusL = focus(bL), focusS = focus(bS);
   const sizeNote = !agree ? ' Health disagrees with the bias: halve size again.' : '';
   const gate = evSoon.length ? `High-impact event ${esc(evSoon.map(e => `${e.ev} ${dWk(e.d)}`).join(', '))}: no new positions until after the reaction.` : ev.length ? `Event ahead: ${esc(ev.map(e => `${e.ev} ${dWk(e.d)}`).join(', '))}. Keep size modest.` : 'No high-impact event in the next 3 sessions.';
   const plan = `<div class="wf-plan ${biasLv}">
@@ -141,13 +140,13 @@ window.BPFlow = () => {
     step(5, 'Themes', 'Which groups are crossing into or out of the leaders?', `${thBits.join('; ') || 'No group is crossing this week'}.<span class="wf-chips" style="margin-top:6px">${callTag('ai')}${callTag('food')}</span>`, TS.best ? 'good' : 'neu', '#themes') + arrow +
     `<div class="wf-branch">
       <div class="wf-path long ${side === 'short' ? 'dim' : ''}"><div class="wf-ph"><span class="vt good">Long path</span><small>${side === 'short' ? 'against the bias: small or skip' : side === 'long' ? 'favoured today' : 'half size'}</small></div>
-        ${step('6L', 'Where to hunt', 'Strongest groups, the riser and the top funds, with their best names', gBox(gL, false), 'good', '#leaders')}
+        ${step('6L', 'Where to hunt', 'Liquid mega caps, AI and agriculture & food: strongest sub-groups first, with their best liquid names above the 50-day', tBox(bL, false), 'good', '')}
       </div>
       <div class="wf-path short ${side === 'long' ? 'dim' : ''}"><div class="wf-ph"><span class="vt short">Short path</span><small>${side === 'long' ? 'against the bias: small or skip' : side === 'short' ? 'favoured today' : 'half size'}</small></div>
-        ${step('6S', 'Where to hunt', 'Weakest groups, the slipping group and the weak funds, with their weakest names', gBox(gS, true), 'bad', '#leaders')}
+        ${step('6S', 'Where to hunt', 'Liquid mega caps, AI and agriculture & food: weakest sub-groups first, with their weakest liquid names below the 50-day', tBox(bS, true), 'bad', '')}
       </div>
     </div>` + arrow +
-    step(7, 'Setups to act on', 'Every liquid buy and short setup, hunting grounds first, top 10 per side (Show all for the rest) (no earnings within 3 days); shares from your sizer at today\'s size', setTbls, sL.go.length || sS.go.length ? biasLv : 'neu', '') + arrow +
+    step(7, 'Setups to act on', 'Buy and short setups among the liquid mega caps, AI and agriculture & food names, top 10 per side (Show all for the rest) (no earnings within 3 days); shares from your sizer at today\'s size', setTbls, sL.go.length || sS.go.length ? biasLv : 'neu', '') + arrow +
     step(8, 'Execute and journal', 'Place the orders, then manage', 'Buy-stop (or sell-stop) at the trigger, stop where shown; shares already follow your sizer and today\'s size. Wait 30 minutes after the open, never chase a gap. Sell a third at 2R, trail the rest under the 20-day. Log every trade; review on Sunday.', 'neu', '#journal');
   box.querySelectorAll('.wf-all').forEach(b => b.onclick = () => { const open = b.getAttribute('aria-expanded') !== 'true';
     b.closest('.wf-sub').querySelectorAll('.wf-more').forEach(r => r.hidden = !open); b.setAttribute('aria-expanded', open); b.textContent = open ? 'Show top 10' : `Show all ${b.closest('.wf-sub').querySelectorAll('tbody tr').length}`; });

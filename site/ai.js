@@ -60,6 +60,7 @@ function layerRows(th) {
   return rows.sort((a, b) => b.score - a.score || (b.rs ?? 0) - (a.rs ?? 0));
 }
 
+window.BPThemeDefs = THEMES;
 window.BPAI = () => { for (const k of Object.keys(THEMES)) renderTheme(k); };
 function renderTheme(key) {
   const q = id => document.getElementById(`${key}-${id}`);
