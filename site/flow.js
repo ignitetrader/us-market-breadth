@@ -97,8 +97,22 @@ window.BPFlow = () => {
       go.map((z, i) => `<tr${i >= 10 ? ' class="wf-more" hidden' : ''}><td><a href="${tv(z.s.t)}" target="_blank" rel="noopener"><b>${esc(z.s.t)}</b></a> <small class="note">${esc((z.s.n ?? '').slice(0, 18))}</small></td><td><small>${esc(z.f)}</small></td><td><small>${esc(z.v.plan.type)}</small></td><td class="num">${z.s.rs}</td><td class="num"><b>${$f(z.v.plan.entry)}</b></td><td class="num">${$f(z.v.plan.stop)}</td><td class="num">${fmt(z.v.plan.risk, 1)}%</td><td class="num">${shares(z.v.plan, sh).toLocaleString() || '–'}</td></tr>`).join('') + `</tbody></table></div>${go.length > 10 ? `<button class="btn wf-all" type="button" aria-expanded="false">Show all ${go.length}</button>` : ''}`
     : `<p class="note">No liquid ${sh ? 'short' : 'buy'} setup today${near.length ? '. Closest:' : '.'}</p>${near.length ? `<ul class="wf-mega">${near.map(z => `<li><a href="${tv(z.s.t)}" target="_blank" rel="noopener"><b>${esc(z.s.t)}</b></a> <span class="vt ${z.v.lv}">${esc(z.v.v)}</span> <small>RS ${z.s.rs} · ${esc(z.v.why)}</small></li>`).join('')}</ul>` : ''}`;
   const sL = setups(gL, false), sS = setups(gS, true);
-  const longT = `<div class="wf-sub"><span class="vt good">Longs</span> <small class="note">${lm}${sL.total > 10 ? ` · top 10 of ${sL.total}` : ''}</small>${tbl(sL, false)}</div>`, shortT = `<div class="wf-sub"><span class="vt short">Shorts</span> <small class="note">${sm}${sS.total > 10 ? ` · top 10 of ${sS.total}` : ''}</small>${tbl(sS, true)}</div>`;
-  const setTbls = side === 'short' ? shortT + longT : longT + shortT;
+  // next up: short-watch names from the short hunting grounds, with what each is waiting for
+  const nextTk = [];
+  const nextUp = (() => { const seen = new Set(), out = [];
+    for (const g of gS) for (const s of g.stocks) { if (seen.has(s.t)) continue; seen.add(s.t); const v = V.get(s.t);
+      if (v.lv === 'sw' && (s.dv ?? 0) >= 20 && !earnSoon(s)) out.push({s, v, g: g.label}); }
+    const lvl = ({s, v}) => { const p = s.pl;
+      if (s.x50 != null && s.x50 <= -4) return p?.m20 ? `oversold: short a failed bounce near the 20-day ${$f(p.m20)}` : 'oversold: wait for a bounce, then short the failure';
+      if (v.plan) return `${v.plan.type.toLowerCase()} below ${$f(v.plan.entry)} once its group weakens`;
+      if (s.a50 && s.p200 != null) return `short a rejection at the falling 200-day ≈ ${$f(s.px / (1 + s.p200 / 100))}`;
+      return p ? `short a bounce to the 20-day ${$f(p.m20)} or a break of the 10-day low ${$f(p.lo10)}` : v.why; };
+    const top = out.sort((a, b) => a.s.rs - b.s.rs).slice(0, 8); nextTk.push(...top.map(z => z.s.t));
+    return top.map(z => `<li><a href="${tv(z.s.t)}" target="_blank" rel="noopener"><b>${esc(z.s.t)}</b></a> <span class="vt sw">Short watch</span> <small>RS ${z.s.rs} · ${esc(z.g)} · ${esc(lvl(z))}</small></li>`).join(''); })();
+  const nextT = nextUp ? `<div class="wf-next"><b>Next up</b> <small class="note">short watches in the hunting grounds: not an entry yet, set alerts at these levels</small><ul class="wf-mega">${nextUp}</ul></div>` : '';
+  const longT = `<div class="wf-sub"><span class="vt good">Longs</span> <small class="note">${lm}${sL.total > 10 ? ` · top 10 of ${sL.total}` : ''}</small>${tbl(sL, false)}</div>`, shortT = `<div class="wf-sub"><span class="vt short">Shorts</span> <small class="note">${sm}${sS.total > 10 ? ` · top 10 of ${sS.total}` : ''}</small>${tbl(sS, true)}${nextT}</div>`;
+  const tvBtn = sL.total + sS.total + nextTk.length ? `<button class="btn wf-tv" type="button" title="Download every setup and the Next up names as a TradingView watchlist (Import list in TradingView)">TradingView list ⬇</button>` : '';
+  const setTbls = tvBtn + (side === 'short' ? shortT + longT : longT + shortT);
 
   // ---- game plan: the answer first
   const focusL = gL.slice(0, 2).map(g => g.label).join(', '), focusS = gS.slice(0, 2).map(g => g.label).join(', ');
@@ -137,6 +151,10 @@ window.BPFlow = () => {
     step(8, 'Execute and journal', 'Place the orders, then manage', 'Buy-stop (or sell-stop) at the trigger, stop where shown; shares already follow your sizer and today\'s size. Wait 30 minutes after the open, never chase a gap. Sell a third at 2R, trail the rest under the 20-day. Log every trade; review on Sunday.', 'neu', '#journal');
   box.querySelectorAll('.wf-all').forEach(b => b.onclick = () => { const open = b.getAttribute('aria-expanded') !== 'true';
     b.closest('.wf-sub').querySelectorAll('.wf-more').forEach(r => r.hidden = !open); b.setAttribute('aria-expanded', open); b.textContent = open ? 'Show top 10' : `Show all ${b.closest('.wf-sub').querySelectorAll('tbody tr').length}`; });
+  const tvB = box.querySelector('.wf-tv');
+  if (tvB) tvB.onclick = e => { const sec = (h, a) => a.length ? `###${h},${a.join(',')}` : '';
+    const L = sec('Long setups', sL.go.map(z => z.s.t)), Sh = sec('Short setups', sS.go.map(z => z.s.t)), N = sec('Short watch next up', nextTk);
+    B().saveFile([...(side === 'short' ? [Sh, L] : [L, Sh]), N].filter(Boolean).join(','), 'Setups to act on', 'txt', e.currentTarget); };
   $('#wf-title').textContent = `Today: ${G.env[0]}. ${side === 'long' ? 'Work the long side' : side === 'short' ? 'Work the short side' : 'Both sides at half size'}${agree ? '' : ', smaller, because health disagrees'}; ${sL.total} long and ${sS.total} short setup${sS.total === 1 ? '' : 's'}`;
 };
 }
