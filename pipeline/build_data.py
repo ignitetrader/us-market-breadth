@@ -97,7 +97,17 @@ def load_universe_nasdaq(min_cap: float) -> pd.DataFrame:
         "cap": df["cap"].astype(float),
     }).drop_duplicates("ticker")
     print(f"[universe] {len(uni)} US stocks >= ${min_cap / 1e9:.1f}B market cap (plus recent IPOs) from Nasdaq screener")
-    return uni.reset_index(drop=True)
+    return fix_sectors(uni.reset_index(drop=True))
+
+
+# Nasdaq files bitcoin miners under "Finance: Consumer Services" (next to Visa-style lenders). They are
+# miners and AI data-centre hosts, so give them their own technology industry group.
+MINERS = {"IREN", "CIFR", "CLSK", "CORZ", "HUT", "MARA", "RIOT", "WULF", "IOND", "APLD", "BTDR", "BITF", "HIVE"}
+def fix_sectors(uni: pd.DataFrame) -> pd.DataFrame:
+    m = uni["ticker"].isin(MINERS)
+    uni.loc[m, "sector"] = "Technology"
+    uni.loc[m, "industry"] = "Bitcoin Miners & AI Data Centers"
+    return uni
 
 
 def load_universe(name: str, min_cap: float = 1e9) -> pd.DataFrame:
