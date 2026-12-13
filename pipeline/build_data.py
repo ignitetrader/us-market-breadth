@@ -100,13 +100,69 @@ def load_universe_nasdaq(min_cap: float) -> pd.DataFrame:
     return fix_sectors(uni.reset_index(drop=True))
 
 
-# Nasdaq files bitcoin miners under "Finance: Consumer Services" (next to Visa-style lenders). They are
-# miners and AI data-centre hosts, so give them their own technology industry group.
+# ---- sectors: Nasdaq's sector field is far from the GICS sectors traders use (Visa and Walmart sit in
+# "Consumer Discretionary", Alphabet and GE in "Technology", bitcoin miners in "Finance"). Rebuild a GICS-style
+# sector from the industry, with overrides for the large names whose industry label misleads.
 MINERS = {"IREN", "CIFR", "CLSK", "CORZ", "HUT", "MARA", "RIOT", "WULF", "IOND", "APLD", "BTDR", "BITF", "HIVE"}
+GICS = {
+    "Communication Services": "GOOGL GOOG META NFLX DIS CHTR CMCSA TMUS T VZ SPOT RDDT PINS SNAP TTWO EA RBLX WBD PARA FOX FOXA NWSA NWS LYV TTD MTCH IAC OMC IPG ROKU SIRI LBRDK LBRDA FWONA FWONK TKO NXST",
+    "Consumer Discretionary": "AMZN TSLA HD LOW NKE SBUX MCD BKNG ABNB EBAY ETSY CVNA DASH RIVN LCID",
+    "Financials": "V MA PYPL AXP FI FIS GPN COIN HOOD SOFI AFRM TOST XYZ CPAY WEX",
+    "Consumer Staples": "WMT COST PG KO PEP CL KMB MDLZ TGT DG DLTR KR PM MO EL CHD CLX KVUE BJ",
+    "Industrials": "GE GEV UBER CTAS PAYX ADP VRSK CPRT RSG WM ROL",
+    "Information Technology": "AKAM IBM ACN",
+}
+GICS_T = {t: sec for sec, ts in GICS.items() for t in ts.split()}
+IND_SEC = [  # (substring of the Nasdaq industry, GICS sector); first match wins
+    ("Bitcoin Miners", "Information Technology"),
+    ("Package Goods", "Consumer Staples"), ("Food Distributors", "Consumer Staples"), ("Food Chains", "Consumer Staples"),
+    ("Packaged Foods", "Consumer Staples"), ("Beverages", "Consumer Staples"), ("Meat/Poultry", "Consumer Staples"),
+    ("Farming/Seeds", "Consumer Staples"), ("Specialty Foods", "Consumer Staples"), ("Drug Stores", "Consumer Staples"), ("Tobacco", "Consumer Staples"),
+    ("Broadcasting And Communications Equipment", "Information Technology"),
+    ("Broadcasting", "Communication Services"), ("Cable & Other Pay", "Communication Services"), ("Movies/Entertainment", "Communication Services"),
+    ("Newspapers", "Communication Services"), ("Publishing", "Communication Services"), ("Advertising", "Communication Services"),
+    ("Oil and Gas Field Machinery", "Energy"), ("Oil/Gas Transmission", "Energy"), ("Oil & Gas Production", "Energy"), ("Oilfield", "Energy"),
+    ("Integrated oil", "Energy"), ("Oil Refining", "Energy"), ("Coal Mining", "Energy"),
+    ("Natural Gas Distribution", "Utilities"), ("Power Generation", "Utilities"), ("Electric Utilities", "Utilities"), ("Water Supply", "Utilities"),
+    ("Chemicals", "Materials"), ("Paints/Coatings", "Materials"), ("Containers/Packaging", "Materials"), ("Steel/Iron", "Materials"),
+    ("Precious Metals", "Materials"), ("Metal Mining", "Materials"), ("Aluminum", "Materials"), ("Forest Products", "Materials"), ("Paper", "Materials"),
+    ("Mining & Quarrying", "Materials"), ("Other Metals", "Materials"), ("Building Materials", "Materials"), ("Plastic Products", "Materials"),
+    ("Semiconductors", "Information Technology"), ("Electronic Components", "Information Technology"), ("EDP Services", "Information Technology"),
+    ("Computer", "Information Technology"), ("Electronics Distribution", "Information Technology"),
+    ("Biotechnology", "Health Care"), ("Medical", "Health Care"), ("Hospital", "Health Care"), ("Pharmaceutical", "Health Care"),
+    ("Ophthalmic", "Health Care"), ("Precision Instruments", "Health Care"), ("Health", "Health Care"), ("Medicinal", "Health Care"),
+    ("Real Estate", "Real Estate"), ("Building operators", "Real Estate"),
+    ("Bank", "Financials"), ("Insur", "Financials"), ("Investment", "Financials"), ("Finance", "Financials"), ("Savings", "Financials"), ("Trusts", "Financials"),
+    ("Aerospace", "Industrials"), ("Military", "Industrials"), ("Ordnance", "Industrials"), ("Industrial Machinery", "Industrials"), ("Electrical Products", "Industrials"),
+    ("Engineering & Construction", "Industrials"), ("Pipeline", "Industrials"), ("Air Freight", "Industrials"), ("Marine Transportation", "Industrials"),
+    ("Trucking", "Industrials"), ("Railroads", "Industrials"), ("Integrated Freight", "Industrials"), ("Transportation Services", "Industrials"),
+    ("Business Services", "Industrials"), ("Professional Services", "Industrials"), ("Diversified Commercial", "Industrials"), ("Environmental", "Industrials"),
+    ("Pollution Control", "Industrials"), ("Fluid Controls", "Industrials"), ("Metal Fabrications", "Industrials"), ("Construction/Ag Equipment", "Industrials"),
+    ("Misc Corporate Leasing", "Industrials"), ("Office Equipment", "Industrials"), ("Wholesale Distributors", "Industrials"), ("Multi-Sector", "Industrials"),
+    ("Building Products", "Industrials"), ("Rental/Leasing", "Industrials"), ("Tools/Hardware", "Industrials"),
+]
+SEC_NAME = {"Technology": "Information Technology", "Finance": "Financials", "Basic Materials": "Materials", "Telecommunications": "Communication Services"}
+
+def gics_sector(t: str, nas_sec: str, ind: str) -> str:
+    if t in GICS_T:
+        return GICS_T[t]
+    if "Telecommunications Equipment" in ind:
+        return "Communication Services" if nas_sec == "Telecommunications" else "Information Technology"
+    if "Industrial Specialties" in ind:
+        return "Health Care" if nas_sec == "Health Care" else "Materials"
+    if "Other Consumer Services" in ind:
+        return "Real Estate" if nas_sec == "Real Estate" else "Consumer Discretionary"
+    if "Consumer Electronics/Appliances" in ind:
+        return "Consumer Discretionary"
+    for key, sec in IND_SEC:
+        if key in ind:
+            return sec
+    return SEC_NAME.get(nas_sec, nas_sec)
+
 def fix_sectors(uni: pd.DataFrame) -> pd.DataFrame:
     m = uni["ticker"].isin(MINERS)
-    uni.loc[m, "sector"] = "Technology"
     uni.loc[m, "industry"] = "Bitcoin Miners & AI Data Centers"
+    uni["sector"] = [gics_sector(t, s, i) for t, s, i in zip(uni["ticker"], uni["sector"].astype(str), uni["industry"].astype(str))]
     return uni
 
 
@@ -696,7 +752,8 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     stage = pd.Series(np.where(last > m150.iloc[-1], np.where(m150_up, 2, 1), np.where(m150_up, 3, 4)), index=close.columns).where(m150.iloc[-1].notna())
     import views
     setup = views.setups(close, high, low)
-    # trade-plan levels (only stored for candidates, to keep the file small)
+    # trade-plan levels (only stored for candidates, to keep the file small): strong names above the 50-day,
+    # setups, and weak liquid names ($20M+ a day, the same bar as the long side's chip lists) for short plans
     prev_c = close.shift(1)
     tr = pd.concat([high - low, (high - prev_c).abs(), (low - prev_c).abs()]).groupby(level=0).max().reindex(close.index)
     atr14 = tr.iloc[-14:].mean()
@@ -755,7 +812,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             stocks[-1]["mb"] = bursts[t]
         if t in grades:
             stocks[-1]["sp"] = grades[t]
-        if (pd.notna(rs[t]) and rs[t] >= 60 and last[t] > ma50[t]) or t in setup or (pd.notna(dv20[t]) and dv20[t] >= 1e8 and (last[t] < ma50[t] or (pd.notna(rs[t]) and rs[t] <= 40))):
+        if (pd.notna(rs[t]) and rs[t] >= 60 and last[t] > ma50[t]) or t in setup or (pd.notna(dv20[t]) and dv20[t] >= 2e7 and (last[t] < ma50[t] or (pd.notna(rs[t]) and rs[t] <= 40))):
             stocks[-1]["pl"] = {"hi": r2(high.iloc[-1][t]), "lo": r2(low.iloc[-1][t]), "hi10": r2(hi10[t]), "lo10": r2(lo10[t]),
                                 "lo5": r2(lo5[t]), "atr": r2(atr14[t]), "m20": r2(ma20[t]), "m50": r2(ma50[t]),
                                 "vdu": r2(vdu[t]), "vtd": r2(vtd[t]), "m10": r2(ma10[t])}

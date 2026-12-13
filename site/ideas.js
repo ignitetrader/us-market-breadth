@@ -149,7 +149,7 @@ window.BPMega = () => {
   const lv = r => r == null ? 'neu' : r <= n / 4 ? 'good' : r > n * 3 / 4 ? 'bad' : 'neu';
   $('#mega-ind').innerHTML = list.length ? list.map(([k, v]) =>
     `<div class="mi"><span class="lg ${lv(v.g?.rank)}"></span><b>${esc(k)}</b><small class="note">${v.g ? `#${v.g.rank} of ${n} · score ${fmt(v.g.score, 0)}` : 'unranked'}</small>` +
-    `<span class="chips">${v.a.sort((a, b) => (b.rs ?? 0) - (a.rs ?? 0)).map(s => `<a class="chip ${s.rs >= 80 ? 'h6' : s.rs >= 50 ? 'h3' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'}">${esc(s.t)}</a>`).join('')}</span></div>`).join('')
+    `<span class="chips">${v.a.sort((a, b) => (b.rs ?? 0) - (a.rs ?? 0)).map(s => `<a class="chip ${window.BPvCls(s)}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · ${esc(window.BPVerdict(s).v)}">${esc(s.t)}</a>`).join('')}</span></div>`).join('')
     : '<div class="empty">None match.</div>';
   const top = list.filter(([, v]) => v.g && v.g.rank <= n / 4).map(([k]) => k);
   $('#mega-title').textContent = rows.length ? `${rows.length} liquid mega caps${top.length ? `; strongest groups: ${top.slice(0, 3).join(', ')}` : ''}` : 'Liquid mega caps';

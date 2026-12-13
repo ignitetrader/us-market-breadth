@@ -458,6 +458,9 @@ function etfs() {
 
 /* ETF long / short board: the 7 strongest and 7 weakest theme funds (ranked on their holdings' breadth),
    each with its best long or short candidates among the holdings */
+// chip colour = today's verdict (green buy setup, purple short setup, pink short watch, grey none); grey until the verdict is ready
+const vCls = s => { const v = window.BP && window.BPVerdict ? window.BPVerdict(s) : null; return !v ? '' : v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''; };
+window.BPvCls = vCls;
 function etfMap() {
   const box = $('#etf-map'); if (!box) return;
   const T = D.etfThemes, HF = D.etfHold?.funds ?? {};
@@ -471,7 +474,7 @@ function etfMap() {
   const usable = (x, sh) => x.a50?.[1] != null && pick(x, sh).length >= 2;
   const long = [...g].sort((a, b) => a.rank - b.rank).filter(x => usable(x, false)).slice(0, 7);
   const short = [...g].sort((a, b) => b.rank - a.rank).filter(x => usable(x, true) && !long.includes(x)).slice(0, 7);
-  const chip = (s, sh) => `<a class="chip ${sh ? 'sh' : (s.rs >= 80 ? 'h6' : 'h3')}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs} · 1M ${sgn(s.r20)}%">${esc(s.t)}<span class="r">${s.rs}</span></a>`;
+  const chip = (s, sh) => `<a class="chip ${vCls(s)}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs} · 1M ${sgn(s.r20)}%">${esc(s.t)}<span class="r">${s.rs}</span></a>`;
   const mv = x => x.prev == null ? '' : x.prev === x.rank ? '<small class="note">=</small>' : `<small class="${x.prev > x.rank ? 'pos' : 'neg'}">${x.prev > x.rank ? '▲' : '▼'} ${Math.abs(x.prev - x.rank)}</small>`;
   const card = (x, sh) => { const p = pick(x, sh);
     return `<li><div class="lsg-top"><span class="rk">${x.rank}</span><b><a href="${tv(x.sym)}" target="_blank" rel="noopener">${esc(x.sym)}</a> <span class="note" style="font-weight:400">${esc(x.name)}</span></b>${mv(x)}<span class="lsg-m">${x.a50?.[1] == null ? 'holdings mostly outside the US (ranked on the fund price)' : `${x.n} US holdings · ${fmt(x.a50[1], 0)}% above 50-day`} · 1M <span class="${pctCls(x.r20?.[1])}">${sgn(x.r20?.[1])}%</span>${x.rs?.[1] == null ? '' : ` · median RS ${fmt(x.rs[1], 0)}`}</span><span class="lsg-sc" title="Rank among ${n} theme funds"><i style="width:${score(x)}%;background:${sh ? 'var(--dn)' : 'var(--up)'}"></i></span></div>` +
@@ -550,7 +553,7 @@ function events() {
   const days = Object.keys(byDay).sort();
   const n14 = S.filter(s => s.ed != null && s.ed >= 0 && s.ed <= 14).length;
   $('#earn-title').textContent = days.length ? `${n14} stocks report earnings in the next 2 weeks` : 'Earnings ahead';
-  const eChip = s => `<a class="chip ${s.rs >= 80 ? 'h6' : s.rs >= 50 ? 'h3' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · ${esc(s.ew || 'time not announced')}">${esc(s.t)}</a>`;
+  const eChip = s => `<a class="chip ${vCls(s)}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · ${esc(s.ew || 'time not announced')}">${esc(s.t)}</a>`;
   const SLOTS = [['before open', 'Before open', 'bmo'], ['after close', 'After close', 'amc'], ['', 'Time not announced', 'tna']];
   $('#earn').innerHTML = days.length ? days.slice(0, 8).map(d => `<div class="eday"><b>${esc(dLong(d))}</b>${SLOTS.map(([k, lbl, c]) => {
       const a = byDay[d].filter(s => (k ? s.ew === k : !['before open', 'after close'].includes(s.ew))).sort((x, y) => (y.rs ?? 0) - (x.rs ?? 0));
@@ -716,6 +719,7 @@ load().then(data => {
   restore(); bind(); hero(); buildCharts(); setRange([63, 126, 260].includes(range) ? range : 126);
   buildStatus(); attachEarnings(); signals(); indexes(); idxExtras(); events(); news(); sectors(); etfs(); breadthToday(); leaders(); momentum(); nearHighs(); rsList(); sessionLog(); sizer();
   window.BP = {saveFile, D, S, H, $, $$, esc, fmt, sgn, pctCls, tv, chip, fresh, rsBadge, med, spark, dShort, dLong, parseD, regColor, REG, niceStep, csv, toast, daysTo, todayStr, X, table, sig: () => SIG, upcoming, dWk, whenTxt, impTag, tradingDaysAhead, isHoliday, store};
+  etfMap(); events();   // redraw verdict-coloured chips now that the verdict can run
   const views = {main: '#v-main'}, built = {main: true};   // one page: rotation and history live in the main page
   let curView = 'main';
   const secsOf = v => [...$(views[v]).children].filter(e => e.tagName === 'SECTION' && !e.classList.contains('gone'));

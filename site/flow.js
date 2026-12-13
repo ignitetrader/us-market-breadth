@@ -71,28 +71,33 @@ window.BPFlow = () => {
   const gBox = (list, sh) => list.length ? `<ul class="wf-mega">${list.map(g => { const p = picks(g.stocks, sh);
     return `<li><b>${esc(g.label)}</b> <small class="note">${esc(g.kind)}</small><div class="chips">${p.map(chip).join('') || `<span class="note">no liquid stock ${sh ? 'below' : 'above'} its 50-day</span>`}</div></li>`; }).join('')}</ul>` : '<p class="note">No data.</p>';
 
-  // ---- 7. setups to act on: buy/short setups inside the hunting grounds plus liquid mega caps, with shares from the sizer
+  // ---- 7. setups to act on: every liquid buy/short setup, hunting grounds first, with shares from the sizer
   const cap = +store.get('mega.cap', '200'), dvm = +store.get('mega.dv', D.mode === 'demo' ? '250' : '1000');
   const isMega = s => (s.cap ?? 0) >= cap && (s.dv ?? 0) >= dvm;
+  const gRank = new Map(grp.map(g => [g.g, g.rank]));
   const setups = (list, sh) => {
     const from = new Map();
     for (const g of list) for (const s of g.stocks) if (!from.has(s.t)) from.set(s.t, g.label);
+    const inG = new Set(from.keys());
     for (const s of S) if (isMega(s) && !from.has(s.t)) from.set(s.t, 'Liquid mega cap');
+    // every other liquid setup still counts: the verdict already checks the group side
+    for (const s of S) if (!from.has(s.t)) { const r = gRank.get(s.ind); from.set(s.t, r ? `${s.ind} (group #${r})` : (s.ind ?? "–")); }
     const want = sh ? 'short' : 'good';
-    const go = [...from].map(([t, f]) => ({s: byT.get(t), f, v: V.get(t)})).filter(z => z.s && z.v.lv === want && z.v.plan && (z.s.dv ?? 0) >= 20 && !earnSoon(z.s))
-      .sort((a, b) => sh ? a.s.rs - b.s.rs : b.s.rs - a.s.rs).slice(0, 8);
+    const go = [...from].map(([t, f]) => ({s: byT.get(t), f, v: V.get(t), g: inG.has(t) ? 0 : 1})).filter(z => z.s && z.v.lv === want && z.v.plan && (z.s.dv ?? 0) >= 20 && !earnSoon(z.s))
+      .sort((a, b) => a.g - b.g || (sh ? a.s.rs - b.s.rs : b.s.rs - a.s.rs));
+    const total = go.length; go.splice(10);
     const near = go.length ? [] : [...from].map(([t, f]) => ({s: byT.get(t), f, v: V.get(t)}))
       .filter(z => z.s && (z.s.dv ?? 0) >= 20 && (sh ? z.v.lv === 'sw' : z.v.lv === 'neu' && z.s.a50 && (z.s.rs ?? 0) >= 80)).sort((a, b) => sh ? a.s.rs - b.s.rs : b.s.rs - a.s.rs).slice(0, 5);
-    return {go, near};
+    return {go, near, total};
   };
   const acct = +($('#sz-acct')?.value ?? 0), riskP = +($('#sz-risk')?.value ?? 0), capP = +($('#sz-cap')?.value ?? 100);
   const mult = sh => sh ? G.sm : G.lm;
   const shares = (p, sh) => { const per = Math.abs(p.entry - p.stop); if (!acct || !per) return 0; return Math.max(0, Math.floor(Math.min(acct * riskP / 100 * Math.min(1, mult(sh)) / per, acct * capP / 100 / p.entry))); };
   const tbl = ({go, near}, sh) => go.length ? `<div class="scroll"><table class="wf-t"><thead><tr><th style="cursor:default">Stock</th><th style="cursor:default">From</th><th style="cursor:default">Setup</th><th class="num" style="cursor:default">RS</th><th class="num" style="cursor:default">${sh ? 'Sell below' : 'Buy above'}</th><th class="num" style="cursor:default">Stop</th><th class="num" style="cursor:default">Risk</th><th class="num" style="cursor:default">Shares</th></tr></thead><tbody>` +
       go.map(z => `<tr><td><a href="${tv(z.s.t)}" target="_blank" rel="noopener"><b>${esc(z.s.t)}</b></a> <small class="note">${esc((z.s.n ?? '').slice(0, 18))}</small></td><td><small>${esc(z.f)}</small></td><td><small>${esc(z.v.plan.type)}</small></td><td class="num">${z.s.rs}</td><td class="num"><b>${$f(z.v.plan.entry)}</b></td><td class="num">${$f(z.v.plan.stop)}</td><td class="num">${fmt(z.v.plan.risk, 1)}%</td><td class="num">${shares(z.v.plan, sh).toLocaleString() || '–'}</td></tr>`).join('') + '</tbody></table></div>'
-    : `<p class="note">No ${sh ? 'short' : 'buy'} setup in these places today${near.length ? '. Closest:' : '.'}</p>${near.length ? `<ul class="wf-mega">${near.map(z => `<li><a href="${tv(z.s.t)}" target="_blank" rel="noopener"><b>${esc(z.s.t)}</b></a> <span class="vt ${z.v.lv}">${esc(z.v.v)}</span> <small>RS ${z.s.rs} · ${esc(z.v.why)}</small></li>`).join('')}</ul>` : ''}`;
+    : `<p class="note">No liquid ${sh ? 'short' : 'buy'} setup today${near.length ? '. Closest:' : '.'}</p>${near.length ? `<ul class="wf-mega">${near.map(z => `<li><a href="${tv(z.s.t)}" target="_blank" rel="noopener"><b>${esc(z.s.t)}</b></a> <span class="vt ${z.v.lv}">${esc(z.v.v)}</span> <small>RS ${z.s.rs} · ${esc(z.v.why)}</small></li>`).join('')}</ul>` : ''}`;
   const sL = setups(gL, false), sS = setups(gS, true);
-  const longT = `<div class="wf-sub"><span class="vt good">Longs</span> <small class="note">${lm}</small>${tbl(sL, false)}</div>`, shortT = `<div class="wf-sub"><span class="vt short">Shorts</span> <small class="note">${sm}</small>${tbl(sS, true)}</div>`;
+  const longT = `<div class="wf-sub"><span class="vt good">Longs</span> <small class="note">${lm}${sL.total > sL.go.length ? ` · top ${sL.go.length} of ${sL.total}` : ''}</small>${tbl(sL, false)}</div>`, shortT = `<div class="wf-sub"><span class="vt short">Shorts</span> <small class="note">${sm}${sS.total > sS.go.length ? ` · top ${sS.go.length} of ${sS.total}` : ''}</small>${tbl(sS, true)}</div>`;
   const setTbls = side === 'short' ? shortT + longT : longT + shortT;
 
   // ---- game plan: the answer first
@@ -105,8 +110,8 @@ window.BPFlow = () => {
       <ol>
         <li><b>Size:</b> longs ${lm}, shorts ${sm}.${G.wash ? ' Washed out: no new shorts after a flush.' : G.hot ? " Stretched: don't chase longs." : ''}${sizeNote}</li>
         <li><b>Risk:</b> ${gate}</li>
-        <li><b>Long focus:</b> ${esc(focusL || '–')}. <b>${sL.go.length}</b> buy setup${sL.go.length === 1 ? '' : 's'}${sL.go.length ? `: ${sL.go.slice(0, 3).map(z => esc(z.s.t)).join(', ')}` : ''}.</li>
-        <li><b>Short focus:</b> ${esc(focusS || '–')}. <b>${sS.go.length}</b> short setup${sS.go.length === 1 ? '' : 's'}${sS.go.length ? `: ${sS.go.slice(0, 3).map(z => esc(z.s.t)).join(', ')}` : ''}.</li>
+        <li><b>Long focus:</b> ${esc(focusL || '–')}. <b>${sL.total}</b> buy setup${sL.total === 1 ? '' : 's'}${sL.go.length ? `: ${sL.go.slice(0, 3).map(z => esc(z.s.t)).join(', ')}` : ''}.</li>
+        <li><b>Short focus:</b> ${esc(focusS || '–')}. <b>${sS.total}</b> short setup${sS.total === 1 ? '' : 's'}${sS.go.length ? `: ${sS.go.slice(0, 3).map(z => esc(z.s.t)).join(', ')}` : ''}.</li>
       </ol>
       <p class="note">${side === 'short' ? 'The long path is open but small.' : side === 'long' ? 'The short path is open but small.' : 'Neither side has the edge: take only the best setups.'} No setup = no trade.</p>
     </div>`;
@@ -128,8 +133,8 @@ window.BPFlow = () => {
         ${step('6S', 'Where to hunt', 'Weakest groups, the slipping group and the weak funds, with their weakest names', gBox(gS, true), 'bad', '#leaders')}
       </div>
     </div>` + arrow +
-    step(7, 'Setups to act on', 'Buy and short setups from step 6 plus liquid mega caps (no earnings within 3 days); shares from your sizer at today\'s size', setTbls, sL.go.length || sS.go.length ? biasLv : 'neu', '#ideas') + arrow +
+    step(7, 'Setups to act on', 'Every liquid buy and short setup, hunting grounds first (no earnings within 3 days); shares from your sizer at today\'s size', setTbls, sL.go.length || sS.go.length ? biasLv : 'neu', '#ideas') + arrow +
     step(8, 'Execute and journal', 'Place the orders, then manage', 'Buy-stop (or sell-stop) at the trigger, stop where shown; shares already follow your sizer and today\'s size. Wait 30 minutes after the open, never chase a gap. Sell a third at 2R, trail the rest under the 20-day. Log every trade; review on Sunday.', 'neu', '#journal');
-  $('#wf-title').textContent = `Today: ${G.env[0]}. ${side === 'long' ? 'Work the long side' : side === 'short' ? 'Work the short side' : 'Both sides at half size'}${agree ? '' : ', smaller, because health disagrees'}; ${sL.go.length} long and ${sS.go.length} short setup${sS.go.length === 1 ? '' : 's'}`;
+  $('#wf-title').textContent = `Today: ${G.env[0]}. ${side === 'long' ? 'Work the long side' : side === 'short' ? 'Work the short side' : 'Both sides at half size'}${agree ? '' : ', smaller, because health disagrees'}; ${sL.total} long and ${sS.total} short setup${sS.total === 1 ? '' : 's'}`;
 };
 }

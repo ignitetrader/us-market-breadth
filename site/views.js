@@ -92,7 +92,7 @@ V.rot = () => {
   for (const s of daily) (dg[s.ind] ??= []).push(s);
   const dgs = Object.keys(dg).sort((a, b) => order(a) - order(b));
   $('#r-daily-title').textContent = `Daily setups: ${daily.length} stocks across ${dgs.length} groups`;
-  $('#r-dailylist').innerHTML = dgs.map(g => `<div class="dgrp"><b>${esc(g)}</b>${topSet.has(g) ? '<span class="tag7">Top 7</span>' : ''}<div class="chips">${dg[g].sort((a, b) => (b.rs ?? 0) - (a.rs ?? 0)).map(s => chip(s).replace(/<\/a>$/, `<span class="k">${s.sd === 'tight' ? 'T' : 'P'}</span><span class="r">${s.rs ?? '–'}</span></a>`)).join('')}</div></div>`).join('') || '<div class="empty">No daily setups today.</div>';
+  $('#r-dailylist').innerHTML = dgs.map(g => `<div class="dgrp"><b>${esc(g)}</b>${topSet.has(g) ? '<span class="tag7">Top 7</span>' : ''}<div class="chips">${dg[g].sort((a, b) => (b.rs ?? 0) - (a.rs ?? 0)).map(s => chip(s).replace(/class="chip [^"]*"/, `class="chip ${window.BPvCls(s)}"`).replace(/<\/a>$/, `<span class="k">${s.sd === 'tight' ? 'T' : 'P'}</span><span class="r">${s.rs ?? '–'}</span></a>`)).join('')}</div></div>`).join('') || '<div class="empty">No daily setups today.</div>';
   const weekly = S.filter(s => s.sw).sort((a, b) => order(a.ind) - order(b.ind) || (b.rs ?? 0) - (a.rs ?? 0));
   $('#r-weekly-title').textContent = `Weekly setups: ${weekly.length} stocks 3 weeks tight`;
   $('#r-weeklylist').innerHTML = weekly.map(s => `<li><a href="${tv(s.t)}" target="_blank" rel="noopener"><b>${esc(s.t)}</b></a> <small>${esc(s.ind)} · RS ${s.rs ?? '–'}</small>${topSet.has(s.ind) ? '<span class="tag7">Top 7</span>' : ''}</li>`).join('') || '<li>No weekly setups this week.</li>';
@@ -173,7 +173,7 @@ V.hist = () => {
   $('#h-sec-title').textContent = secs.length ? `Sectors: ${secs.slice(0, 3).map(x => x.k).join(', ')} lead over 3 months` : 'Sectors';
   $('#h-sectbl').innerHTML = `<div class="sect" style="border:0"><div style="display:grid;grid-template-columns:minmax(0,15em) 4em minmax(0,1fr) 6em 6em;gap:12px;font-size:13px;color:var(--mute);padding-bottom:6px"><span>Sector</span><span style="text-align:right">Stocks</span><span>Above 50-day</span><span style="text-align:right">3M vs average stock</span><span style="text-align:right">1M median</span></div></div>` +
     secs.map((x, i) => `<details class="sect"><summary><span>${esc(x.k)}${i < 3 ? '<span class="tag7">Leader</span>' : ''}</span><span class="num">${x.n}</span><div class="gbar" title="${fmt(x.a50, 0)}%"><i style="width:${x.a50}%;background:${x.a50 >= 60 ? 'var(--up)' : x.a50 >= 40 ? 'var(--mid)' : 'var(--dn)'}"></i></div><span class="num ${pctCls(x.rel)}">${sgn(x.rel)} pts</span><span class="num ${pctCls(x.r20)}">${sgn(x.r20)}%</span></summary>` +
-      `<div class="chips">${[...x.a].filter(s => s.rs != null).sort((a, b) => b.rs - a.rs).slice(0, 30).map(s => chip(s).replace(/<\/a>$/, `<span class="r">${s.rs}</span></a>`)).join('')}</div></details>`).join('');
+      `<div class="chips">${[...x.a].filter(s => s.rs != null).sort((a, b) => b.rs - a.rs).slice(0, 30).map(s => chip(s).replace(/class="chip [^"]*"/, `class="chip ${window.BPvCls(s)}"`).replace(/<\/a>$/, `<span class="r">${s.rs}</span></a>`)).join('')}</div></details>`).join('');
 
   // ---- market breadth table (colour-coded against the past year)
   const BTC = [['d', 'Date'], ['u45', 'Up 4.5%+ today', 'g'], ['d45', 'Down 4.5%+ today', 'r'], ['u20w', 'Up 20%+ in 5d', 'g'], ['d20w', 'Down 20%+ in 5d', 'r'],

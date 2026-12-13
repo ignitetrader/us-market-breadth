@@ -82,7 +82,7 @@ window.BPMoney = () => {
       `<td class="num"><span style="color:#4f7cf7">${fmt(r.s2, 0)}%</span> / <span style="color:#e23a93">${fmt(r.s4, 0)}%</span></td><td class="num"><span class="${pctCls(r.y)}">${sgn(r.y)} pts</span></td><td class="num"><span class="${pctCls(r.x)}">${sgn(r.x)} pts</span></td><td><small>${QUAD[r.q].act}</small></td></tr>`).join('') + '</tbody></table>';
 
   // ---- 3. long / short group board
-  const sChip = (s, short) => `<a class="chip ${short ? 'sh' : (s.rs >= 80 ? 'h6' : 'h3')}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · ${esc(window.BPVerdict?.(s)?.v ?? '')}">${esc(s.t)}<span class="r">${s.rs ?? '–'}</span></a>`;
+  const sChip = (s, short) => `<a class="chip ${window.BPvCls(s)}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · ${esc(window.BPVerdict?.(s)?.v ?? '')}">${esc(s.t)}<span class="r">${s.rs ?? '–'}</span></a>`;
   const pick = (g, short) => g.a.filter(s => s.rs != null && (short ? !s.a50 : s.a50)).sort((a, b) => short ? a.rs - b.rs : b.rs - a.rs).slice(0, 5);
   const mv = g => g.prev == null ? '<small class="note">new</small>' : g.prev === g.rank ? '<small class="note">=</small>' : `<small class="${g.prev > g.rank ? 'pos' : 'neg'}">${g.prev > g.rank ? '▲' : '▼'} ${Math.abs(g.prev - g.rank)}</small>`;
   const card = (g, short) => { const p = pick(g, short);
