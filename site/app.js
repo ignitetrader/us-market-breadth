@@ -464,19 +464,22 @@ function etfMap() {
   if (!T?.groups?.length) { box.innerHTML = ''; return; }
   const byT = new Map(S.map(s => [s.t, s])), n = T.total ?? T.groups.length, look = T.look ?? 5;
   const g = T.groups.filter(x => x.path?.length).map(x => ({...x, rank: x.path.at(-1), prev: x.path.length > look ? x.path.at(-1 - look) : null}));
-  const long = [...g].sort((a, b) => a.rank - b.rank).slice(0, 7), short = [...g].sort((a, b) => b.rank - a.rank).slice(0, 7);
   const score = x => Math.round(100 * (n - x.rank) / Math.max(1, n - 1));
   const pick = (x, sh) => (HF[x.sym] ?? []).map(([t]) => byT.get(t)).filter(s => s && s.rs != null && (sh ? !s.a50 : s.a50))
     .sort((p, q) => sh ? p.rs - q.rs : q.rs - p.rs).slice(0, 5);
+  // only funds that give you stocks to trade: US holdings tracked and at least 2 candidates on that side
+  const usable = (x, sh) => x.a50?.[1] != null && pick(x, sh).length >= 2;
+  const long = [...g].sort((a, b) => a.rank - b.rank).filter(x => usable(x, false)).slice(0, 7);
+  const short = [...g].sort((a, b) => b.rank - a.rank).filter(x => usable(x, true) && !long.includes(x)).slice(0, 7);
   const chip = (s, sh) => `<a class="chip ${sh ? 'sh' : (s.rs >= 80 ? 'h6' : 'h3')}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs} · 1M ${sgn(s.r20)}%">${esc(s.t)}<span class="r">${s.rs}</span></a>`;
   const mv = x => x.prev == null ? '' : x.prev === x.rank ? '<small class="note">=</small>' : `<small class="${x.prev > x.rank ? 'pos' : 'neg'}">${x.prev > x.rank ? '▲' : '▼'} ${Math.abs(x.prev - x.rank)}</small>`;
   const card = (x, sh) => { const p = pick(x, sh);
     return `<li><div class="lsg-top"><span class="rk">${x.rank}</span><b><a href="${tv(x.sym)}" target="_blank" rel="noopener">${esc(x.sym)}</a> <span class="note" style="font-weight:400">${esc(x.name)}</span></b>${mv(x)}<span class="lsg-m">${x.a50?.[1] == null ? 'holdings mostly outside the US (ranked on the fund price)' : `${x.n} US holdings · ${fmt(x.a50[1], 0)}% above 50-day`} · 1M <span class="${pctCls(x.r20?.[1])}">${sgn(x.r20?.[1])}%</span>${x.rs?.[1] == null ? '' : ` · median RS ${fmt(x.rs[1], 0)}`}</span><span class="lsg-sc" title="Rank among ${n} theme funds"><i style="width:${score(x)}%;background:${sh ? 'var(--dn)' : 'var(--up)'}"></i></span></div>` +
       `<div class="chips">${p.length ? p.map(s => chip(s, sh)).join('') : `<span class="note">No holding ${sh ? 'below' : 'above'} its 50-day.</span>`}</div></li>`; };
   box.innerHTML = `<div class="ls">
-      <div><div class="ls-h good"><b>Long side</b><span>7 strongest theme funds</span><button class="btn" id="etf-tv-long" type="button">TradingView list ⬇</button></div><ol class="lsg">${long.map(x => card(x, false)).join('')}</ol></div>
-      <div><div class="ls-h bad"><b>Short side</b><span>7 weakest theme funds</span><button class="btn" id="etf-tv-short" type="button">TradingView list ⬇</button></div><ol class="lsg">${short.map(x => card(x, true)).join('')}</ol></div>
-    </div><p class="note" style="margin:6px 0 14px">Funds ranked 1–${n} on their holdings' breadth and RS; ▲▼ = rank change over ${look} sessions. Chips: the fund's strongest holdings above the 50-day (long) or weakest below it (short); the number is the RS rating.</p>`;
+      <div><div class="ls-h good"><b>Long side</b><span>${long.length} strongest theme funds with stocks to buy</span><button class="btn" id="etf-tv-long" type="button">TradingView list ⬇</button></div><ol class="lsg">${long.map(x => card(x, false)).join('')}</ol></div>
+      <div><div class="ls-h bad"><b>Short side</b><span>${short.length} weakest theme funds with stocks to short</span><button class="btn" id="etf-tv-short" type="button">TradingView list ⬇</button></div><ol class="lsg">${short.map(x => card(x, true)).join('')}</ol></div>
+    </div><p class="note" style="margin:6px 0 14px">Funds ranked 1–${n} on their holdings' breadth and RS; ▲▼ = rank change over ${look} sessions. Funds without at least 2 US stocks to trade on that side (for example ones holding mostly foreign miners) are skipped. Chips: the fund's strongest holdings above the 50-day (long) or weakest below it (short); the number is the RS rating.</p>`;
   const tvTxt = (list, sh) => list.map(x => { const p = pick(x, sh); return p.length ? `###${x.sym} ${x.name.replace(/[,&]/g, ' ')},${p.map(s => s.t).join(',')}` : ''; }).filter(Boolean).join(',');
   $('#etf-tv-long').onclick = e => saveFile(tvTxt(long, false), 'Long theme funds', 'txt', e.currentTarget);
   $('#etf-tv-short').onclick = e => saveFile(tvTxt(short, true), 'Short theme funds', 'txt', e.currentTarget);
