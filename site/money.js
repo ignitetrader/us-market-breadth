@@ -49,13 +49,10 @@ window.BPMoney = () => {
   const side = G?.side ?? 'both';
   $('#mm-map').innerHTML = `
     <div class="mm-card ${risk[1]}"><span class="mm-k">Risk appetite</span><b>${risk[0]}</b><p>${risk[2]}</p></div>
+    <div class="mm-card ${side === 'long' ? 'good' : side === 'short' ? 'bad' : 'neu'}"><span class="mm-k">Market bias today</span><b>${esc(G?.env?.[0] ?? '–')}</b><p>${side === 'long' ? 'Favour long trades at full size; keep shorts small.' : side === 'short' ? 'Favour short trades; keep longs small.' : 'No clear edge: trade both sides at half size.'}</p></div>
     <div class="mm-card"><span class="mm-k">Money flowing in <small>(1-month vs the average stock)</small></span><div class="mm-chips">${inn.map(chipS).join('')}</div></div>
     <div class="mm-card"><span class="mm-k">Money flowing out</span><div class="mm-chips">${out.map(chipS).join('')}</div></div>
-    <div class="mm-act">
-      <div class="mm-side ${side === 'short' ? 'dim' : ''}"><span class="vt good">Long ideas</span> hunt in <b>${grp.long.slice(0, 3).map(g => esc(g.g)).join(', ') || '–'}</b> <small>(strongest groups)</small></div>
-      <div class="mm-side ${side === 'long' ? 'dim' : ''}"><span class="vt short">Short ideas</span> hunt in <b>${grp.short.slice(0, 3).map(g => esc(g.g)).join(', ') || '–'}</b> <small>(weakest groups)</small></div>
-      <small class="note">Market bias today: <b>${esc(G?.env?.[0] ?? '–')}</b>${side === 'long' ? ': favour the long list' : side === 'short' ? ': favour the short list' : ': both lists at half size'}.</small>
-    </div>`;
+`;
   // ---- 1b. best names in the sectors money is flowing into (longs) and out of (shorts)
   const nb = $('#mm-names');
   if (nb) {
