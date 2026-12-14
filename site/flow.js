@@ -73,7 +73,10 @@ window.BPFlow = () => {
   const picks = (st, sh) => st.filter(s => s.rs != null && (s.dv ?? 0) >= 20 && (sh ? !s.a50 : s.a50))
     .sort((a, b) => (ord[V.get(a.t).lv] ?? 2) - (ord[V.get(b.t).lv] ?? 2) || (sh ? a.rs - b.rs : b.rs - a.rs)).slice(0, 5);
   const chip = s => { const v = V.get(s.t); return `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs}${s.rsp ? ` (provisional: listed ${s.age} sessions ago)` : ''} · ${esc(v.v)}: ${esc(v.why)}">${esc(s.t)}<span class="r">${s.rs}</span></a>`; };
-  const tBox = (bx, sh) => bx.map(b => { const rows = b.subs.map(u => ({u, p: picks(u.stocks, sh)})).filter(r => r.p.length).slice(0, b.k === 'mega' ? 5 : 6);
+  const rowsOf = (b, sh) => b.subs.map(u => ({u, p: picks(u.stocks, sh)})).filter(r => r.p.length).slice(0, b.k === 'mega' ? 5 : 6);
+  // TradingView watchlist of a path: one section per box and sub-group, the same names as shown
+  const pathTV = (bx, sh) => bx.flatMap(b => rowsOf(b, sh).map(({u, p}) => `###${b.title} · ${u.label}`.replace(/,/g, ' ') + ',' + p.map(s => s.t).join(','))).join(',');
+  const tBox = (bx, sh) => bx.map(b => { const rows = rowsOf(b, sh);
     return `<div class="wf-tbox"><div class="wf-tbh"><b>${esc(b.title)}</b> <a class="note" href="${b.href}">open →</a></div>${rows.length ? `<ul class="wf-mega">${rows.map(({u, p}) =>
       `<li><b>${esc(u.label)}</b> <small class="note">${esc(u.kind)}</small><div class="chips">${p.map(chip).join('')}</div></li>`).join('')}</ul>` : `<p class="note">No liquid name ${sh ? 'below' : 'above'} its 50-day.</p>`}</div>`; }).join('');
 
@@ -139,10 +142,10 @@ window.BPFlow = () => {
     step(4, 'Where the money is', 'Risk-on or risk-off? Which sectors and funds?', `<b>${esc(M.risk ?? '–')}</b>${secRows}`, M.lv ?? 'neu', '#sectors') + arrow +
     step(5, 'Themes', 'Which groups are crossing into or out of the leaders?', `${thBits.join('; ') || 'No group is crossing this week'}.<span class="wf-chips" style="margin-top:6px">${callTag('ai')}${callTag('food')}</span>`, TS.best ? 'good' : 'neu', '#themes') + arrow +
     `<div class="wf-branch">
-      <div class="wf-path long ${side === 'short' ? 'dim' : ''}"><div class="wf-ph"><span class="vt good">Long path</span><small>${side === 'short' ? 'against the bias: small or skip' : side === 'long' ? 'favoured today' : 'half size'}</small></div>
+      <div class="wf-path long ${side === 'short' ? 'dim' : ''}"><div class="wf-ph"><span class="vt good">Long path</span><span class="wf-ptv"><button class="btn" type="button" data-tv="L" title="Download these names as a TradingView watchlist (in TradingView: watchlist menu, Import list)">TradingView ⬇</button><button class="btn" type="button" data-cp="L" title="Copy the tickers, comma-separated, to paste into a TradingView watchlist">Copy</button></span><small>${side === 'short' ? 'against the bias: small or skip' : side === 'long' ? 'favoured today' : 'half size'}</small></div>
         ${step('6L', 'Where to hunt', 'Liquid mega caps, AI and agriculture & food: strongest sub-groups first, with their best liquid names above the 50-day', tBox(bL, false), 'good', '')}
       </div>
-      <div class="wf-path short ${side === 'long' ? 'dim' : ''}"><div class="wf-ph"><span class="vt short">Short path</span><small>${side === 'long' ? 'against the bias: small or skip' : side === 'short' ? 'favoured today' : 'half size'}</small></div>
+      <div class="wf-path short ${side === 'long' ? 'dim' : ''}"><div class="wf-ph"><span class="vt short">Short path</span><span class="wf-ptv"><button class="btn" type="button" data-tv="S" title="Download these names as a TradingView watchlist (in TradingView: watchlist menu, Import list)">TradingView ⬇</button><button class="btn" type="button" data-cp="S" title="Copy the tickers, comma-separated, to paste into a TradingView watchlist">Copy</button></span><small>${side === 'long' ? 'against the bias: small or skip' : side === 'short' ? 'favoured today' : 'half size'}</small></div>
         ${step('6S', 'Where to hunt', 'Liquid mega caps, AI and agriculture & food: weakest sub-groups first, with their weakest liquid names below the 50-day', tBox(bS, true), 'bad', '')}
       </div>
     </div>` + arrow +
@@ -150,6 +153,11 @@ window.BPFlow = () => {
     step(8, 'Execute and journal', 'Place the orders, then manage', 'Buy-stop (or sell-stop) at the trigger, stop where shown; shares already follow your sizer and today\'s size. Wait 30 minutes after the open, never chase a gap. Sell a third at 2R, trail the rest under the 20-day. Log every trade; review on Sunday.', 'neu', '#journal');
   box.querySelectorAll('.wf-all').forEach(b => b.onclick = () => { const open = b.getAttribute('aria-expanded') !== 'true';
     b.closest('.wf-sub').querySelectorAll('.wf-more').forEach(r => r.hidden = !open); b.setAttribute('aria-expanded', open); b.textContent = open ? 'Show top 10' : `Show all ${b.closest('.wf-sub').querySelectorAll('tbody tr').length}`; });
+  box.querySelectorAll('[data-tv]').forEach(b => b.onclick = e => { const sh = b.dataset.tv === 'S', txt = pathTV(sh ? bS : bL, sh);
+    if (!txt) return B().toast('No names on this path today.'); B().saveFile(txt, sh ? 'Short path' : 'Long path', 'txt', e.currentTarget); });
+  box.querySelectorAll('[data-cp]').forEach(b => b.onclick = async () => { const sh = b.dataset.cp === 'S';
+    const t = [...new Set((sh ? bS : bL).flatMap(x => rowsOf(x, sh).flatMap(r => r.p.map(s => s.t))))].join(',');
+    try { await navigator.clipboard.writeText(t); B().toast(`Copied ${t.split(',').length} tickers`); } catch { B().toast('Copy blocked by the browser'); } });
   const tvB = box.querySelector('.wf-tv');
   if (tvB) tvB.onclick = e => { const sec = (h, a) => a.length ? `###${h},${a.join(',')}` : '';
     const L = sec('Long setups', sL.go.map(z => z.s.t)), Sh = sec('Short setups', sS.go.map(z => z.s.t)), N = sec('Short watch next up', nextTk);
