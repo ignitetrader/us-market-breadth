@@ -576,7 +576,9 @@ def setup_grades(close: pd.DataFrame, low: pd.DataFrame, vol: pd.DataFrame, dv20
         return {}
     c, lo, v = close[keep], low[keep], vol[keep]
     e9, e21 = c.ewm(span=9, adjust=False).mean(), c.ewm(span=21, adjust=False).mean()
-    m50, m200 = c.rolling(50).mean(), c.rolling(200).mean()
+    # recent listings (SPCX, ANT) use the history they have: 50 and 200 MA from 10+ sessions, flagged "young"
+    m50, m200 = c.rolling(50, min_periods=10).mean(), c.rolling(200, min_periods=10).mean()
+    nobs = c.notna().sum()
     last = c.iloc[-1]
     touch = ((lo.iloc[-5:] <= e9.iloc[-5:] * 1.005) | (lo.iloc[-5:] <= e21.iloc[-5:] * 1.005)).any()
     held = (c.iloc[-5:] >= e21.iloc[-5:] * 0.99).all()
@@ -605,6 +607,9 @@ def setup_grades(close: pd.DataFrame, low: pd.DataFrame, vol: pd.DataFrame, dv20
             g, note = "D", "below the 50 and 200 MA, bouncing short term"
         r = lambda x: round(float(x), 2)  # noqa: E731
         out[t] = {"g": g, "note": note, "e9": r(a), "e21": r(b), "m50": r(f), "m200": r(s), "acc": int(acc[t])}
+        if nobs[t] < 200:
+            out[t]["young"] = int(nobs[t])
+            out[t]["note"] += f" (listed {int(nobs[t])} sessions ago: averages from that history)"
     return out
 
 
