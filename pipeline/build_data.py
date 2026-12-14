@@ -103,13 +103,14 @@ def load_universe_nasdaq(min_cap: float) -> pd.DataFrame:
 # ---- sectors: Nasdaq's sector field is far from the GICS sectors traders use (Visa and Walmart sit in
 # "Consumer Discretionary", Alphabet and GE in "Technology", bitcoin miners in "Finance"). Rebuild a GICS-style
 # sector from the industry, with overrides for the large names whose industry label misleads.
+IND_FIX = {"SPCX": "Aerospace"}   # SpaceX is filed under "Computer Software: Programming Data Processing"
 MINERS = {"IREN", "CIFR", "CLSK", "CORZ", "HUT", "MARA", "RIOT", "WULF", "IOND", "APLD", "BTDR", "BITF", "HIVE"}
 GICS = {
     "Communication Services": "GOOGL GOOG META NFLX DIS CHTR CMCSA TMUS T VZ SPOT RDDT PINS SNAP TTWO EA RBLX WBD PARA FOX FOXA NWSA NWS LYV TTD MTCH IAC OMC IPG ROKU SIRI LBRDK LBRDA FWONA FWONK TKO NXST",
     "Consumer Discretionary": "AMZN TSLA HD LOW NKE SBUX MCD BKNG ABNB EBAY ETSY CVNA DASH RIVN LCID",
     "Financials": "V MA PYPL AXP FI FIS GPN COIN HOOD SOFI AFRM TOST XYZ CPAY WEX",
     "Consumer Staples": "WMT COST PG KO PEP CL KMB MDLZ TGT DG DLTR KR PM MO EL CHD CLX KVUE BJ",
-    "Industrials": "GE GEV UBER CTAS PAYX ADP VRSK CPRT RSG WM ROL",
+    "Industrials": "SPCX GE GEV UBER CTAS PAYX ADP VRSK CPRT RSG WM ROL",
     "Information Technology": "AKAM IBM ACN",
 }
 GICS_T = {t: sec for sec, ts in GICS.items() for t in ts.split()}
@@ -162,6 +163,8 @@ def gics_sector(t: str, nas_sec: str, ind: str) -> str:
 def fix_sectors(uni: pd.DataFrame) -> pd.DataFrame:
     m = uni["ticker"].isin(MINERS)
     uni.loc[m, "industry"] = "Bitcoin Miners & AI Data Centers"
+    for t, ind in IND_FIX.items():   # names whose Nasdaq industry is plainly wrong
+        uni.loc[uni["ticker"] == t, "industry"] = ind
     uni["sector"] = [gics_sector(t, s, i) for t, s, i in zip(uni["ticker"], uni["sector"].astype(str), uni["industry"].astype(str))]
     return uni
 
@@ -743,6 +746,17 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     ma200 = close.iloc[-200:].mean()
     meta = uni.drop_duplicates("ticker").set_index("ticker")
     nobs = valid.sum()
+    # provisional RS for recent listings (under a year of prices, e.g. SPCX, ANT): rank the return since listing
+    # against every stock's return over the same number of sessions. Flagged "rsp" in the output.
+    rsp = set()
+    for t in rs.index[rs.isna()]:
+        n = int(nobs[t]) - 1
+        if n < 10 or len(close) <= n or pd.isna(last[t]):
+            continue
+        peer = (last / close.iloc[-1 - n] - 1).replace([np.inf, -np.inf], np.nan).dropna()
+        if t in peer.index and len(peer) > 50:
+            rs[t] = round(float(peer.rank(pct=True)[t]) * 98 + 1)
+            rsp.add(t)
     dv20 = (close * vol).iloc[-20:].mean()
     dv10 = (close * vol).iloc[-10:].mean()
     a20s = last > close.iloc[-20:].mean()
@@ -801,6 +815,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             "a20": bool(a20s[t]),
             "sd": setup.get(t, {}).get("sd"), "sw": setup.get(t, {}).get("sw", False),
             "rs": None if pd.isna(rs[t]) else int(rs[t]),
+            **({"rsp": True} if t in rsp else {}),
             "a50": bool(last[t] > ma50[t]), "a200": bool(last[t] > ma200[t]),
             # % distance from the 50 and 200-day averages
             "p50": r2(100 * (last[t] / ma50[t] - 1)), "p200": r2(100 * (last[t] / ma200[t] - 1)),

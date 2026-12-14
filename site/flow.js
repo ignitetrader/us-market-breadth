@@ -72,7 +72,7 @@ window.BPFlow = () => {
   const ord = {good: 0, short: 0, sw: 1, neu: 2, bad: 3};
   const picks = (st, sh) => st.filter(s => s.rs != null && (s.dv ?? 0) >= 20 && (sh ? !s.a50 : s.a50))
     .sort((a, b) => (ord[V.get(a.t).lv] ?? 2) - (ord[V.get(b.t).lv] ?? 2) || (sh ? a.rs - b.rs : b.rs - a.rs)).slice(0, 5);
-  const chip = s => { const v = V.get(s.t); return `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs} · ${esc(v.v)}: ${esc(v.why)}">${esc(s.t)}<span class="r">${s.rs}</span></a>`; };
+  const chip = s => { const v = V.get(s.t); return `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs}${s.rsp ? ` (provisional: listed ${s.age} sessions ago)` : ''} · ${esc(v.v)}: ${esc(v.why)}">${esc(s.t)}<span class="r">${s.rs}</span></a>`; };
   const tBox = (bx, sh) => bx.map(b => { const rows = b.subs.map(u => ({u, p: picks(u.stocks, sh)})).filter(r => r.p.length).slice(0, b.k === 'mega' ? 5 : 6);
     return `<div class="wf-tbox"><div class="wf-tbh"><b>${esc(b.title)}</b> <a class="note" href="${b.href}">open →</a></div>${rows.length ? `<ul class="wf-mega">${rows.map(({u, p}) =>
       `<li><b>${esc(u.label)}</b> <small class="note">${esc(u.kind)}</small><div class="chips">${p.map(chip).join('')}</div></li>`).join('')}</ul>` : `<p class="note">No liquid name ${sh ? 'below' : 'above'} its 50-day.</p>`}</div>`; }).join('');

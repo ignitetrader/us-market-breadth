@@ -379,7 +379,7 @@ document.addEventListener('click', e => {
 let leadGroup = 'ind', leadRows = [], groupsAll = false;
 const fresh = s => s.h52 ? 4 : s.h6m ? 3 : s.h3m ? 2 : s.h1m ? 1 : 0;
 const FRESH_CLS = ['', 'h1', 'h3', 'h6', 'h52'], FRESH_TXT = ['no fresh high', '1-month high', '3-month high', '6-month high', '52-week high'];
-const chip = (s, find) => `<a class="chip ${FRESH_CLS[fresh(s)]}${find && s.t === find ? ' find' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.t)} · ${esc(s.n)}&#10;${FRESH_TXT[fresh(s)]} today · RS ${s.rs ?? '–'}&#10;Price ${fmt(s.px, 2)} · 1M ${sgn(s.r20)}% · ${fmt(s.d52)}% off 52w high${s.e ? `&#10;Earnings ${esc(dShort(s.e))}` : ''}${s.age < 63 ? `&#10;Listed ${s.age} sessions ago` : ''}">${esc(s.t)}${s.age < 63 ? '<sup>IPO</sup>' : ''}${s.ed != null && s.ed <= 14 ? '<span class="e"></span>' : ''}</a>`;
+const chip = (s, find) => `<a class="chip ${FRESH_CLS[fresh(s)]}${find && s.t === find ? ' find' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.t)} · ${esc(s.n)}&#10;${FRESH_TXT[fresh(s)]} today · RS ${s.rs ?? '–'}${s.rsp ? ' (provisional, under a year of prices)' : ''}&#10;Price ${fmt(s.px, 2)} · 1M ${sgn(s.r20)}% · ${fmt(s.d52)}% off 52w high${s.e ? `&#10;Earnings ${esc(dShort(s.e))}` : ''}${s.age < 63 ? `&#10;Listed ${s.age} sessions ago` : ''}">${esc(s.t)}${s.age < 63 ? '<sup>IPO</sup>' : ''}${s.ed != null && s.ed <= 14 ? '<span class="e"></span>' : ''}</a>`;
 function leaders() {
   const g = {};
   for (const s of S) (g[s[leadGroup]] ??= []).push(s);
