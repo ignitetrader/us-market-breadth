@@ -196,6 +196,28 @@
 
 <section class="band" id="history" hidden>
 <span id="h-now"></span><span id="h-changed"></span><span id="monitor"></span>
+<div class="sub" id="h-mo">
+  <div class="wrap panel">
+    <div class="phead"><div><h2 id="mo-title">NYMO &amp; NAMO: breadth momentum</h2>
+      <p>McClellan oscillators for NYSE-listed (NYMO) and Nasdaq-listed (NAMO) stocks: where breadth momentum is now, and where it points for the next few weeks.</p></div></div>
+    <div id="mo-call"></div>
+    <div class="grid2">
+      <div class="span2"><h3 class="ch">Oscillators: <span style="color:#3b7dd8">NYMO</span> and <span style="color:#d9468f">NAMO</span> <small>(lines at ±60 oversold / overbought and ±80 extreme)</small></h3><div class="fig" id="mo-osc"><svg></svg><div class="tip"></div></div></div>
+      <div><h3 class="ch">Summation: <span style="color:#3b7dd8">NYSI</span> and <span style="color:#d9468f">NASI</span> <small>(running total: the direction is the signal)</small></h3><div class="fig" id="mo-sum"><svg></svg><div class="tip"></div></div></div>
+      <div><h3 class="ch">Price: <span style="color:#3b7dd8">S&amp;P 500</span> and <span style="color:#d9468f">Nasdaq 100</span> <small>(start of range = 100, for divergences)</small></h3><div class="fig" id="mo-px"><svg></svg><div class="tip"></div></div></div>
+    </div>
+    <div class="scroll" id="mo-tbl"></div>
+    <details class="how"><summary>How to read this</summary><ul>
+      <li><b>What it is:</b> the McClellan oscillator is the 19-day minus the 39-day exponential average of daily net advances (advancers minus decliners, divided by advancers plus decliners, times 1,000). NYMO uses NYSE-listed stocks, NAMO Nasdaq-listed. Ours is computed from the site's universe (US stocks over $1B trading $20M+ a day), so readings run close to, but not exactly on, the official $NYMO / $NAMO.</li>
+      <li><b>Zero line:</b> above zero, more stocks are rising than the recent average: buyers in control. A cross above zero after a washout is an early positive sign; a cross below zero after a rally an early warning.</li>
+      <li><b>-60 and lower: oversold.</b> -80 and lower: extreme fear, a capitulation low is near. -100 or lower is rare (once or twice a year). The best long entries come as the oscillator turns back up from these levels, not while it is still falling.</li>
+      <li><b>+60 and higher: overbought.</b> Rallies tend to pause. After a sell-off, the first rally into overbought is often one to sell ("sell the first rally"), unless the summation index has turned up.</li>
+      <li><b>Divergence:</b> price retests or undercuts its low while the oscillator makes a higher low (positive divergence: a strong buy signal); price makes a new high while the oscillator makes a lower high (negative divergence: the rally is narrowing).</li>
+      <li><b>Summation index (NYSI / NASI):</b> the running total of the oscillator. Rising = breadth trend up (favour longs), falling = breadth trend down (favour shorts). It turns slowly, so it sets the direction for the next few weeks; the oscillator times entries inside it. Its level depends on where the running total starts, so read its direction, not its number.</li>
+      <li><b>NYMO vs NAMO:</b> when NAMO is much weaker than NYMO, growth and tech are lagging the broad market; when NAMO leads, risk appetite is strong.</li>
+    </ul></details>
+  </div>
+</div>
 <div class="sub" id="h-30">
   <div class="wrap panel">
     <div class="phead"><div><h2 id="bt-title" class="big">Breadth table</h2>

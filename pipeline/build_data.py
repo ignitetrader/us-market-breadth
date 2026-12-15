@@ -96,6 +96,17 @@ def load_universe_nasdaq(min_cap: float) -> pd.DataFrame:
         "industry": df["industry"].replace("", "Other").fillna("Other").astype(str),
         "cap": df["cap"].astype(float),
     }).drop_duplicates("ticker")
+    # exchange: one more request for Nasdaq-listed tickers (for NAMO); the rest are NYSE / NYSE American (for NYMO)
+    try:
+        jq = requests.get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true&exchange=nasdaq",
+                          headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json",
+                                   "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}, timeout=60).json()
+        nq = {str(r["symbol"]).strip().replace("/", ".") for r in jq["data"]["rows"]}
+        if len(nq) > 1000:
+            uni["exch"] = np.where(uni["ticker"].isin(nq), "Q", "N")
+            print(f"[universe] exchange split: {int((uni['exch'] == 'Q').sum())} Nasdaq, {int((uni['exch'] == 'N').sum())} NYSE")
+    except Exception as e:  # noqa: BLE001
+        print(f"[universe] exchange split unavailable: {e!r}"[:200])
     print(f"[universe] {len(uni)} US stocks >= ${min_cap / 1e9:.1f}B market cap (plus recent IPOs) from Nasdaq screener")
     return fix_sectors(uni.reset_index(drop=True))
 
@@ -384,6 +395,7 @@ def make_demo_prices(n_stocks: int = 600, n_days: int = 780, seed: int = 7):
         rows.append({"ticker": t, "name": f"{t.title()} Demo Corp", "sector": s, "industry": ind,
                      "cap": float(np.exp(rng.normal(np.log(12e9), 1.4)))})
     uni = pd.DataFrame(rows)
+    uni["exch"] = np.where(np.arange(len(uni)) % 2 == 0, "N", "Q")
 
     dates = pd.bdate_range(end=pd.Timestamp.today().normalize(), periods=n_days)
     # market factor with regime changes
@@ -708,6 +720,18 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     ad_line = (adv - dec).cumsum()
     rana = 1000 * (adv - dec) / (adv + dec).replace(0, np.nan)
     mcc = rana.ewm(span=19, adjust=False).mean() - rana.ewm(span=39, adjust=False).mean()
+    # NYMO / NAMO: the same ratio-adjusted McClellan oscillator for NYSE-listed and Nasdaq-listed stocks of our
+    # universe, plus their summation indexes (running total of the oscillator: the intermediate trend)
+    exo = {}
+    ex = uni.drop_duplicates("ticker").set_index("ticker")["exch"] if "exch" in uni.columns else None
+    if ex is not None:
+        for code, key in (("N", "ny"), ("Q", "na")):
+            cols = [c for c in close.columns if ex.get(c) == code]
+            if len(cols) >= 50:
+                a_, d_ = (chg[cols] > 0).sum(axis=1), (chg[cols] < 0).sum(axis=1)
+                r_ = 1000 * (a_ - d_) / (a_ + d_).replace(0, np.nan)
+                osc = r_.ewm(span=19, adjust=False).mean() - r_.ewm(span=39, adjust=False).mean()
+                exo[key + "mo"], exo[key + "si"] = osc, osc.cumsum()
 
     hist = pd.DataFrame({
         "score": score, "adv": adv, "dec": dec, "p20": p20, "p50": p50, "p200": p200,
@@ -715,7 +739,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
         "thUp": th_up, "thDn": th_dn, "adl": ad_line, "mcc": mcc, "up50": up50, "n": nval,
         "up4": up4, "dn4": dn4, "u25q": u25q, "d25q": d25q, "d50m": d50m, "u13": u13, "d13": d13, "t40": t40,
         "uo": u_open, "do": d_open, "uv": u_vol, "dv": d_vol, "u4a": u4a, "d4a": d4a,
-        "s1": st1, "s2": st2, "s3": st3, "s4": st4,
+        "s1": st1, "s2": st2, "s3": st3, "s4": st4, **exo,
         "u45": u45, "d45": d45, "u20w": u20w, "d20w": d20w, "a20": a20, "b20": b20, "a50": a50, "b50": b50,
     }).dropna(subset=["p200"]).tail(HISTORY_DAYS)
 
@@ -723,6 +747,9 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     for d, r in hist.iterrows():
         row = {"d": d.strftime("%Y-%m-%d")}
         for k, v in r.items():
+            if k in ("nymo", "namo", "nysi", "nasi"):
+                row[k] = None if pd.isna(v) else round(float(v), 1)
+                continue
             row[k] = round(float(v), 1) if k in ("score", "p20", "p50", "p200", "mcc", "t40") else int(v)
         row["thrust"] = row["thUp"] - row["thDn"]
         row["regime"] = regime_label(row["score"])

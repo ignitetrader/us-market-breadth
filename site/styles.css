@@ -747,3 +747,15 @@ tr.idx-sep td{font-size:12px;font-weight:600;color:var(--mute);text-transform:up
 .wf-tv{float:right;margin:0 0 6px 8px}
 .wf-tbox{border:1px solid var(--rule);border-radius:8px;padding:8px 10px;margin-top:8px}.wf-tbh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px}
 .wf-ptv{order:2;margin-left:auto;display:inline-flex;gap:4px}.wf-ptv .btn{padding:2px 8px;font-size:12px}
+
+/* NYMO / NAMO */
+.mo-head{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:4px 0 12px}
+.mo-osc2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.mo-g{border:1px solid var(--rule);border-radius:12px;padding:10px 14px;background:var(--panel)}
+.mo-g .mo-v{font-size:22px;font-weight:700}.mo-g .mo-sub{font-size:13px;color:var(--mute);margin-top:2px}
+.mo-scale{position:relative;height:12px;border-radius:6px;margin:10px 0 4px;background:linear-gradient(90deg,var(--up) 0 16.7%,light-dark(#7cc0a3,#24785a) 16.7% 23.3%,light-dark(#cfe9dd,#1d4a3b) 23.3% 30%,var(--mid) 30% 70%,light-dark(#f6cfd9,#5a2232) 70% 76.7%,light-dark(#ee8fa8,#8a2f48) 76.7% 83.3%,var(--dn) 83.3%)}
+.mo-pin{position:absolute;top:-4px;width:4px;height:20px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
+.mo-ticks{position:relative;height:14px;font-size:11px;color:var(--mute)}.mo-ticks span{position:absolute;transform:translateX(-50%)}
+.mo-g ul{margin:8px 0 0;padding-left:18px;font-size:13px}.mo-g li{margin:2px 0}
+#mo-tbl table{font-size:13px;margin-top:10px}#mo-tbl td.ob{color:var(--dn);font-weight:600}#mo-tbl td.os{color:var(--up);font-weight:600}
+@media(max-width:900px){.mo-head,.mo-osc2{grid-template-columns:minmax(0,1fr)}}

@@ -163,6 +163,76 @@ V.hist = () => {
     line($('#hc-a50'), [{name: 'Above 50 DMA', c: '#4fb3e8', f: rr => rr.map(r => r.a50 ?? null), w: 1.8}], {zero: true, refs: rr => { const L = rr.at(-1), t = (L.a50 ?? 0) + (L.b50 ?? 0); return t ? [0.8, 0.5, 0.2].map((f, i) => ({v: f * t, c: ['#e5508f', '#8b8fe8', '#4caf7a'][i]})) : []; }}),
     line($('#hc-pct'), [{name: '% above 50 DMA', c: '#2bb3a3', f: rr => rr.map(r => r.p50), w: 1.8}, {name: '% above 20 DMA', c: '#e5508f', f: rr => rr.map(r => r.p20), w: 1.5}], {fixed: [0, 100], refs: () => [80, 50, 20].map((x, i) => ({v: x, c: ['#e5508f', '#8b8fe8', '#4caf7a'][i]}))}),
   ];
+  // ---- NYMO / NAMO: breadth momentum now and for the next few weeks
+  const hasMo = L.nymo != null || L.namo != null;
+  $('#h-mo').hidden = !hasMo;
+  if (hasMo) {
+    draws.push(
+      line($('#mo-osc'), [{name: 'NYMO', c: '#3b7dd8', f: rr => rr.map(r => r.nymo ?? null), w: 1.8}, {name: 'NAMO', c: '#d9468f', f: rr => rr.map(r => r.namo ?? null), w: 1.5}],
+        {zero: true, refs: () => [{v: 80, c: '#c93424'}, {v: 60, c: '#ee8fa8'}, {v: -60, c: '#7cc0a3'}, {v: -80, c: '#0b7d55'}]}),
+      line($('#mo-sum'), [{name: 'NYSI', c: '#3b7dd8', f: rr => rr.map(r => r.nysi ?? null), w: 1.8}, {name: 'NASI', c: '#d9468f', f: rr => rr.map(r => r.nasi ?? null), w: 1.5}]),
+      line($('#mo-px'), [{name: 'S&P 500', c: '#3b7dd8', f: norm('spx'), w: 1.8}, {name: 'Nasdaq 100', c: '#d9468f', f: norm('ndx'), w: 1.5}]));
+    const n = rows.length, at = (k, back) => rows[n - 1 - back]?.[k];
+    const zone = v => v == null ? ['–', 'neu'] : v <= -100 ? ['Extreme oversold', 'good'] : v <= -80 ? ['Very oversold', 'good'] : v <= -60 ? ['Oversold', 'good']
+      : v >= 80 ? ['Very overbought', 'bad'] : v >= 60 ? ['Overbought', 'bad'] : v > 20 ? ['Positive', 'good'] : v < -20 ? ['Negative', 'bad'] : ['Neutral', 'neu'];
+    // divergence over the last 40 sessions: an earlier extreme vs the most recent swing (last 12 sessions)
+    const diverg = (mo, px) => {
+      const w = rows.slice(-40), k = w.length; if (k < 25) return null;
+      const early = w.slice(0, k - 8), late = w.slice(k - 12);
+      const lo = a => a.reduce((m, r) => r[mo] != null && r[mo] < (m?.[mo] ?? 1e9) ? r : m, null), hi = a => a.reduce((m, r) => r[mo] != null && r[mo] > (m?.[mo] ?? -1e9) ? r : m, null);
+      const e1 = lo(early), l1 = lo(late);
+      if (e1 && l1 && e1 !== l1 && e1[mo] <= -60 && l1[mo] > e1[mo] + 15 && e1[px] && l1[px] && l1[px] <= e1[px] * 1.01)
+        return {lv: 'good', t: `positive divergence: price back at or under its ${dShort(e1.d)} low while the oscillator holds a higher low (${fmt(l1[mo], 0)} vs ${fmt(e1[mo], 0)})`};
+      const e2 = hi(early), l2 = hi(late);
+      if (e2 && l2 && e2 !== l2 && e2[mo] >= 60 && l2[mo] < e2[mo] - 15 && e2[px] && l2[px] && l2[px] >= e2[px] * 0.99)
+        return {lv: 'bad', t: `negative divergence: price at or above its ${dShort(e2.d)} high while the oscillator makes a lower high (${fmt(l2[mo], 0)} vs ${fmt(e2[mo], 0)})`};
+      return null;
+    };
+    const read = (mo, si, px, name) => {
+      const v = at(mo, 0); if (v == null) return null;
+      const d3 = v - (at(mo, 3) ?? v), up = d3 > 0, s5 = (at(si, 0) ?? 0) - (at(si, 5) ?? 0), s5p = (at(si, 5) ?? 0) - (at(si, 10) ?? 0);
+      let cross = null;
+      for (let i = 0; i < 5; i++) { const a = at(mo, i), b = at(mo, i + 1); if (a != null && b != null && Math.sign(a) !== Math.sign(b)) { cross = {up: a > 0, ago: i}; break; } }
+      const z = zone(v), dv = diverg(mo, px), notes = [];
+      // now: the next few days
+      let now;
+      if (v <= -60) now = up ? ['Oversold and turning up: a bounce is under way', 'good'] : ['Oversold and still falling: wait for the turn up, do not short into it', 'neu'];
+      else if (v >= 60) now = up ? ['Overbought: rallies tend to pause here, do not chase', 'neu'] : ['Overbought and rolling over: a pullback is likely', 'bad'];
+      else if (v > 0) now = up ? ['Positive and rising: buyers in control', 'good'] : ['Positive but fading', 'neu'];
+      else now = up ? ['Negative but improving', 'neu'] : ['Negative and falling: sellers in control', 'bad'];
+      // next few weeks: the summation index direction, adjusted by the oscillator
+      const siUp = s5 > 0, turned = Math.sign(s5) !== Math.sign(s5p) && Math.abs(s5) >= 15 && Math.abs(s5p) >= 15;
+      let next;
+      if (siUp) next = turned ? ['Summation just turned up: breadth trend changing to up', 'good'] : v >= 80 ? ['Breadth trend up but stretched: expect a pause, buy the dip', 'good'] : ['Breadth trend up: favour longs', 'good'];
+      else next = turned ? ['Summation just turned down: breadth trend changing to down', 'bad'] : v >= 60 ? ['Breadth trend down, rally into overbought: sell the first rally', 'bad'] : v <= -80 ? ['Breadth trend down but washed out: shorts are late, wait for a bounce to short', 'neu'] : ['Breadth trend down: favour shorts, sell rallies', 'bad'];
+      if (cross) notes.push(`crossed ${cross.up ? 'above' : 'below'} zero ${cross.ago === 0 ? 'today' : `${cross.ago} session${cross.ago > 1 ? 's' : ''} ago`}`);
+      if (v <= -80) notes.push('capitulation zone: the best long entries come as it turns up');
+      if (dv) notes.push(dv.t);
+      notes.push(`summation ${siUp ? 'rising' : 'falling'} (${sgn(s5, 0)} over 5 sessions)`);
+      return {name, v, z, d3, now, next, dv, notes, siUp};
+    };
+    const R = [read('nymo', 'nysi', 'spx', 'NYMO'), read('namo', 'nasi', 'ndx', 'NAMO')].filter(Boolean);
+    const score = x => x[1] === 'good' ? 1 : x[1] === 'bad' ? -1 : 0;
+    const comb = k => { const t = R.reduce((a, r) => a + score(r[k]), 0); return t >= 1 ? ['Up', 'good'] : t <= -1 ? ['Down', 'bad'] : ['Mixed', 'neu']; };
+    const cNow = comb('now'), cNext = comb('next');
+    const gap = R.length === 2 ? R[1].v - R[0].v : null;
+    const gapTxt = gap == null ? '' : gap <= -25 ? ' Nasdaq breadth is lagging the NYSE: growth and tech are weaker.' : gap >= 25 ? ' Nasdaq breadth leads the NYSE: risk appetite is strong.' : '';
+    const pct = v => Math.max(0, Math.min(100, (v + 150) / 3));
+    $('#mo-call').innerHTML = `<div class="mo-head">
+        <div class="mm-card ${cNow[1]}"><span class="mm-k">Direction now <small>(next few days)</small></span><b>${cNow[0]}</b><p>${R.map(r => `${r.name}: ${esc(r.now[0])}.`).join(' ')}</p></div>
+        <div class="mm-card ${cNext[1]}"><span class="mm-k">Next few weeks <small>(summation trend)</small></span><b>${cNext[0]}</b><p>${R.map(r => `${r.name}: ${esc(r.next[0])}.`).join(' ')}${gapTxt}</p></div>
+      </div><div class="mo-osc2">${R.map(r => `<div class="mo-g"><span class="mm-k">${r.name} <small>${r.name === 'NYMO' ? 'NYSE-listed' : 'Nasdaq-listed'}</small></span>
+        <span class="mo-v">${sgn(r.v, 0)}</span> <b>${esc(r.z[0])}</b> <span class="${r.d3 >= 0 ? 'pos' : 'neg'}">${r.d3 >= 0 ? '▲' : '▼'} ${fmt(Math.abs(r.d3), 0)} in 3 sessions</span>
+        <div class="mo-scale"><i class="mo-pin" style="left:${pct(r.v)}%"></i></div><div class="mo-ticks">${[-100, -60, 0, 60, 100].map(t => `<span style="left:${pct(t)}%">${t > 0 ? '+' : ''}${t}</span>`).join('')}</div>
+        <ul>${r.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`).join('')}</div>`;
+    $('#mo-title').textContent = `NYMO & NAMO: ${cNow[0] === cNext[0] ? `${cNow[0].toLowerCase()} now and for the next few weeks` : `${cNow[0].toLowerCase()} now, ${cNext[0].toLowerCase()} for the next few weeks`}`;
+    const cl = v => v == null ? '' : v >= 60 ? 'ob' : v <= -60 ? 'os' : '';
+    $('#mo-tbl').innerHTML = `<table><thead><tr><th style="cursor:default">Date</th><th class="num" style="cursor:default">NYMO</th><th class="num" style="cursor:default">NAMO</th><th class="num" style="cursor:default">NYSI 5d</th><th class="num" style="cursor:default">NASI 5d</th><th class="num" style="cursor:default">S&amp;P 500</th><th class="num" style="cursor:default">Nasdaq 100</th></tr></thead><tbody>` +
+      rows.slice(-10).reverse().map((r, i) => { const j = n - 1 - i, p5 = rows[j - 5], p1 = rows[j - 1], ch = k => p1?.[k] && r[k] ? 100 * (r[k] / p1[k] - 1) : null, d5 = k => p5?.[k] != null && r[k] != null ? r[k] - p5[k] : null;
+        return `<tr><td>${esc(dShort(r.d))}</td><td class="num ${cl(r.nymo)}">${r.nymo == null ? '–' : sgn(r.nymo, 0)}</td><td class="num ${cl(r.namo)}">${r.namo == null ? '–' : sgn(r.namo, 0)}</td>` +
+          ['nysi', 'nasi'].map(k => { const x = d5(k); return `<td class="num ${x == null ? '' : x >= 0 ? 'pos' : 'neg'}">${x == null ? '–' : sgn(x, 0)}</td>`; }).join('') +
+          ['spx', 'ndx'].map(k => { const x = ch(k); return `<td class="num ${x == null ? '' : x >= 0 ? 'pos' : 'neg'}">${x == null ? '–' : sgn(x, 1) + '%'}</td>`; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+  }
   const setR = n => { rng = n; $$('#h-rng button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === n)); draws.forEach(f => f()); };
   $$('#h-rng button').forEach(b => b.onclick = () => setR(+b.dataset.n)); setR(378);
 

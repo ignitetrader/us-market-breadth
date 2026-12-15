@@ -195,7 +195,7 @@ window.BPTake = v => {
     sec.querySelector('.takewrap')?.remove(); sec.querySelector('.takebar')?.remove();
     const bar = document.createElement('div'); bar.className = 'takebar';
     bar.innerHTML = (t ? `<p class="take"><i class="lg ${t[0]}"></i><span><b>Takeaway:</b> ${hl(t)}</span></p>` : '<span></span>') + stamp(kind);
-    const wrap = sec.querySelector('.wrap'); if (!wrap) continue;
+    const wrap = (id === 'history' ? sec.querySelector('#h-30') ?? sec : sec).querySelector('.wrap'); if (!wrap) continue;   // history: the takeaway belongs to the breadth table, below NYMO / NAMO
     if (id === 'start') { sec.querySelector('.dk-exp .asof')?.remove(); sec.querySelector('#decide .dk-exp').insertAdjacentHTML('beforeend', stamp(kind)); continue; }
     const head = wrap.classList.contains('panel') ? wrap.querySelector(':scope > .phead, :scope > h2') : null;
     const sh = wrap.querySelector(':scope > .scr-head');
