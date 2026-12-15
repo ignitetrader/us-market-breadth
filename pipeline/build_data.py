@@ -732,6 +732,11 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
                 r_ = 1000 * (a_ - d_) / (a_ + d_).replace(0, np.nan)
                 osc = r_.ewm(span=19, adjust=False).mean() - r_.ewm(span=39, adjust=False).mean()
                 exo[key + "mo"], exo[key + "si"] = osc, osc.cumsum()
+                o = osc.dropna()
+                if len(o) > 10:
+                    print(f"[mcclellan] {key}mo last 6: {[round(float(x), 1) for x in o.iloc[-6:]]}; "
+                          f"{key}si 5d change {float(o.cumsum().iloc[-1] - o.cumsum().iloc[-6]):+.0f}, prior 5d {float(o.cumsum().iloc[-6] - o.cumsum().iloc[-11]):+.0f}; "
+                          f"40d min {float(o.iloc[-40:].min()):.0f} max {float(o.iloc[-40:].max()):.0f}")
 
     hist = pd.DataFrame({
         "score": score, "adv": adv, "dec": dec, "p20": p20, "p50": p50, "p200": p200,
