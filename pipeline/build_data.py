@@ -75,7 +75,7 @@ BAD_NAME = r"Warrant|Preferred|Depositary Shares? Representing|\bUnits?\b|\bRigh
 UNIVERSE_CACHE = Path(__file__).resolve().parent / ".cache" / "universe.csv"
 
 
-def _nasdaq_get(url: str, tries: int = 4) -> dict:
+def _nasdaq_get(url: str, tries: int = 3) -> dict:
     """GET a Nasdaq screener URL with retries: the API often times out for a minute or two."""
     import requests
     last = None
@@ -124,12 +124,36 @@ def load_universe_nasdaq(min_cap: float) -> pd.DataFrame:
     except Exception as e:  # noqa: BLE001
         print(f"[universe] exchange split unavailable: {e!r}"[:200])
     print(f"[universe] {len(uni)} US stocks >= ${min_cap / 1e9:.1f}B market cap (plus recent IPOs) from Nasdaq screener")
-    uni = fix_sectors(uni.reset_index(drop=True))
+    uni = tag_exchange(fix_sectors(uni.reset_index(drop=True)))
     try:
         UNIVERSE_CACHE.parent.mkdir(parents=True, exist_ok=True)
         uni.to_csv(UNIVERSE_CACHE, index=False)
     except Exception as exc:  # noqa: BLE001
         print(f"[universe] could not save the universe cache: {exc!r}")
+    return uni
+
+
+def nasdaq_listed() -> set:
+    """Nasdaq-listed tickers from Nasdaq Trader's symbol directory (a different host from the screener API)."""
+    import requests
+    txt = requests.get("https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt", timeout=60,
+                       headers={"User-Agent": "Mozilla/5.0"}).text
+    out = {ln.split("|")[0].strip().replace("/", ".") for ln in txt.splitlines()[1:] if "|" in ln and not ln.startswith("File Creation")}
+    if len(out) < 1000:
+        raise ValueError(f"only {len(out)} symbols")
+    return out
+
+
+def tag_exchange(uni: pd.DataFrame) -> pd.DataFrame:
+    """Add exch (Q = Nasdaq, N = NYSE / NYSE American) when it is missing, for NYMO / NAMO."""
+    if "exch" in uni.columns and uni["exch"].notna().sum() > 1000:
+        return uni
+    try:
+        nq = nasdaq_listed()
+        uni["exch"] = np.where(uni["ticker"].isin(nq), "Q", "N")
+        print(f"[universe] exchange split from Nasdaq Trader: {int((uni['exch'] == 'Q').sum())} Nasdaq, {int((uni['exch'] == 'N').sum())} NYSE")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[universe] exchange split unavailable: {exc!r}"[:200])
     return uni
 
 
@@ -141,7 +165,7 @@ def load_universe_cached() -> pd.DataFrame | None:
             age = (time.time() - UNIVERSE_CACHE.stat().st_mtime) / 86400
             if len(uni) > 1000:
                 print(f"[universe] using the cached Nasdaq universe ({len(uni)} stocks, {age:.1f} days old)")
-                return fix_sectors(uni)
+                return tag_exchange(fix_sectors(uni))
     except Exception as exc:  # noqa: BLE001
         print(f"[universe] universe cache unreadable: {exc!r}")
     try:
@@ -154,7 +178,7 @@ def load_universe_cached() -> pd.DataFrame | None:
             if sum(1 for x in st if x.get("ex")) > 1000:
                 uni["exch"] = [x.get("ex") or "N" for x in st]
             print(f"[universe] using the universe from the last site data ({len(uni)} stocks)")
-            return fix_sectors(uni)
+            return tag_exchange(fix_sectors(uni))
     except Exception as exc:  # noqa: BLE001
         print(f"[universe] last site data unusable: {exc!r}")
     return None
