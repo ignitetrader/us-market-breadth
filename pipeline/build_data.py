@@ -72,14 +72,32 @@ def watch_tickers() -> set[str]:
 BAD_NAME = r"Warrant|Preferred|Depositary Shares? Representing|\bUnits?\b|\bRights?\b|\bNotes? due\b|Debentures|Acquisition Corp"
 
 
+UNIVERSE_CACHE = Path(__file__).resolve().parent / ".cache" / "universe.csv"
+
+
+def _nasdaq_get(url: str, tries: int = 4) -> dict:
+    """GET a Nasdaq screener URL with retries: the API often times out for a minute or two."""
+    import requests
+    last = None
+    for i in range(tries):
+        try:
+            r = requests.get(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json",
+                                           "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}, timeout=90)
+            r.raise_for_status()
+            return r.json()
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            print(f"[universe] Nasdaq screener try {i + 1}/{tries} failed: {exc!r}"[:200])
+            if i < tries - 1:
+                time.sleep(15 * (i + 1))
+    raise last
+
+
 def load_universe_nasdaq(min_cap: float) -> pd.DataFrame:
     """All US-listed stocks (NYSE, Nasdaq, NYSE American) from Nasdaq's public screener.
     One request, no key; unofficial. Sector/industry use Nasdaq's classification."""
     import requests
-    js = requests.get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true",
-                      headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json",
-                               "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"},
-                      timeout=60).json()
+    js = _nasdaq_get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true")
     df = pd.DataFrame(js["data"]["rows"])
     df["cap"] = pd.to_numeric(df["marketCap"].astype(str).str.replace(",", ""), errors="coerce").fillna(0)
     df["px"] = pd.to_numeric(df["lastsale"].astype(str).str.replace("$", "").str.replace(",", ""), errors="coerce")
@@ -98,9 +116,7 @@ def load_universe_nasdaq(min_cap: float) -> pd.DataFrame:
     }).drop_duplicates("ticker")
     # exchange: one more request for Nasdaq-listed tickers (for NAMO); the rest are NYSE / NYSE American (for NYMO)
     try:
-        jq = requests.get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true&exchange=nasdaq",
-                          headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json",
-                                   "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}, timeout=60).json()
+        jq = _nasdaq_get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true&exchange=nasdaq", tries=2)
         nq = {str(r["symbol"]).strip().replace("/", ".") for r in jq["data"]["rows"]}
         if len(nq) > 1000:
             uni["exch"] = np.where(uni["ticker"].isin(nq), "Q", "N")
@@ -108,7 +124,40 @@ def load_universe_nasdaq(min_cap: float) -> pd.DataFrame:
     except Exception as e:  # noqa: BLE001
         print(f"[universe] exchange split unavailable: {e!r}"[:200])
     print(f"[universe] {len(uni)} US stocks >= ${min_cap / 1e9:.1f}B market cap (plus recent IPOs) from Nasdaq screener")
-    return fix_sectors(uni.reset_index(drop=True))
+    uni = fix_sectors(uni.reset_index(drop=True))
+    try:
+        UNIVERSE_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        uni.to_csv(UNIVERSE_CACHE, index=False)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[universe] could not save the universe cache: {exc!r}")
+    return uni
+
+
+def load_universe_cached() -> pd.DataFrame | None:
+    """Last good Nasdaq universe: the run cache first, then the committed site data."""
+    try:
+        if UNIVERSE_CACHE.exists():
+            uni = pd.read_csv(UNIVERSE_CACHE, keep_default_na=False, na_values=[""])
+            age = (time.time() - UNIVERSE_CACHE.stat().st_mtime) / 86400
+            if len(uni) > 1000:
+                print(f"[universe] using the cached Nasdaq universe ({len(uni)} stocks, {age:.1f} days old)")
+                return fix_sectors(uni)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[universe] universe cache unreadable: {exc!r}")
+    try:
+        prev = Path(__file__).resolve().parent.parent / "site" / "data" / "us.json"
+        st = json.loads(prev.read_text())["stocks"]
+        if len(st) > 1500 and sum(1 for x in st if x.get("cap")) > 1000:
+            uni = pd.DataFrame({"ticker": [x["t"] for x in st], "name": [x.get("n", x["t"]) for x in st],
+                                "sector": [x.get("sec") or "Other" for x in st], "industry": [x.get("ind") or "Other" for x in st],
+                                "cap": [float(x.get("cap") or 0) * 1e9 for x in st]})
+            if sum(1 for x in st if x.get("ex")) > 1000:
+                uni["exch"] = [x.get("ex") or "N" for x in st]
+            print(f"[universe] using the universe from the last site data ({len(uni)} stocks)")
+            return fix_sectors(uni)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[universe] last site data unusable: {exc!r}")
+    return None
 
 
 # ---- sectors: Nasdaq's sector field is far from the GICS sectors traders use (Visa and Walmart sit in
@@ -185,7 +234,11 @@ def load_universe(name: str, min_cap: float = 1e9) -> pd.DataFrame:
         try:
             return load_universe_nasdaq(min_cap)
         except Exception as exc:  # noqa: BLE001
-            print(f"[universe] Nasdaq screener failed ({exc}); falling back to S&P 1500")
+            print(f"[universe] Nasdaq screener failed ({exc})")
+            uni = load_universe_cached()
+            if uni is not None:
+                return uni
+            print("[universe] no cached universe; falling back to S&P 1500")
             name = "sp1500"
     return load_universe_wiki(name)
 
@@ -847,6 +900,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             "h52": bool(nobs[t] > WIN_52W * 0.9 and today_hi[t] > ph52[t]),
             "age": int(nobs[t]),
             "cap": round(float(m["cap"]) / 1e9, 2) if "cap" in m and pd.notna(m["cap"]) and m["cap"] > 0 else None,
+            **({"ex": m["exch"]} if "exch" in m and isinstance(m["exch"], str) else {}),
             "dv": round(float(dv20[t]) / 1e6, 1) if pd.notna(dv20[t]) else None,
             "dv10": round(float(dv10[t]) / 1e6, 1) if pd.notna(dv10[t]) else None,
             "a20": bool(a20s[t]),
