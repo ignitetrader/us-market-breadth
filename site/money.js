@@ -1,8 +1,6 @@
 {
-/* "Where the money is": one decision flow.
-   1. Money map: risk-on or risk-off, where money is flowing in and out, and where to hunt longs and shorts.
-   2. Sector rotation table: each sector placed in a quadrant (Leading, Improving, Weakening, Lagging).
-   3. Industry groups board: the 7 strongest groups (long side) next to the 7 weakest (short side), with their best names. */
+/* Step 1 of the Money flow page: risk-on or risk-off, the sector rotation map with this month's ranking (select a sector to narrow
+   the steps below, see hunt.js), and the full sector table in a fold-out: Leading, Improving, Weakening, Lagging. */
 const B = () => window.BP;
 const $ = s => document.querySelector(s);
 const OFF = ['Information Technology', 'Consumer Discretionary', 'Communication Services', 'Industrials', 'Financials', 'Materials', 'Energy'];
@@ -28,16 +26,9 @@ function sectorRows() {
   }).sort((p, q) => ['Leading', 'Improving', 'Weakening', 'Lagging'].indexOf(p.q) - ['Leading', 'Improving', 'Weakening', 'Lagging'].indexOf(q.q) || q.score - p.score);
 }
 
-function groupRows() {
-  const {D, S} = B(), G = (D.rotation?.groups ?? []).filter(g => g.n >= 4), byI = {};
-  for (const s of S) if (s.ind) (byI[s.ind] ??= []).push(s);
-  const st = g => { const a = byI[g.g] ?? []; return {...g, a, a50: a.length ? 100 * a.filter(s => s.a50).length / a.length : null, r20: med(a.map(s => s.r20))}; };
-  return {long: G.slice(0, 7).map(st), short: G.slice(-7).reverse().map(st), total: (D.rotation?.groups ?? []).length};
-}
-
 window.BPMoney = () => {
-  const {esc, fmt, sgn, pctCls, tv, saveFile} = B(); if (!$('#mm-map')) return;
-  const secs = sectorRows(), grp = groupRows();
+  const {esc, fmt, sgn, pctCls} = B(); if (!$('#mm-map')) return;
+  const secs = window.BPSectors = sectorRows();
   // ---- 1. money map
   const off = secs.filter(r => OFF.includes(r.k)), def = secs.filter(r => DEF.includes(r.k));
   const avg = a => a.length ? a.reduce((t, r) => t + r.y, 0) / a.length : 0, gap = avg(off) - avg(def);
@@ -59,27 +50,8 @@ window.BPMoney = () => {
   const by1M = [...secs].sort((a, b) => b.y - a.y), mb = Math.max(...secs.map(r => Math.abs(r.y)), 1);
   $('#mm-map').innerHTML = `<figure class="rm"><figcaption>Rotation map <small>right: ahead over 3 months · up: ahead this month</small></figcaption><svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Sector rotation map: ${secs.map(r => `${esc(r.k)} ${r.q}`).join(', ')}">` +
     quad.map(([q, x, y, tx, ty, a]) => `<rect x="${x}" y="${y}" width="${W / 2}" height="${Hh / 2}" fill="${QUAD[q].c}" opacity=".1"/><text class="rm-q" x="${tx}" y="${ty}" text-anchor="${a}" style="fill:${QUAD[q].c}">${q}</text>`).join('') +
-    `<path d="M${W / 2},0V${Hh}M0,${Hh / 2}H${W}" stroke="var(--rule)"/>` + pts.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.R.toFixed(1)}" fill="${QUAD[p.r.q].c}"><title>${esc(p.r.k)}: ${p.r.q}. 1 month ${sgn(p.r.y)} pts, 3 months ${sgn(p.r.x)} pts against the average stock</title></circle>`).join('') + lab + `</svg></figure>
-    <div class="db"><b class="db-t">This month <small>points against the average stock</small></b>${by1M.map(r => `<span>${esc(nmS(r.k))}</span><div aria-hidden="true"><i style="${r.y >= 0 ? 'left:50%' : 'right:50%'};width:${(48 * Math.abs(r.y) / mb).toFixed(1)}%;background:${r.y >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></div><em class="${pctCls(r.y)}">${sgn(r.y)}</em>`).join('')}</div>`;
-  // ---- 1b. best names in the sectors money is flowing into (longs) and out of (shorts)
-  const nb = $('#mm-names');
-  if (nb) {
-    const ord = {good: 0, short: 0, sw: 1, neu: 2, bad: 3};
-    const best = (r, sh) => r.a.filter(s => s.rs != null && (s.dv ?? 0) >= 20 && (sh ? !s.a50 && s.rs <= 30 : s.a50 && s.rs >= 70)).map(s => ({s, v: window.BPVerdict(s)}))
-      .filter(z => sh ? ['short', 'sw'].includes(z.v.lv) : z.v.lv !== 'bad')
-      .sort((a, b) => (ord[a.v.lv] ?? 2) - (ord[b.v.lv] ?? 2) || (sh ? a.s.rs - b.s.rs : b.s.rs - a.s.rs));
-    const nChip = ({s, v}) => `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · ${esc(s.ind ?? '')} · RS ${s.rs} · 1M ${sgn(s.r20)}% · ${esc(v.v)}: ${esc(v.why)}">${esc(s.t)}<span class="r">${s.rs}</span></a>`;
-    const card = (r, sh, i) => { const all = best(r, sh), p = all.slice(0, 8), ns = all.filter(z => z.v.lv === (sh ? 'short' : 'good')).length;
-      return `<li><div class="lsg-top"><span class="rk">${i + 1}</span><b>${esc(r.k)}</b><small class="${pctCls(r.y)}">${sgn(r.y)} pts</small><span class="lsg-m">${r.n} stocks · ${fmt(r.a50, 0)}% above 50-day · ${all.length} ${sh ? 'weak names (RS 30 or lower, below the 50-day)' : 'strong names (RS 70+, above the 50-day)'}${ns ? ` · <b class="${sh ? 'neg' : 'pos'}">${ns} ${sh ? 'short' : 'buy'} setup${ns > 1 ? 's' : ''}</b>` : ''}</span></div>` +
-        `<div class="chips">${p.length ? p.map(nChip).join('') : `<span class="note">No ${sh ? 'weak' : 'strong'} liquid name right now.</span>`}</div></li>`; };
-    nb.innerHTML = `<div class="ls">
-        <div><div class="ls-h good"><b>Flowing in: best longs</b><span>3 sectors gaining money</span><button class="btn" id="mm-tv-in" type="button">TradingView list ⬇</button></div><ol class="lsg">${inn.map((r, i) => card(r, false, i)).join('')}</ol></div>
-        <div><div class="ls-h bad"><b>Flowing out: best shorts</b><span>3 sectors losing money</span><button class="btn" id="mm-tv-out" type="button">TradingView list ⬇</button></div><ol class="lsg">${out.map((r, i) => card(r, true, i)).join('')}</ol></div>
-      </div><p class="note" style="margin:6px 0 14px">Liquid names only ($20M+ traded a day). Up to 8 per sector: buy setups (dark green) and short setups (purple) first, then by RS. Hover a chip for its group and verdict.</p>`;
-    const tvTxt = (list, sh) => list.map(r => { const p = best(r, sh).slice(0, 8); return p.length ? `###${r.k} ${sh ? 'shorts' : 'longs'},${p.map(z => z.s.t).join(',')}` : ''; }).filter(Boolean).join(',');
-    $('#mm-tv-in').onclick = e => saveFile(tvTxt(inn, false), 'Money flowing in', 'txt', e.currentTarget);
-    $('#mm-tv-out').onclick = e => saveFile(tvTxt(out, true), 'Money flowing out', 'txt', e.currentTarget);
-  }
+    `<path d="M${W / 2},0V${Hh}M0,${Hh / 2}H${W}" stroke="var(--rule)"/>` + pts.map(p => `<circle data-sec="${esc(p.r.k)}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.R.toFixed(1)}" fill="${QUAD[p.r.q].c}"><title>${esc(p.r.k)}: ${p.r.q}. 1 month ${sgn(p.r.y)} pts, 3 months ${sgn(p.r.x)} pts against the average stock</title></circle>`).join('') + lab + `</svg></figure>
+    <div class="db"><b class="db-t">This month <small>points against the average stock</small></b>${by1M.map(r => `<button type="button" data-sec="${esc(r.k)}" aria-pressed="false" title="${esc(r.k)}: ${QUAD[r.q].why}"><i class="dot" style="background:${QUAD[r.q].c}"></i><span>${esc(nmS(r.k))}</span><span class="db-b" aria-hidden="true"><i style="${r.y >= 0 ? 'left:50%' : 'right:50%'};width:${(48 * Math.abs(r.y) / mb).toFixed(1)}%;background:${r.y >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></span><em class="${pctCls(r.y)}">${sgn(r.y)}</em></button>`).join('')}</div>`;
   window.BPMoneySum = {inn, out, risk: risk[0], lv: risk[1], lead: secs.filter(r => r.q === 'Leading').map(r => r.k), imp: secs.filter(r => r.q === 'Improving').map(r => r.k), lag: secs.filter(r => r.q === 'Lagging').map(r => r.k)};
   $('#sec-title').textContent = `${risk[0]}: money is moving into ${inn.slice(0, 2).map(r => r.k).join(' and ')}, out of ${out.slice(0, 2).map(r => r.k).join(' and ')}`;
 
@@ -89,18 +61,5 @@ window.BPMoney = () => {
     secs.map(r => `<tr><td><b>${esc(r.k)}</b> <small class="note">${r.n}</small></td><td><span class="mm-q ${QUAD[r.q].cls}" title="${esc(QUAD[r.q].why)}">${r.q}</span></td><td class="num">${bar(r.a50)}</td>` +
       `<td class="num"><span style="color:#4f7cf7">${fmt(r.s2, 0)}%</span> / <span style="color:#e23a93">${fmt(r.s4, 0)}%</span></td><td class="num"><span class="${pctCls(r.y)}">${sgn(r.y)} pts</span></td><td class="num"><span class="${pctCls(r.x)}">${sgn(r.x)} pts</span></td><td><small>${QUAD[r.q].act}</small></td></tr>`).join('') + '</tbody></table>';
 
-  // ---- 3. long / short group board
-  const sChip = (s, short) => `<a class="chip ${window.BPvCls(s)}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · ${esc(window.BPVerdict?.(s)?.v ?? '')}">${esc(s.t)}<span class="r">${s.rs ?? '–'}</span></a>`;
-  const pick = (g, short) => g.a.filter(s => s.rs != null && (short ? !s.a50 : s.a50)).sort((a, b) => short ? a.rs - b.rs : b.rs - a.rs).slice(0, 5);
-  const mv = g => g.prev == null ? '<small class="note">new</small>' : g.prev === g.rank ? '<small class="note">=</small>' : `<small class="${g.prev > g.rank ? 'pos' : 'neg'}">${g.prev > g.rank ? '▲' : '▼'} ${Math.abs(g.prev - g.rank)}</small>`;
-  const card = (g, short) => { const p = pick(g, short);
-    return `<li><div class="lsg-top"><span class="rk">${g.rank}</span><b>${esc(g.g)}</b>${mv(g)}<span class="lsg-m">${g.n} stocks · ${fmt(g.a50, 0)}% above 50-day · 1M <span class="${pctCls(g.r20)}">${sgn(g.r20)}%</span>${!short && g.weeks > 1 ? ` · ${g.weeks} wks on top` : ''}</span><span class="lsg-sc" title="Group score (0–100)"><i style="width:${g.score}%;background:${short ? 'var(--dn)' : 'var(--up)'}"></i></span></div>` +
-      `<div class="chips">${p.length ? p.map(s => sChip(s, short)).join('') : `<span class="note">No stock ${short ? 'below' : 'above'} its 50-day.</span>`}</div></li>`; };
-  $('#ls-long').innerHTML = grp.long.map(g => card(g, false)).join('') || '<li class="empty">No group data.</li>';
-  $('#ls-short').innerHTML = grp.short.map(g => card(g, true)).join('') || '<li class="empty">No group data.</li>';
-  $('#ls-title').textContent = grp.long.length ? `Long ${grp.long[0].g}, short ${grp.short[0]?.g ?? '–'}: the strongest and weakest of ${grp.total} groups` : 'Strongest and weakest groups';
-  const tvTxt = (list, short) => list.map(g => { const p = pick(g, short); return p.length ? `###${g.g.replace(/,/g, ' ')},${p.map(s => s.t).join(',')}` : ''; }).filter(Boolean).join(',');
-  $('#ls-tv-long').onclick = e => saveFile(tvTxt(grp.long, false), 'Long groups', 'txt', e.currentTarget);
-  $('#ls-tv-short').onclick = e => saveFile(tvTxt(grp.short, true), 'Short groups', 'txt', e.currentTarget);
 };
 }

@@ -412,7 +412,7 @@ function leaders() {
       names: st.filter(s => s.h3m).map(s => s.t)};
   }).sort((x, y) => (y[sortK] ?? -1e9) - (x[sortK] ?? -1e9) || y.p1 - x.p1);
   const top = [...leadRows].sort((x, y) => y.p3 - x.p3)[0];
-  $('#lead-title').textContent = top && top.p3 > 0 ? `Explore all groups · ${top.k} leads: ${top.h3} of its ${top.n} stocks hit a 3-month high today` : 'Explore all groups · few are making new highs today';
+  $('#lead-title').textContent = top && top.p3 > 0 ? `Every group, by new highs` : 'Every group: few are making new highs today';
   let rows = leadRows;
   const hit = find ? leadRows.findIndex(r => r.a.some(s => s.t === find)) : -1;
   const lim = groupsAll || find ? rows.length : 20;
@@ -444,7 +444,6 @@ function etfs() {
   $('#etf-title').textContent = best ? `${best.sym} (${best.name}) leads ${what} ${per === 'rs' ? 'on RS rating' : `over ${PER[per]}, ${sgn(best[per])}%`}; ${beat} of ${E.length - 1} funds beat SPY over 3 months` : 'Industry group ETFs';
   const dots = e => `<span class="tdots" title="Above 20d / 50d / 200d">${[e.a20, e.a50, e.a200].map(b => `<i style="background:${b == null ? 'var(--g0)' : b ? 'var(--up)' : 'var(--dn)'}"></i>`).join('')}</span>`;
   const pc = v => v == null ? '–' : `<span class="${pctCls(v)}">${sgn(v)}%</span>`;
-  etfMap();
   $('#etf-minrs-l').hidden = $('#etf-find-l').hidden = $('#etf-open-l').hidden = $('#etf-legend').hidden = etfView !== 'hold';
   if (etfView === 'hold') return etfHoldings(E, per);
   if (etfView === 'rank') {
@@ -481,33 +480,6 @@ function etfs() {
 // chip colour = today's verdict (green buy setup, purple short setup, pink short watch, grey none); grey until the verdict is ready
 const vCls = s => { const v = window.BP && window.BPVerdict ? window.BPVerdict(s) : null; return !v ? '' : v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''; };
 window.BPvCls = vCls;
-function etfMap() {
-  const box = $('#etf-map'); if (!box) return;
-  const T = D.etfThemes, HF = D.etfHold?.funds ?? {};
-  if (!T?.groups?.length) { box.innerHTML = ''; return; }
-  const byT = new Map(S.map(s => [s.t, s])), n = T.total ?? T.groups.length, look = T.look ?? 5;
-  const g = T.groups.filter(x => x.path?.length).map(x => ({...x, rank: x.path.at(-1), prev: x.path.length > look ? x.path.at(-1 - look) : null}));
-  const score = x => Math.round(100 * (n - x.rank) / Math.max(1, n - 1));
-  const pick = (x, sh) => (HF[x.sym] ?? []).map(([t]) => byT.get(t)).filter(s => s && s.rs != null && (sh ? !s.a50 : s.a50))
-    .sort((p, q) => sh ? p.rs - q.rs : q.rs - p.rs).slice(0, 5);
-  // only funds that give you stocks to trade: US holdings tracked and at least 2 candidates on that side
-  const usable = (x, sh) => x.a50?.[1] != null && pick(x, sh).length >= 2;
-  const long = [...g].sort((a, b) => a.rank - b.rank).filter(x => usable(x, false)).slice(0, 7);
-  const short = [...g].sort((a, b) => b.rank - a.rank).filter(x => usable(x, true) && !long.includes(x)).slice(0, 7);
-  const chip = (s, sh) => `<a class="chip ${vCls(s)}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs} · 1M ${sgn(s.r20)}%">${esc(s.t)}<span class="r">${s.rs}</span></a>`;
-  const mv = x => x.prev == null ? '' : x.prev === x.rank ? '<small class="note">=</small>' : `<small class="${x.prev > x.rank ? 'pos' : 'neg'}">${x.prev > x.rank ? '▲' : '▼'} ${Math.abs(x.prev - x.rank)}</small>`;
-  const card = (x, sh) => { const p = pick(x, sh);
-    return `<li><div class="lsg-top"><span class="rk">${x.rank}</span><b><a href="${tv(x.sym)}" target="_blank" rel="noopener">${esc(x.sym)}</a> <span class="note" style="font-weight:400">${esc(x.name)}</span></b>${mv(x)}<span class="lsg-m">${x.a50?.[1] == null ? 'holdings mostly outside the US (ranked on the fund price)' : `${x.n} US holdings · ${fmt(x.a50[1], 0)}% above 50-day`} · 1M <span class="${pctCls(x.r20?.[1])}">${sgn(x.r20?.[1])}%</span>${x.rs?.[1] == null ? '' : ` · median RS ${fmt(x.rs[1], 0)}`}</span><span class="lsg-sc" title="Rank among ${n} theme funds"><i style="width:${score(x)}%;background:${sh ? 'var(--dn)' : 'var(--up)'}"></i></span></div>` +
-      `<div class="chips">${p.length ? p.map(s => chip(s, sh)).join('') : `<span class="note">No holding ${sh ? 'below' : 'above'} its 50-day.</span>`}</div></li>`; };
-  box.innerHTML = `<div class="ls">
-      <div><div class="ls-h good"><b>Long side</b><span>${long.length} strongest theme funds with stocks to buy</span><button class="btn" id="etf-tv-long" type="button">TradingView list ⬇</button></div><ol class="lsg">${long.map(x => card(x, false)).join('')}</ol></div>
-      <div><div class="ls-h bad"><b>Short side</b><span>${short.length} weakest theme funds with stocks to short</span><button class="btn" id="etf-tv-short" type="button">TradingView list ⬇</button></div><ol class="lsg">${short.map(x => card(x, true)).join('')}</ol></div>
-    </div><p class="note" style="margin:6px 0 14px">Funds ranked 1–${n} on their holdings' breadth and RS; ▲▼ = rank change over ${look} sessions. Funds without at least 2 US stocks to trade on that side (for example ones holding mostly foreign miners) are skipped. Chips: the fund's strongest holdings above the 50-day (long) or weakest below it (short); the number is the RS rating.</p>`;
-  const tvTxt = (list, sh) => list.map(x => { const p = pick(x, sh); return p.length ? `###${x.sym} ${x.name.replace(/[,&]/g, ' ')},${p.map(s => s.t).join(',')}` : ''; }).filter(Boolean).join(',');
-  $('#etf-tv-long').onclick = e => saveFile(tvTxt(long, false), 'Long theme funds', 'txt', e.currentTarget);
-  $('#etf-tv-short').onclick = e => saveFile(tvTxt(short, true), 'Short theme funds', 'txt', e.currentTarget);
-}
-
 let etfHoldRows = [];
 function etfHoldings(E, per) {
   const HF = D.etfHold?.funds ?? {}, src = D.etfHold?.src ?? {}, minRs = +$('#etf-minrs').value, openAll = $('#etf-open').checked;
@@ -740,16 +712,18 @@ load().then(data => {
   restore(); bind(); hero(); buildCharts(); setRange([63, 126, 260].includes(range) ? range : 126);
   buildStatus(); attachEarnings(); signals(); indexes(); idxExtras(); events(); news(); sectors(); etfs(); breadthToday(); leaders(); momentum(); nearHighs(); rsList(); sessionLog(); sizer();
   window.BP = {saveFile, D, S, H, $, $$, esc, fmt, sgn, pctCls, tv, chip, fresh, rsBadge, med, spark, dShort, dLong, parseD, regColor, REG, niceStep, csv, toast, daysTo, todayStr, X, table, sig: () => SIG, upcoming, dWk, whenTxt, impTag, tradingDaysAhead, isHoliday, store};
-  etfMap(); events();   // redraw verdict-coloured chips now that the verdict can run
+  events();   // redraw verdict-coloured chips now that the verdict can run
   const views = {main: '#v-main'}, built = {main: true};   // one page: rotation and history live in the main page
   let curView = 'main';
   const secsOf = v => [...$(views[v]).children].filter(e => e.tagName === 'SECTION' && !e.classList.contains('gone'));
+  // one menu entry can stand for several tabs
+  const navOf = id => document.getElementById(id)?.dataset.nav ?? id;
   const showSection = (v, id, scrollTo) => {
     const secs = secsOf(v);
     if (id !== 'all' && !secs.some(x => x.id === id)) id = secs[0].id;
     secs.forEach(x => x.classList.toggle('off', id !== 'all' && x.id !== id));
-    $$(`.side nav[data-for="${v}"] a`).forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + id));
-    const links = $$(`.side nav[data-for="${v}"] a:not(.all)`).filter(a => !a.dataset.goto), act = links.find(a => a.getAttribute('href') === '#' + id);
+    $$(`.side nav[data-for="${v}"] a`).forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + navOf(id)));
+    const links = $$(`.side nav[data-for="${v}"] a:not(.all)`).filter(a => !a.dataset.goto), act = links.find(a => a.getAttribute('href') === '#' + navOf(id));
     if (act) $('#side').scrollLeft = act.offsetLeft - 40;
     const i = links.indexOf(act), pv = links[i - 1], nx = links[i + 1];
     $('#secnav').innerHTML = id === 'all' || !act ? '' : `${pv ? `<a class="btn" href="${pv.getAttribute('href')}">&larr; ${esc(pv.textContent)}</a>` : '<span></span>'}${nx ? `<a class="btn" href="${nx.getAttribute('href')}">${esc(nx.textContent)} &rarr;</a>` : ''}`;
@@ -779,7 +753,7 @@ load().then(data => {
     return true;
   };
   for (const v of ['rot', 'hist']) { try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } }
-  try { window.BPClean?.(); window.BPJournal?.(); window.BPEdu?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPGrades?.(); shortList(); window.BPMoney?.(); window.BPThemes?.(); window.BPAI?.(); window.BPDecide?.(); window.BPChaseStrip?.(); window.BPPullbacks?.(); window.BPFlow?.(); window.BPHeavy?.(); window.BPTidy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
+  try { window.BPClean?.(); window.BPJournal?.(); window.BPEdu?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPGrades?.(); shortList(); window.BPMoney?.(); window.BPThemes?.(); window.BPHunt?.(); window.BPAI?.(); window.BPDecide?.(); window.BPChaseStrip?.(); window.BPPullbacks?.(); window.BPFlow?.(); window.BPHeavy?.(); window.BPTidy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
   ['#sz-acct', '#sz-risk', '#sz-cap'].forEach(q => $(q).addEventListener('change', () => { try { window.BPIdeas?.(); window.BPFlow?.(); } catch (e) { console.error(e); } }));
   BP.setView = setView; BP.goTo = goTo;
   $$('#viewsw button').forEach(b => b.onclick = () => setView(b.dataset.view));
@@ -789,6 +763,7 @@ load().then(data => {
   });
   const fitHeader = () => document.documentElement.style.setProperty('--hh', $('.top').offsetHeight + 'px');
   new ResizeObserver(fitHeader).observe($('.top')); fitHeader();
+  addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h) goTo(h); });
   const h0 = location.hash.slice(1);
   if (!(h0 && goTo(h0) !== false)) setView(store.get('view', 'main'));
 }).catch(err => {

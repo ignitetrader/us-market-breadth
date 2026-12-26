@@ -50,10 +50,10 @@ const HERO = {
       viz: meters([['Above 20-day', p20, COLR[p20 >= 60 ? 'good' : p20 < 40 ? 'bad' : 'neu'], fmt(p20, 0) + '%'], ['Above 50-day', p50, COLR[p50 >= 60 ? 'good' : p50 < 40 ? 'bad' : 'neu'], fmt(p50, 0) + '%']]) + (tot ? split(st) : '')};
   },
   sectors() {
-    const M = window.BPMoneySum; if (!M?.inn) return null; const {sgn} = B();
+    const M = window.BPMoneySum; if (!M?.inn) return null;
     const say = {'Risk-on': 'Growth sectors are beating defensive ones this month.', 'Risk-off': 'Money is hiding in defensive sectors this month.', Mixed: 'No clear lead for growth or defence this month.'}[M.risk];
-    const col = (t, a, c) => `<div><span class="dk-lbl">${t}</span>${a.map(r => `<p><span>${esc(r.k)}</span><b class="${c}">${sgn(r.y)}</b></p>`).join('')}</div>`;
-    return {lv: M.lv, k: 'Risk appetite', big: M.risk, sub: say, viz: `<div class="io">${col('Money in', M.inn, 'pos')}${col('Money out', M.out, 'neg')}</div><small class="hx-note">1-month points against the average stock</small>`};
+    const row = (p, l, c) => p ? `<div class="pth ${c}"><span class="dk-lbl">${l}</span><ol>${p.map((x, i) => x ? `<li><small>${['Sector', 'Group', 'Name'][i]}</small><b>${esc(x)}</b></li>` : '').join('')}</ol></div>` : '';
+    return {lv: M.lv, k: 'Risk appetite', big: M.risk, sub: say, viz: row(window.BPPath?.long, 'Money in', 'up') + row(window.BPPath?.short, 'Money out', 'dn')};
   },
   themes() {
     const T = window.BPThemesNow; if (!T?.L1) return null; const b = T.best;

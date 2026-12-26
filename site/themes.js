@@ -73,12 +73,6 @@ function analyse(src = 'grp') {
   return {T, N, L, Q, rows, rise, fall, lead, src};
 }
 
-const picks = (r, short) => {
-  const ord = {good: 0, short: 0, sw: 1, neu: 2, bad: 3};
-  return r.a.filter(s => s.rs != null && (short ? !s.a50 : s.a50)).map(s => ({s, v: window.BPVerdict(s)}))
-    .sort((a, b) => (ord[a.v.lv] ?? 2) - (ord[b.v.lv] ?? 2) || (short ? a.s.rs - b.s.rs : b.s.rs - a.s.rs)).slice(0, 6);
-};
-
 // leaders = top 3 today; risers = from the middle, climbing fast with their stocks confirming; slip = a top group falling away
 function pickLR({rows, rise, fall, Q}) {
   const leaders = rows.filter(r => r.ago != null).sort((a, b) => a.now - b.now).slice(0, 3);
@@ -92,7 +86,7 @@ window.BPThemes = () => {
   const box = $('#th-body'); if (!box) return;
   const {esc, fmt, sgn, pctCls, tv, saveFile, sig, store} = B(), G = sig(), side = G?.side ?? 'both';
   const AG = analyse('grp'), AE = analyse('etf');
-  if (AG) window.BPThemesSum = {rise: AG.rise, fall: AG.fall, lead: AG.lead, N: AG.N, Q: AG.Q, ...pickLR(AG)};
+  if (AG) window.BPThemesSum = {rows: AG.rows, rise: AG.rise, fall: AG.fall, lead: AG.lead, N: AG.N, Q: AG.Q, ...pickLR(AG)};
   if (AE) window.BPThemesEtf = {rise: AE.rise, fall: AE.fall, lead: AE.lead, N: AE.N, Q: AE.Q};
   let srcK = store.get('th.src', 'grp'); if (srcK === 'etf' && !AE) srcK = 'grp';
   const segEl = $('#th-src');
@@ -104,13 +98,12 @@ window.BPThemes = () => {
   if (!A) { box.innerHTML = '<p class="empty">Theme history is not in the data file yet. It appears after the next data run.</p>'; return; }
   const {N, L, Q, rows, rise, fall, lead, T} = A, isE = srcK === 'etf', U = isE ? 'ETFs' : 'groups', U1 = isE ? 'ETF' : 'group';
   const pill = (txt, lv, why) => `<span class="th-pill ${lv}" title="${esc(why)}">${esc(txt)}</span>`;
-  const chip = ({s, v}) => `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs} · ${esc(v.v)}: ${esc(v.why)}">${esc(s.t)}<span class="r">${s.rs}</span></a>`;
   const TR = {Improving: 'good', 'Turning up': 'good', 'Holding gains': 'good', Steady: 'neu', Basing: 'neu', Mixed: 'neu', 'Rolling over': 'bad', 'Turning down': 'bad', Weakening: 'bad'};
   const nm = r => isE ? `${r.sym} (${r.name})` : r.g;
   const pp = v => v == null ? null : Math.round(v);
   const chg = v => v == null ? '' : pp(v) === 0 ? ' <small class="note">+0</small>' : ` <small class="${v > 0 ? 'pos' : 'neg'}">${v > 0 ? '+' : ''}${pp(v)}</small>`;
   const chgTxt = (v, what) => v == null ? '' : pp(v) === 0 ? ' (no change)' : ` (${v > 0 ? 'up' : 'down'} ${Math.abs(pp(v))} point${Math.abs(pp(v)) === 1 ? '' : 's'})`;
-  const steam = r => r.side === 'up' ? r.steam : r.hold;   // risers: steam check on the climb; leaders: did it hold its best rank
+  const steam = r => r.side ? r.steam : r.hold;   // risers: steam check on the climb; leaders: did it hold its best rank
   const stLv = t => ['Accelerating', 'Holding'].includes(t) ? 'good' : ['Faded', 'Slipping'].includes(t) ? 'bad' : 'neu';
 
   // leaders: the top 3 today; risers: groups from the middle that climbed fast and whose stocks confirm it
@@ -122,32 +115,22 @@ window.BPThemes = () => {
   const para2 = best ? `<p>${sent(best, false)} The steam check shows <b>${esc(best.steam)}</b>${loose ? ', but the stocks inside it do not confirm the climb yet' : ''}.${risers.length > 1 ? ` Also rising from the middle: ${risers.filter(r => r !== best).map(r => `${esc(nm(r))} (${r.ago} → ${r.now})`).join(', ')}.` : ''}</p>`
     : `<p>No ${U1} has climbed ${Math.max(4, Math.round(N * 0.08))}+ places out of the middle of the ranking in the last ${L} sessions. That usually means leadership is stable: stick with the leaders or wait.</p>`;
 
-  const row = (r, lead) => `<tr${lead ? '' : ' class="up"'}><td><b>${isE ? `<a href="${tv(r.sym)}" target="_blank" rel="noopener">${esc(r.sym)}</a> <small class="note">${esc(r.name)}</small>` : esc(r.g)}</b>${lead ? '' : ' <span class="th-new">rising</span>'}</td>` +
+  // fallers: the slipping leader, then confirmed falls, then the weakest that are still sinking
+  const dnOK = r => ['Weakening', 'Turning down', 'Rolling over'].includes(r.trend);
+  const fallers = [...new Set([slip, ...fall.filter(r => r.verdict !== 'Mixed'), ...rows.filter(r => r.ago != null && r.now > N - Q && dnOK(r)).sort((a, b) => b.now - a.now)].filter(Boolean))].slice(0, 3);
+  const row = (r, lead, fell) => `<tr${lead ? '' : ` class="${fell ? 'dn' : 'up'}"`}><td><b>${isE ? `<a href="${tv(r.sym)}" target="_blank" rel="noopener">${esc(r.sym)}</a> <small class="note">${esc(r.name)}</small>` : esc(r.g)}</b>${lead ? '' : ` <span class="th-new${fell ? ' dn' : ''}">${fell ? 'falling' : 'rising'}</span>`}</td>` +
     `<td>${pill(r.trend, TR[r.trend], 'two-leg read of the rank: 10 to 5 sessions ago, then 5 sessions ago to now')}</td>` +
     `<td class="num">${r.r10 == null ? '–' : `<span class="${r.d1 > 0 ? 'pos' : r.d1 < 0 ? 'neg' : ''}">${r.r10} → ${r.ago}</span>`}</td>` +
     `<td class="num"><span class="${r.d > 0 ? 'pos' : r.d < 0 ? 'neg' : ''}">${r.ago} → ${r.now}</span></td>` +
     `<td class="num">${fmt(r.a50?.[1], 0)}%${chg(r.da50)}</td><td class="num">${fmt(r.n26?.[1], 0)}%${chg(r.dn26)}</td><td class="num">${fmt(r.rs?.[1], 0)}</td>` +
-    `<td>${pill(steam(r), stLv(steam(r)), r.side === 'up' ? (STEAM.up[r.steam]?.[1] ?? '') : r.hold === 'Holding' ? "today's rank is within a few places of its best this week" : "today's rank has slipped from its best this week")}</td></tr>`;
+    `<td>${pill(steam(r), r.side === 'dn' ? STEAM.dn[r.steam]?.[0] ?? 'neu' : stLv(steam(r)), r.side ? (STEAM[r.side][r.steam]?.[1] ?? '') : r.hold === 'Holding' ? "today's rank is within a few places of its best this week" : "today's rank has slipped from its best this week")}</td></tr>`;
   const table = `<table class="th-t th-strong"><thead><tr><th style="cursor:default">${isE ? 'Fund' : 'Group'}</th><th style="cursor:default" title="read from both rank legs">Verdict<br><small>both legs</small></th><th class="num" style="cursor:default">Rank of ${N},<br>${2 * L} → ${L} sessions ago</th><th class="num" style="cursor:default">Rank of ${N},<br>${L} sessions ago → now</th><th class="num" style="cursor:default">Above 50-DMA<br>(pts)</th><th class="num" style="cursor:default">Near 26W high<br>(pts)</th><th class="num" style="cursor:default">Median RS</th><th style="cursor:default">Steam check</th></tr></thead><tbody>` +
-    leaders.map(r => row(r, true)).join('') + risers.map(r => row(r, false)).join('') + '</tbody></table>';
+    leaders.map(r => row(r, true)).join('') + risers.map(r => row(r, false)).join('') + fallers.filter(r => !leaders.includes(r) && !risers.includes(r)).map(r => row(r, false, true)).join('') + '</tbody></table>';
 
   const view = best && L1
     ? `<p class="th-view"><b>My view:</b> money is rarely made by buying, or staying in, the top-ranked ${U1}. It is made when a ${U1} from the middle of the ranking crosses into the strong ones. So <b>${esc(nm(best))}</b>, at rank ${best.now} and ${esc(best.trend.toLowerCase())}, has more room to run than <b>${esc(nm(L1))}</b> at number ${L1.now}. ${esc(nm(L1))} can still pay, but the larger move should come from the riser${loose ? ', once its stocks confirm the climb' : ''}.</p>`
     : `<p class="th-view"><b>My view:</b> with no ${U1} crossing up from the middle, there is no early theme to buy. ${L1 ? `Stick to the leaders (${esc(nm(L1))}) on pullbacks, or wait.` : ''}</p>`;
-  // ---- long side / short side: the themes to work and their best names
-  const upOK = r => ['Improving', 'Turning up', 'Holding gains'].includes(r.trend);
-  const longT = [...new Set([best, ...risers, ...leaders.filter(upOK)].filter(Boolean))].slice(0, 3);
-  const dnOK = r => ['Weakening', 'Turning down', 'Rolling over'].includes(r.trend);
-  const shortT = [...new Set([slip, ...fall.filter(r => r.verdict !== 'Mixed'), ...rows.filter(r => r.ago != null && r.now > N - Q && dnOK(r)).sort((a, b) => b.now - a.now)].filter(Boolean))].slice(0, 3);
-  const sideCard = (r, sh) => { const p = picks(r, sh);
-    return `<li><div class="lsg-top"><span class="rk">${r.now}</span><b>${isE ? `<a href="${tv(r.sym)}" target="_blank" rel="noopener">${esc(r.sym)}</a> <span class="note" style="font-weight:400">${esc(r.name)}</span>` : esc(r.g)}</b>${pill(r.trend, TR[r.trend], 'two-leg rank read')}<span class="lsg-m">rank ${r.r10 ?? '–'} → ${r.ago} → ${r.now} of ${N} · ${fmt(r.a50?.[1], 0)}% above 50-day · median RS ${fmt(r.rs?.[1], 0)}</span></div>` +
-      `<div class="chips">${p.length ? p.map(chip).join('') : `<span class="note">No ${sh ? 'weak name below' : 'strong name above'} its 50-day.</span>`}</div></li>`; };
-  const sides = `<div class="ls th-sides">
-      <div><div class="ls-h good"><b>Long side</b><span>${U} to buy from, with their strongest names above the 50-day</span></div><ol class="lsg">${longT.map(r => sideCard(r, false)).join('') || `<li class="empty">No ${U1} is rising right now.</li>`}</ol></div>
-      <div><div class="ls-h bad"><b>Short side</b><span>${U} to short from, with their weakest names below the 50-day</span></div><ol class="lsg">${shortT.map(r => sideCard(r, true)).join('') || `<li class="empty">No ${U1} is falling right now.</li>`}</ol></div>
-    </div>`;
-
-  box.innerHTML = `${sides}<div class="scroll">${table}</div><details class="how"><summary>The full read, and my view</summary><div class="th-read">${para1}${para2}${view}</div></details>`;
+  box.innerHTML = `<div class="scroll">${table}</div><details class="how"><summary>The full read, and my view</summary><div class="th-read">${para1}${para2}${view}</div></details>`;
   window.BPThemesNow = {N, L, Q, leaders, risers, slip, best, L1, nm}; window.BPLook?.('themes');
 
   $('#th-title').textContent = best

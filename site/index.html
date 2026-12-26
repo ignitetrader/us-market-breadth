@@ -28,7 +28,7 @@
     <a href="#indexes">Indexes &amp; VIX</a><a href="#history">Breadth table &amp; charts</a>
     </div>
     <div class="sg sg-money"><div class="sgh">Where the money is</div>
-    <a href="#sectors">Sectors &amp; rotation</a><a href="#themes">Rising &amp; falling themes</a><a href="#leaders">Industry groups</a><a href="#etfs">ETFs &amp; commodities</a>
+    <a href="#sectors">Money flow</a><a href="#leaders">All groups &amp; ETFs</a>
     </div>
     <div class="sg sg-themes"><div class="sgh">Themes</div>
     <a href="#ai">AI</a><a href="#food">Agriculture &amp; food</a><a href="#ideas">Liquid mega caps</a>
@@ -86,7 +86,7 @@
           <li><a href="#ideas">Liquid mega caps</a>: liquid mega caps graded A+ to D, with a verdict on each.</li>
           <li><a href="#indexes">Indexes and VIX</a>: what the headline market, fear gauge and big-money selling say.</li>
           <li><a href="#events">Events ahead</a>: Fed, inflation, jobs and earnings dates that can move prices.</li>
-                    <li><a href="#sectors">Sectors</a>, <a href="#etfs">ETFs</a> and <a href="#leaders">industry groups</a>: where the money is going.</li>
+                    <li><a href="#sectors">Money flow</a>: from the strongest sectors to groups to names. <a href="#leaders">All groups and ETFs</a> has the full lists.</li>
           <li><a href="#rs">RS rating</a>, <a href="#near-highs">near highs</a>, <a href="#momentum">momentum</a>: stock ideas.</li>
           <li><a href="#sizer">Position sizer</a>: how much to buy.</li>
         </ol>
@@ -264,12 +264,14 @@
 <section class="band" id="sectors" hidden>
   <div class="wrap panel">
     <div class="phead"><div><h2 id="sec-title">Where the money is going</h2><p>Three questions, in order: is money taking risk or hiding, which sectors is it moving into and out of, and where should you hunt for longs and shorts.</p></div></div>
+    <div class="fl-h"><b class="fl-n">1</b><h3>Sectors</h3><small>Select one to follow it down, or keep the highlighted three.</small></div>
     <div class="rm-g" id="mm-map"></div>
-    <h3 class="bxh">Best names in the money flow</h3>
-    <div id="mm-names"></div>
-    <h3 class="bxh">Sector rotation</h3>
-    <div class="scroll" id="sec-tbl"></div>
+    <div id="hunt"></div>
+    <details class="how"><summary>Every sector in one table</summary><div class="scroll" id="sec-tbl"></div></details>
     <details class="how"><summary>How to read this</summary><ul>
+      <li><b>The path:</b> 1 sector, 2 industry group inside it, 3 stocks (or a fund) inside that. Each step only shows what is left after the one before. Longs start from the three sectors gaining the most this month, shorts from the three losing the most.</li>
+      <li><b>Group number:</b> its rank today among all industry groups (1 = strongest). The line is that rank over the last 15 sessions. <b>Rising</b> and <b>Falling</b> groups moved fast this week and their stocks confirm it; the bigger move usually comes from those, not from the #1 group.</li>
+      <li><b>Names:</b> $20M+ traded a day. Longs are above the 50-day with RS 50+, shorts below it with RS 50 or lower. A tinted row has a setup today.</li>
       <li><b>Risk appetite:</b> compares growth and cyclical sectors with defensive ones (utilities, staples, health care, real estate) over the last month. Risk-off with the index falling is a bearish tell: favour shorts.</li>
       <li><b>Rotation:</b> each sector's median stock against the average stock. <b>Leading</b> = ahead over 3 months and still gaining (longs). <b>Improving</b> = behind over 3 months but gaining this month (early longs). <b>Weakening</b> = ahead but fading (take profits, no new longs). <b>Lagging</b> = behind and still falling (shorts). Sectors usually rotate in that order: Improving → Leading → Weakening → Lagging.</li>
       <li><b>Stage 2 / 4:</b> share of the sector's stocks in Weinstein uptrends vs downtrends.</li>
@@ -283,7 +285,8 @@
 </div>
 </section>
 
-<section class="band" id="themes" hidden>
+<section class="band" id="themes" data-nav="leaders" hidden>
+<div class="wrap lk"><div class="seg" role="group" aria-label="Lists"><a href="#leaders">Industry groups</a><a href="#themes" aria-current="true">Rising &amp; falling</a><a href="#etfs">ETFs &amp; commodities</a></div></div>
   <div class="wrap panel">
     <div class="phead"><div><h2 id="th-title">Rising and falling themes</h2><p>Leaders versus risers: the groups at the top of the ranking and holding, against the groups climbing out of the middle. The bigger move usually comes from the riser.</p></div></div>
     <div class="ctrls"><div class="seg" id="th-src" role="group" aria-label="Theme source"></div><small class="note">Industry groups = every stock grouped by industry. ETF themes = one fund per theme, judged on its own price and on the stocks it holds.</small></div>
@@ -356,21 +359,8 @@
   </div>
 </section>
 
-<section class="band" id="leaders" hidden>
-<div class="sub" id="ls-board">
-  <div class="wrap panel">
-    <div class="phead"><div><h2 id="ls-title">Strongest and weakest groups</h2><p>Trade with the group: longs from the strongest industry groups, shorts from the weakest. Each group shows its best candidates (highest RS above the 50-day on the long side, lowest RS below it on the short side).</p></div></div>
-    <div class="ls">
-      <div><div class="ls-h good"><b>Long side</b><span>7 strongest groups</span><button class="btn" id="ls-tv-long" type="button">TradingView list ⬇</button></div><ol class="lsg" id="ls-long"></ol></div>
-      <div><div class="ls-h bad"><b>Short side</b><span>7 weakest groups</span><button class="btn" id="ls-tv-short" type="button">TradingView list ⬇</button></div><ol class="lsg" id="ls-short"></ol></div>
-    </div>
-    <details class="how"><summary>How to read this</summary><ul>
-      <li><b>Group score (the bar):</b> each industry group ranked against all others on 1 and 3-month returns, share above the 50-day, share near a 52-week high and share of leaders, re-scored weekly. ▲▼ = rank change since last week.</li>
-      <li><b>Chips:</b> the group's best long candidates (green, highest RS above the 50-day) or short candidates (red, lowest RS below the 50-day). The number is the RS rating. Hover for the stock's verdict; click for its chart.</li>
-      <li><b>Use it:</b> take longs only from the left list and shorts only from the right, and size them by the market bias on the Verdict page. Groups that stay on a list for 3+ weeks are more reliable than one-week jumps.</li>
-    </ul></details>
-  </div>
-</div>
+<section class="band" id="leaders" data-nav="leaders" hidden>
+<div class="wrap lk"><div class="seg" role="group" aria-label="Lists"><a href="#leaders" aria-current="true">Industry groups</a><a href="#themes">Rising &amp; falling</a><a href="#etfs">ETFs &amp; commodities</a></div></div>
 <div class="sub" id="r-top" hidden>
   <div class="wrap panel">
     <div class="phead"><div><h2 id="r-top-title">Top 7 industry groups</h2><p>Groups ranked by a 0–100 score, re-scored every week. Arrows show the change from last week's rank.</p></div>
@@ -394,7 +384,7 @@
 </div>
   <div class="wrap panel">
     <div class="phead"><div><h2 id="lead-title">Industry groups</h2>
-      <p>Explore every group: all stocks grouped by industry or sector, ranked by the share at fresh 3-month highs. Use Find a ticker to see which group a stock is in.</p></div>
+      <p>Ranked by the share of stocks at a 3-month high today. Find a ticker shows which group it is in.</p></div>
       <div class="btns"><button class="btn" data-copy="lead-csv">CSV ⬇</button><button class="btn" data-copy="lead-tv">TradingView list ⬇</button></div>
     </div>
     <div class="ctrls">
@@ -416,13 +406,13 @@
 </section>
 
 
-<section class="band" id="etfs" hidden>
+<section class="band" id="etfs" data-nav="leaders" hidden>
+<div class="wrap lk"><div class="seg" role="group" aria-label="Lists"><a href="#leaders">Industry groups</a><a href="#themes">Rising &amp; falling</a><a href="#etfs" aria-current="true">ETFs &amp; commodities</a></div></div>
   <div class="wrap panel">
     <div class="phead"><div><h2 id="etf-title">Industry group ETFs</h2>
-      <p>One fund per theme: the strongest funds to hunt longs in and the weakest to hunt shorts in, with their best holdings, then every fund versus the S&amp;P 500.</p></div>
+      <p>One fund per theme, plus commodities, bonds and bitcoin, each against the S&amp;P 500.</p></div>
       <div class="btns"><button class="btn" data-copy="etf-csv">CSV ⬇</button><button class="btn" data-copy="etf-tv">TradingView list ⬇</button></div>
     </div>
-    <div id="etf-map"></div>
     <div class="ctrls">
       <div class="seg" id="etf-view" role="group" aria-label="View"><button data-v="grp" aria-pressed="true">By group</button><button data-v="rank" aria-pressed="false">Ranked</button><button data-v="hold" aria-pressed="false">Stocks by RS</button></div>
       <div class="f"><span>Period</span><div class="seg" id="etf-perseg" role="group" aria-label="Period"><button type="button" data-v="c1" aria-pressed="false">Today</button><button type="button" data-v="r5" aria-pressed="false">1W</button><button type="button" data-v="r20" aria-pressed="true">1M</button><button type="button" data-v="r63" aria-pressed="false">3M</button><button type="button" data-v="r126" aria-pressed="false">6M</button><button type="button" data-v="ytd" aria-pressed="false">YTD</button><button type="button" data-v="rs" aria-pressed="false" title="Sort by RS rating">RS</button></div><input type="hidden" id="etf-per" value="r20"></div>
@@ -436,7 +426,6 @@
     <details class="how"><summary>How to read this</summary><ul>
       <li><b>Start with SPY and QQQ:</b> they are the market. An ETF doing better than SPY ("vs SPY" above zero) is a leader; below zero is a laggard.</li>
       <li><b>Rotation:</b> the same four labels as the sector table, against SPY: Leading (ahead over 3 months and this month: longs), Improving (behind over 3 months but ahead this month: early longs), Weakening (ahead but fading), Lagging (behind and still falling: shorts).</li>
-      <li><b>Long / short board:</b> the 7 strongest and 7 weakest theme funds, ranked on how their holdings are doing (share above the 50-day, near a 26-week high, median RS). Take longs from the left funds' green chips and shorts from the right funds' red chips.</li>
       <li><b>Columns:</b> Day, 1M and 3M are always shown; pick another period and it is added and highlighted.</li>
       <li><b>Trend dots:</b> the three dots show whether the ETF is above its 20, 50 and 200-day averages. Three green is a strong uptrend; three red is a downtrend.</li>
       <li><b>Find the theme, then the stock:</b> when an industry ETF (for example SMH for chips) leads over 1 and 3 months, open that industry in the groups below and look for its stocks with RS 80+.</li>
@@ -550,7 +539,7 @@
       <p class="count" id="mega-count"></p>
       <div class="tbl" id="mega-tbl"></div>
       <details class="how"><summary>How to read this</summary><ul>
-        <li><b>Group rank:</b> where the stock's industry ranks among all industry groups this week (#1 is strongest), from the same 0-100 score as Sector rotation. The arrow shows the move since last week; the small line is the group's score over 13 weeks.</li>
+        <li><b>Group rank:</b> where the stock's industry ranks among all industry groups this week (#1 is strongest), from a 0-100 score of returns and breadth. The arrow shows the move since last week; the small line is the group's score over 13 weeks.</li>
         <li><b>Best longs:</b> RS 80+, group in the top quarter, trend dots all green, and not more than 4 ATR above the 50-day. Big names in weak groups tend to lag even when the index rises.</li>
         <li><b>Verdict:</b> <span class="vt good">Buy setup</span> strong stock, strong group, valid entry. <span class="vt short">Short / puts</span> weak stock (RS 40 or less, below its 50 and 200-day) in a bottom-half group with a short setup: a failed bounce into the falling 20-day average (sell below today's low) or a tight range breaking its 10-day low. It skips stocks already more than 4 ATR below the 50-day (too stretched to short) and anything with earnings within a week. <span class="vt neu">Wait</span> and <span class="vt bad">Avoid longs</span> give the reason; hover for detail.</li>
         <li><b>Using puts instead of shorting:</b> buy puts 30 to 60 days out with a strike near the current price (about 0.50 delta). Size by premium: the total premium paid is the most you can lose, so keep it at or below your risk per trade. Exit if the stock closes above the stop, and take profits at the targets rather than holding to expiry, because time decay works against you.</li>
@@ -855,6 +844,7 @@
 <script src="verdict.js"></script>
 <script src="money.js"></script>
 <script src="themes.js"></script>
+<script src="hunt.js"></script>
 <script src="ai.js"></script>
 <script src="flow.js"></script>
 <script src="look.js"></script>
