@@ -52,14 +52,17 @@ window.BPChaseSides = () => { const d = B().sig()?.side; return d === 'short' ? 
 const is = n => n === 1 ? 'is' : 'are';
 window.BPChaseCount = (M, fmt) => `Of ${M.total} ${M.side === 'short' ? 'weak stocks' : 'leaders'}, <b class="pos">${M.zone}</b> ${is(M.zone)} in the ${M.side === 'short' ? 'short' : 'buy'} zone and <b class="neg">${M.ext}</b> (${fmt(M.pct, 0)}%) ${M.side === 'short' ? 'have already flushed too far to short' : `${is(M.ext)} too extended to buy`}.`;
 
+/* split bar of the names on one side by price state, shared by the Verdict, the workflow and the Pullback page */
+window.BPChaseBar = M => { const s = M.side === 'short', P = [['zone', s ? 'in short zone' : 'in buy zone'], ['near', 'close'], ['under', s ? 'above 20-day' : 'below 20-day'], ['ext', s ? 'flushed, too late' : 'too extended']].filter(([k]) => M[k]);
+    return `<div class="cb"><small>${M.total} ${s ? 'weak stocks' : 'leaders'}</small><div class="cb-bar" aria-hidden="true">${P.map(([k]) => `<i class="cb-${k}" style="flex-grow:${M[k]}"></i>`).join('')}</div><div class="cb-key">${P.map(([k, l]) => `<span><i class="cb-${k}"></i><b>${M[k]}</b> ${l}</span>`).join('')}</div></div>`; };
+
 /* ---------- strip in the Verdict box ---------- */
 window.BPChaseStrip = () => {
   const el = $('#dk-chase'); if (!el) return; const {fmt, sgn} = B(), Ms = window.BPChaseSides().map(d => window.BPChaseMkt(d)).filter(M => M.total); if (!Ms.length) { el.hidden = true; return; }
   const h = Ms.find(M => M.hot), sh = h?.side === 'short';
   el.hidden = false; el.className = 'dk-chase ' + (h ? 'neu' : 'good');
   const lead = !h ? "Not stretched: normal entries" : sh ? "Selloff is stretched: don't short the lows" : 'Rally is stretched: be picky about price';
-  const bar = M => { const s = M.side === 'short', P = [['zone', s ? 'in short zone' : 'in buy zone'], ['near', 'close'], ['under', s ? 'above 20-day' : 'below 20-day'], ['ext', s ? 'flushed, too late' : 'too extended']].filter(([k]) => M[k]);
-    return `<div class="cb"><small>${M.total} ${s ? 'weak stocks' : 'leaders'}</small><div class="cb-bar" aria-hidden="true">${P.map(([k]) => `<i class="cb-${k}" style="flex-grow:${M[k]}"></i>`).join('')}</div><div class="cb-key">${P.map(([k, l]) => `<span><i class="cb-${k}"></i><b>${M[k]}</b> ${l}</span>`).join('')}</div></div>`; };
+  const bar = window.BPChaseBar;
   el.innerHTML = `<div class="cb-top"><b>${lead}</b>${h ? `<small>${mktWhy(h, fmt, sgn)}</small>` : ''}</div>${Ms.map(bar).join('')}<a href="#pullbacks">Pullback watchlist →</a>`;
 };
 

@@ -102,6 +102,7 @@ const squarify = (a, W, Hh) => {
   }
   return out;
 };
+window.BPSquarify = squarify;
 let ro = null;
 window.BPHeavy = () => {
   const {D, S, esc, fmt, sgn, tv, rsBadge} = B();

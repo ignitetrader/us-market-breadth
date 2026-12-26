@@ -65,8 +65,8 @@ window.BPAI = () => { for (const k of Object.keys(THEMES)) renderTheme(k); };
 function renderTheme(key) {
   const q = id => document.getElementById(`${key}-${id}`);
   const box = q('body'); if (!box) return;
-  const {S, esc, fmt, sgn, pctCls, tv, saveFile, store, sig} = B();
-  const th = THEMES[key], G = sig?.();
+  const {S, esc, fmt, sgn, pctCls, tv, saveFile, store} = B();
+  const th = THEMES[key];
   const view = store.get('theme.v', 'layers');
   q('view').innerHTML = [['layers', 'Layers'], ['rs', 'RS trend (12M → 1M)']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === view}">${l}</button>`).join('');
   q('view').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) { store.set('theme.v', b.dataset.v); window.BPAI(); } };
@@ -112,10 +112,9 @@ function renderTheme(key) {
   };
   // ---- decision box: theme call, where to hunt, what to buy, watch, avoid
   const P = rsPeriods(), hot = best.filter(r => ['Leading', 'Improving'].includes(r.q[0]));
-  const call = tA50 >= mkA50 + 5 && hot.length && ['Leading', 'Improving'].includes(top.q[0]) ? ['Buy the theme', 'good', `${fmt(tA50, 0)}% of its stocks are above the 50-day vs ${fmt(mkA50, 0)}% of the market, and the strongest layer is ${top.q[0].toLowerCase()}.`]
-    : tA50 <= mkA50 - 5 && !hot.length ? ['Stay away', 'bad', `only ${fmt(tA50, 0)}% of its stocks are above the 50-day vs ${fmt(mkA50, 0)}% of the market, and no layer is beating the market this month.`]
-    : ['Be selective', 'neu', `${fmt(tA50, 0)}% of its stocks are above the 50-day vs ${fmt(mkA50, 0)}% of the market: buy only the best names in the layers below.`];
-  const hunt = (hot.length ? hot : best).slice(0, 2);
+  const call = tA50 >= mkA50 + 5 && hot.length && ['Leading', 'Improving'].includes(top.q[0]) ? ['Buy the theme', 'good']
+    : tA50 <= mkA50 - 5 && !hot.length ? ['Stay away', 'bad']
+    : ['Be selective', 'neu'];
   const buys = all.filter(z => z.v.lv === 'good').sort((p, q2) => (q2.s.rs ?? 0) - (p.s.rs ?? 0)).slice(0, 3);
   const near = buys.length ? [] : all.filter(z => z.v.lv === 'neu' && (z.s.rs ?? 0) >= 70).sort((p, q2) => (q2.s.rs ?? 0) - (p.s.rs ?? 0)).slice(0, 3);
   const lay = new Map(best.flatMap(r => r.a.map(z => [z.s.t, r.k])));
@@ -128,10 +127,7 @@ function renderTheme(key) {
   const $f = v => '$' + fmt(v, 2);
   const buyList = buys.length ? buys.map(z => li(z, `RS ${z.s.rs} · buy above <b>${$f(z.v.plan.entry)}</b>, stop ${$f(z.v.plan.stop)} (${fmt(z.v.plan.risk, 1)}%)`)).join('')
     : near.length ? near.map(z => li(z, `RS ${z.s.rs} · needs: ${esc(z.v.why)}`)).join('') : '<li class="note">No strong name is close to a setup.</li>';
-  const bias = G?.side === 'short' ? ' Market bias favours shorts today: keep longs small.' : G?.side === 'long' ? ' Market bias favours longs today.' : '';
   const decision = `<div class="ai-dec">
-      <div class="mm-card ${call[1]} ai-call"><span class="mm-k">Theme call</span><b>${call[0]}</b><p>${esc(call[2])}${bias}</p></div>
-      <div class="mm-card ai-hunt"><span class="mm-k">Where to hunt</span>${hunt.map(r => `<div><b>${esc(r.k)}</b> <span class="mm-q ${r.q[1]}">${r.q[0]}</span><small class="note"> strength ${r.score} · ${fmt(r.a50, 0)}% above 50-day · median RS ${fmt(r.rs, 0)}</small></div>`).join('')}</div>
       <div class="mm-card ai-l good"><span class="mm-k">${buys.length ? `Top ${buys.length} to buy now` : 'No buy setup yet: closest'}</span><ul>${buyList}</ul></div>
       <div class="mm-card ai-l"><span class="mm-k">Watch next <small>(RS improving fast)</small></span><ul>${watch.length ? watch.map(z => li(z, `1M RS ${z.p.m1 ?? '–'} vs 12M ${z.p.m12 ?? '–'} · ${esc(z.v.v)}`)).join('') : '<li class="note">No name is turning up sharply.</li>'}</ul></div>
       <div class="mm-card ai-l bad"><span class="mm-k">Avoid / short</span><ul>${avoid.length ? avoid.map(z => li(z, `RS ${z.s.rs ?? '–'} · <span class="vt ${z.v.lv}">${esc(z.v.v)}</span>`)).join('') : '<li class="note">No weak name with a short signal.</li>'}</ul></div>
@@ -149,7 +145,7 @@ function renderTheme(key) {
   if (inTheme && view !== 'rs') q('hit')?.scrollIntoView({block: 'center', behavior: 'smooth'});
   const lead = best.filter(r => r.q[0] === 'Leading' || r.q[0] === 'Improving');
   q('title').textContent = lead.length ? `${th.title}: money favours ${lead.slice(0, 2).map(r => r.k.toLowerCase()).join(' and ')}` : `${th.title}: ${top.k} is the strongest layer, but every layer trails the market`;
-  (window.BPThemeSum ??= {})[key] = {name: th.name, tA50, mkA50, tBest: top.k, tWorst: bot.k, call: call[0], lv: call[1]};
+  (window.BPThemeSum ??= {})[key] = {name: th.name, tA50, mkA50, tBest: top.k, tWorst: bot.k, call: call[0], lv: call[1], layers: best.map(r => ({k: r.k, score: r.score}))};
   const fname = th.title;
   const tvTxt = () => best.map(r => `###${r.k.replace(/&/g, 'and').replace(/,/g, ' ')},${sortStocks(r.a).map(z => z.s.t).join(',')}`).join(',');
   q('tv').onclick = e => saveFile(tvTxt(), fname, 'txt', e.currentTarget);

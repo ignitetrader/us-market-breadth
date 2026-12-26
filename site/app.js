@@ -330,6 +330,9 @@ function sectors() {
 /* ---------- table helper ---------- */
 const tv = t => `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(t)}`;
 const rsBadge = v => v == null ? '–' : `<span class="rs" style="background:${v >= 80 ? 'var(--up)' : v >= 50 ? 'var(--up2)' : v >= 30 ? 'var(--mid)' : 'var(--dn)'}">${v}</span>`;
+// where the price sits against its zone (green band); the dot is the price now
+const zoneBar = s => { const {lo, hi} = s.ch, w = (hi - lo) || 1, a = lo - w, b = hi + 2 * w, at = v => Math.min(98, Math.max(2, 100 * (v - a) / (b - a)));
+  return `<span class="zb" aria-hidden="true"><i style="left:${at(lo).toFixed(0)}%;right:${(100 - at(hi)).toFixed(0)}%"></i><u style="left:${at(s.px).toFixed(0)}%"></u></span>`; };
 const COL = {
   t: {h: 'Ticker', f: s => `<a href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)}">${esc(s.t)}</a>`},
   ind: {h: 'Industry', cls: 'sec', f: s => esc(s.ind)},
@@ -359,12 +362,12 @@ const COL = {
   x50: {h: 'ATR over 50d', num: 1, f: s => s.x50 == null ? '–' : `<span class="${s.x50 > 4 ? 'neg' : ''}">${fmt(s.x50, 1)}</span>`},
   cx: {h: 'ADR over 10d', num: 1, f: s => `<span class="${s.cx > 2 ? 'neg' : ''}">${fmt(s.cx, 1)}</span>`},
   cx20: {h: 'ADR over 20d', num: 1, f: s => `<span class="${s.cx20 > 3 ? 'neg' : ''}">${fmt(s.cx20, 1)}</span>`},
-  czone: {h: 'Buy zone', num: 1, f: s => `<span style="white-space:nowrap">$${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>`},
+  czone: {h: 'Buy zone', num: 1, f: s => `<span style="white-space:nowrap">$${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>${zoneBar(s)}`},
   cgo: {h: 'Drop to alert', num: 1, f: s => fmt(s.cgo, 1) + '%'},
   crisk: {h: 'Stop distance', num: 1, f: s => s.crisk <= 0 ? '–' : `<span class="${s.crisk > 8 ? 'neg' : ''}">${fmt(s.crisk, 1)}%</span>`},
   sx: {h: 'ADR vs 10d', num: 1, f: s => `<span class="${s.cx < -2 ? 'neg' : ''}">${fmt(s.cx, 1)}</span>`},
   sx20: {h: 'ADR vs 20d', num: 1, f: s => `<span class="${s.cx20 < -3 ? 'neg' : ''}">${fmt(s.cx20, 1)}</span>`},
-  szone: {h: 'Short zone', num: 1, f: s => `<span style="white-space:nowrap">$${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>`},
+  szone: {h: 'Short zone', num: 1, f: s => `<span style="white-space:nowrap">$${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>${zoneBar(s)}`},
   sgo: {h: 'Bounce to alert', num: 1, f: s => fmt(s.cgo, 1) + '%'},
   cvd: {h: '5d volume vs avg', num: 1, f: s => s.cvd == null ? '–' : `<span class="${s.cvd < 0.8 ? 'pos' : ''}">${fmt(s.cvd, 1)}×</span>`},
   ed: {h: 'Earnings', f: s => s.ed != null && s.ed >= 0 ? (s.ed <= 14 ? `<span class="ebadge">${esc(dShort(s.e))} · ${s.ed}d</span>` : esc(dShort(s.e))) : ''},
@@ -563,13 +566,12 @@ function events() {
   $('#econ').innerHTML = rows.length ? rows.map(e => `<li class="${e.imp === 'High' ? 'hi' : ''}${e.hol ? ' hol' : ''}"><time>${esc(dWk(e.d))}</time><span>${esc(e.ev)} ${impTag(e.imp)}<small>${esc(e.why)}${e.hol ? '' : ' · ' + whenTxt(e.d)}</small></span></li>`).join('')
     : `<li><span></span><span>No Fed decisions or major US data in the next 10 trading days.</span></li>`;
   if (ec.length && (D.extras?.sources?.econ ?? '').startsWith('demo')) $('#econ').insertAdjacentHTML('beforeend', '<li><span></span><span class="note">Sample data-release dates for the demo. Fed dates are the real schedule; live releases come from FRED.</span></li>');
-  const nx = ec.find(e => e.imp === 'High') ?? ec[0];
-  $('#econ-title').textContent = nx ? `Next big event: ${nx.ev}, ${dWk(nx.d)}` : 'Economic calendar';
+  $('#econ-title').textContent = 'Economic calendar';
   const byDay = {};
   for (const s of S) if (s.e && s.ed >= 0) (byDay[s.e] ??= []).push(s);
   const days = Object.keys(byDay).sort();
   const n14 = S.filter(s => s.ed != null && s.ed >= 0 && s.ed <= 14).length;
-  $('#earn-title').textContent = days.length ? `${n14} stocks report earnings in the next 2 weeks` : 'Earnings ahead';
+  $('#earn-title').textContent = days.length ? `Earnings: ${n14} in the next 2 weeks` : 'Earnings ahead';
   const eChip = s => `<a class="chip ${vCls(s)}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs ?? '–'} · ${esc(s.ew || 'time not announced')}">${esc(s.t)}</a>`;
   const SLOTS = [['before open', 'Before open', 'bmo'], ['after close', 'After close', 'amc'], ['', 'Time not announced', 'tna']];
   $('#earn').innerHTML = days.length ? days.slice(0, 8).map(d => `<div class="eday"><b>${esc(dLong(d))}</b>${SLOTS.map(([k, lbl, c]) => {
@@ -588,7 +590,8 @@ function idxExtras() {
 }
 function news() {
   const n = X().news;
-  $('#news-list').innerHTML = n?.length ? n.map(x => `<li><time>${esc(new Date(x.ts).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}))}</time><span><a href="${/^https?:\/\//.test(x.url) ? esc(x.url) : '#'}" target="_blank" rel="noopener">${esc(x.h)}</a><small>${esc(x.src)}</small></span></li>`).join('')
+  const item = x => `<li><time>${esc(new Date(x.ts).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}))}</time><span><a href="${/^https?:\/\//.test(x.url) ? esc(x.url) : '#'}" target="_blank" rel="noopener">${esc(x.h.replace(/ [-–|] (Reuters|CNBC|Bloomberg|MarketWatch)$/i, ''))}</a><small>${esc(x.src)}</small></span></li>`;
+  $('#news-list').innerHTML = n?.length ? n.slice(0, 8).map(item).join('') + (n.length > 8 ? `<li class="news-more"><details><summary>${n.length - 8} more headlines</summary><ul class="evlist">${n.slice(8).map(item).join('')}</ul></details></li>` : '')
     : `<li><span></span><span>No headlines loaded. Add a free Finnhub API key (FINNHUB_KEY) to the data job to show the latest market news here.</span></li>`;
 }
 
@@ -691,7 +694,7 @@ function sizer(from) {
   if (from !== 'pct' && entry > 0) $('#sz-stoppct').value = (100 * per / entry).toFixed(2);
   const out = $('#sz-dl');
   if (!(entry > 0 && per > 0 && acct > 0)) {
-    $('#sz-shares').textContent = '–'; out.innerHTML = '';
+    $('#sz-shares').textContent = '–'; out.innerHTML = $('#sz-ld').innerHTML = '';
     $('#sz-why').textContent = side === 'long' ? 'For a long trade the stop must be below the entry.' : 'For a short trade the stop must be above the entry.'; return;
   }
   const riskAmt = acct * riskP / 100, byRisk = Math.floor(riskAmt / per), byCap = Math.floor(acct * capP / 100 / entry);
@@ -699,7 +702,8 @@ function sizer(from) {
   $('#sz-shares').textContent = sh.toLocaleString('en-US');
   const tgt = k => fmt(side === 'long' ? entry + k * R : entry - k * R, 2);
   out.innerHTML = [['Position value', money(val)], ['% of account', fmt(100 * val / acct) + '%'], ['Dollars at risk', money(sh * per)], ['Risk per share', '$' + fmt(per, 2)],
-    ['Target at 1R / 2R', `$${tgt(1)} / $${tgt(2)}`], ['Target at 3R', '$' + tgt(3)]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  $('#sz-ld').innerHTML = [['Stop', stop, 'r'], ['Entry', entry, 'e'], ['1R', +tgt(1), 't'], ['2R', +tgt(2), 't'], ['3R', +tgt(3), 't']].map(([l, v, c]) => `<li class="${c}"><span>${l}</span><b>$${fmt(v, 2)}</b><small>${l === 'Entry' ? '' : `${v === stop ? '−' : '+'}${money(Math.abs(v - entry) * sh).replace('-', '')}`}</small></li>`).join('');
   $('#sz-why').textContent = byCap < byRisk ? `Capped by the ${capP}% capital limit; risk alone would allow ${byRisk.toLocaleString()} shares.` : `Set by your ${riskP}% risk: ${money(riskAmt)} divided by $${fmt(per, 2)} per share.`;
   store.set('sz', {entry, stop, acct, riskP, capP, side});
 }
@@ -775,8 +779,8 @@ load().then(data => {
     return true;
   };
   for (const v of ['rot', 'hist']) { try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } }
-  try { window.BPClean?.(); window.BPJournal?.(); window.BPEdu?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPGrades?.(); shortList(); window.BPMoney?.(); window.BPThemes?.(); window.BPAI?.(); window.BPDecide?.(); window.BPChaseStrip?.(); window.BPPullbacks?.(); window.BPFlow?.(); window.BPHeavy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
-  ['#sz-acct', '#sz-cap'].forEach(q => $(q).addEventListener('change', () => { try { window.BPIdeas?.(); } catch (e) { console.error(e); } }));
+  try { window.BPClean?.(); window.BPJournal?.(); window.BPEdu?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPGrades?.(); shortList(); window.BPMoney?.(); window.BPThemes?.(); window.BPAI?.(); window.BPDecide?.(); window.BPChaseStrip?.(); window.BPPullbacks?.(); window.BPFlow?.(); window.BPHeavy?.(); window.BPTidy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
+  ['#sz-acct', '#sz-risk', '#sz-cap'].forEach(q => $(q).addEventListener('change', () => { try { window.BPIdeas?.(); window.BPFlow?.(); } catch (e) { console.error(e); } }));
   BP.setView = setView; BP.goTo = goTo;
   $$('#viewsw button').forEach(b => b.onclick = () => setView(b.dataset.view));
   document.addEventListener('click', e => {

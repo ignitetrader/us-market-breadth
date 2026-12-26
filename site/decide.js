@@ -130,13 +130,16 @@ window.BPClean = () => {
 const hl = t => { let h = esc(t[1]); for (const [pre, ph, lv] of t[2] ?? []) { const a = esc(pre), e = esc(ph), m = h.lastIndexOf(a + e); if (m >= 0) h = h.slice(0, m + a.length) + `<b class="tk-${lv}">${e}</b>` + h.slice(m + a.length + e.length); } return h; };
 function themeTake(k) { const A = window.BPThemeSum?.[k]; if (!A) return null; const {fmt} = B();
   return [A.lv, `${A.call}. ${fmt(A.tA50, 0)}% of ${A.name} stocks are above their 50-day vs ${fmt(A.mkA50, 0)}% of all stocks. Strongest layer: ${A.tBest}; weakest: ${A.tWorst}.`, [['', A.call, A.lv], ['Strongest layer: ', A.tBest, 'good'], ['weakest: ', A.tWorst, 'bad']]]; }
+window.BPStamp = id => { const k = id in KIND ? KIND[id] : 'px'; return k ? stamp(k) : ''; };
 window.BPTake = v => {
+  if (v === 'main') window.BPLook?.();
   const main = document.querySelector({main: '#v-main', rot: '#v-rot', hist: '#v-hist'}[v]); if (!main) return;
   for (const sec of main.querySelectorAll(':scope > section')) {
     const id = sec.id, kind = id in KIND ? KIND[id] : 'px';
     let t = null; try { t = T[id]?.(); } catch (e) { console.error(id, e); }
     if (!t && !kind) continue;
     sec.querySelector('.takewrap')?.remove(); sec.querySelector('.takebar')?.remove();
+    if (sec.classList.contains('has-hx')) continue;   // the page header already gives the answer
     const bar = document.createElement('div'); bar.className = 'takebar';
     bar.innerHTML = (t ? `<p class="take"><i class="lg ${t[0]}"></i><span><b>Takeaway:</b> ${hl(t)}</span></p>` : '<span></span>') + stamp(kind);
     const wrap = (id === 'history' ? sec.querySelector('#h-30') ?? sec : sec).querySelector('.wrap'); if (!wrap) continue;   // history: the takeaway belongs to the breadth table, below NYMO / NAMO

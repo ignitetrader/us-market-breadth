@@ -36,8 +36,8 @@ function groupRows() {
 }
 
 window.BPMoney = () => {
-  const {esc, fmt, sgn, pctCls, tv, saveFile, sig} = B(); if (!$('#mm-map')) return;
-  const secs = sectorRows(), grp = groupRows(), G = sig();
+  const {esc, fmt, sgn, pctCls, tv, saveFile} = B(); if (!$('#mm-map')) return;
+  const secs = sectorRows(), grp = groupRows();
   // ---- 1. money map
   const off = secs.filter(r => OFF.includes(r.k)), def = secs.filter(r => DEF.includes(r.k));
   const avg = a => a.length ? a.reduce((t, r) => t + r.y, 0) / a.length : 0, gap = avg(off) - avg(def);
@@ -45,14 +45,22 @@ window.BPMoney = () => {
     : gap < -1 ? ['Risk-off', 'bad', 'Defensive sectors (utilities, staples, health care, real estate) are beating growth this month: money is hiding.']
     : ['Mixed', 'neu', 'Growth and defensive sectors are moving about the same: no clear risk appetite.'];
   const inn = [...secs].sort((a, b) => b.y - a.y).slice(0, 3), out = [...secs].sort((a, b) => a.y - b.y).slice(0, 3);
-  const chipS = r => `<span class="mm-chip"><i style="background:${QUAD[r.q].c}"></i>${esc(r.k)} <small class="${pctCls(r.y)}">${sgn(r.y)} pts</small></span>`;
-  const side = G?.side ?? 'both';
-  $('#mm-map').innerHTML = `
-    <div class="mm-card ${risk[1]}"><span class="mm-k">Risk appetite</span><b>${risk[0]}</b><p>${risk[2]}</p></div>
-    <div class="mm-card ${side === 'long' ? 'good' : side === 'short' ? 'bad' : 'neu'}"><span class="mm-k">Market bias today</span><b>${esc(G?.env?.[0] ?? '–')}</b><p>${side === 'long' ? 'Favour long trades at full size; keep shorts small.' : side === 'short' ? 'Favour short trades; keep longs small.' : 'No clear edge: trade both sides at half size.'}</p></div>
-    <div class="mm-card"><span class="mm-k">Money flowing in <small>(1-month vs the average stock)</small></span><div class="mm-chips">${inn.map(chipS).join('')}</div></div>
-    <div class="mm-card"><span class="mm-k">Money flowing out</span><div class="mm-chips">${out.map(chipS).join('')}</div></div>
-`;
+  // rotation map: right = beat the market over 3 months, up = beating it this month
+  const sm = $('#mm-map').clientWidth ? $('#mm-map').clientWidth < 560 : innerWidth < 640, W = sm ? 340 : 600, Hh = sm ? 320 : 340, mx = Math.max(...secs.map(r => Math.abs(r.x)), 4) * 1.15, my = Math.max(...secs.map(r => Math.abs(r.y)), 2) * 1.25;
+  const X = v => W / 2 + (W / 2 - 14) * v / mx, Y = v => Hh / 2 - (Hh / 2 - 14) * v / my, mxN = Math.max(...secs.map(r => r.n));
+  const SHORT = {'Communication Services': 'Comms', 'Information Technology': 'Technology', 'Consumer Discretionary': 'Cons. discretionary', 'Consumer Staples': 'Cons. staples'}, nmS = k => SHORT[k] ?? k;
+  const pts = secs.map(r => ({r, x: X(r.x), y: Y(r.y), R: 6 + 9 * Math.sqrt(r.n / mxN)})), placed = [];
+  // place each label on the first side where it hits no dot and no other label
+  const lab = pts.map(p => { const w = nmS(p.r.k).length * (sm ? 6.4 : 7) + 4, h = 15;
+    const opt = [[p.x + p.R + 4, p.y - h / 2], [p.x - p.R - 4 - w, p.y - h / 2], [p.x - w / 2, p.y - p.R - h - 2], [p.x - w / 2, p.y + p.R + 2], [p.x + p.R, p.y - p.R - h], [p.x + p.R, p.y + p.R], [p.x - p.R - w, p.y - p.R - h], [p.x - p.R - w, p.y + p.R]];
+    const bad = ([x, y]) => (x < 2 || x + w > W - 2 || y < 2 || y + h > Hh - 2 ? 100 : 0) + placed.filter(q => x < q.x + q.w && x + w > q.x && y < q.y + h && y + h > q.y).length * 10 + pts.filter(q => q !== p && x < q.x + q.R && x + w > q.x - q.R && y < q.y + q.R && y + h > q.y - q.R).length * 4;
+    const [x, y] = opt.reduce((a, b) => bad(b) < bad(a) ? b : a); placed.push({x, y, w}); return `<text class="rm-l" x="${(x + 2).toFixed(1)}" y="${(y + 12).toFixed(1)}">${esc(nmS(p.r.k))}</text>`; }).join('');
+  const quad = [['Improving', 0, 0, 10, 20, 'start'], ['Leading', W / 2, 0, W - 10, 20, 'end'], ['Lagging', 0, Hh / 2, 10, Hh - 10, 'start'], ['Weakening', W / 2, Hh / 2, W - 10, Hh - 10, 'end']];
+  const by1M = [...secs].sort((a, b) => b.y - a.y), mb = Math.max(...secs.map(r => Math.abs(r.y)), 1);
+  $('#mm-map').innerHTML = `<figure class="rm"><figcaption>Rotation map <small>right: ahead over 3 months · up: ahead this month</small></figcaption><svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Sector rotation map: ${secs.map(r => `${esc(r.k)} ${r.q}`).join(', ')}">` +
+    quad.map(([q, x, y, tx, ty, a]) => `<rect x="${x}" y="${y}" width="${W / 2}" height="${Hh / 2}" fill="${QUAD[q].c}" opacity=".1"/><text class="rm-q" x="${tx}" y="${ty}" text-anchor="${a}" style="fill:${QUAD[q].c}">${q}</text>`).join('') +
+    `<path d="M${W / 2},0V${Hh}M0,${Hh / 2}H${W}" stroke="var(--rule)"/>` + pts.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.R.toFixed(1)}" fill="${QUAD[p.r.q].c}"><title>${esc(p.r.k)}: ${p.r.q}. 1 month ${sgn(p.r.y)} pts, 3 months ${sgn(p.r.x)} pts against the average stock</title></circle>`).join('') + lab + `</svg></figure>
+    <div class="db"><b class="db-t">This month <small>points against the average stock</small></b>${by1M.map(r => `<span>${esc(nmS(r.k))}</span><div aria-hidden="true"><i style="${r.y >= 0 ? 'left:50%' : 'right:50%'};width:${(48 * Math.abs(r.y) / mb).toFixed(1)}%;background:${r.y >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></div><em class="${pctCls(r.y)}">${sgn(r.y)}</em>`).join('')}</div>`;
   // ---- 1b. best names in the sectors money is flowing into (longs) and out of (shorts)
   const nb = $('#mm-names');
   if (nb) {
@@ -72,7 +80,7 @@ window.BPMoney = () => {
     $('#mm-tv-in').onclick = e => saveFile(tvTxt(inn, false), 'Money flowing in', 'txt', e.currentTarget);
     $('#mm-tv-out').onclick = e => saveFile(tvTxt(out, true), 'Money flowing out', 'txt', e.currentTarget);
   }
-  window.BPMoneySum = {risk: risk[0], lv: risk[1], lead: secs.filter(r => r.q === 'Leading').map(r => r.k), imp: secs.filter(r => r.q === 'Improving').map(r => r.k), lag: secs.filter(r => r.q === 'Lagging').map(r => r.k)};
+  window.BPMoneySum = {inn, out, risk: risk[0], lv: risk[1], lead: secs.filter(r => r.q === 'Leading').map(r => r.k), imp: secs.filter(r => r.q === 'Improving').map(r => r.k), lag: secs.filter(r => r.q === 'Lagging').map(r => r.k)};
   $('#sec-title').textContent = `${risk[0]}: money is moving into ${inn.slice(0, 2).map(r => r.k).join(' and ')}, out of ${out.slice(0, 2).map(r => r.k).join(' and ')}`;
 
   // ---- 2. sector rotation table

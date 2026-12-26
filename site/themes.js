@@ -147,7 +147,8 @@ window.BPThemes = () => {
       <div><div class="ls-h bad"><b>Short side</b><span>${U} to short from, with their weakest names below the 50-day</span></div><ol class="lsg">${shortT.map(r => sideCard(r, true)).join('') || `<li class="empty">No ${U1} is falling right now.</li>`}</ol></div>
     </div>`;
 
-  box.innerHTML = `${sides}<div class="th-read">${para1}${para2}</div><div class="scroll">${table}</div>${view}`;
+  box.innerHTML = `${sides}<div class="scroll">${table}</div><details class="how"><summary>The full read, and my view</summary><div class="th-read">${para1}${para2}${view}</div></details>`;
+  window.BPThemesNow = {N, L, Q, leaders, risers, slip, best, L1, nm}; window.BPLook?.('themes');
 
   $('#th-title').textContent = best
     ? `${nm(best)} is rising from the middle (${best.ago} → ${best.now})${L1 ? `; ${nm(L1)} still leads` : ''}`

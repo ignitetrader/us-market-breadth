@@ -99,7 +99,7 @@
 
 <section class="band" id="workflow" hidden>
   <div class="wrap panel">
-    <div class="phead"><div><h2 id="wf-title">Decision workflow</h2><p>The site as one flow, from the market down to a single trade. Each step shows today's answer; work through them in order and stop when a step says no.</p></div></div>
+    <div class="phead"><div><h2>Decision workflow</h2><p>The site as one flow, from the market down to a single trade. Work through the steps in order and stop when a step says no.</p></div></div>
     <div class="wf" id="wf"></div>
     <details class="how"><summary>How to use it</summary><ul>
       <li><b>Top down, always:</b> market first, then sectors and groups, then the stock. Most of a stock's move comes from its market and group, so a great chart in a weak group (for longs) or a strong group (for shorts) is a low-odds trade.</li>
@@ -117,27 +117,29 @@
 
 
 <section class="band" id="events" hidden>
-  <div class="wrap grid2">
+  <div class="wrap grid2 ev-g">
+    <div class="stackv">
     <div class="panel">
-      <div class="phead"><div><h2 id="econ-title">Economic calendar</h2><p>Fed decisions, major US data and market holidays in the next 10 trading days, one row per event. <b>High</b> impact events often move the whole market.</p></div></div>
+      <div class="phead"><div><h2 id="econ-title">Economic calendar</h2><p>The next 10 trading days. <b>High</b> impact events often move the whole market.</p></div></div>
       <ul class="evlist" id="econ"></ul>
     </div>
-    <div class="panel">
-      <div class="phead"><div><h2 id="earn-title">Earnings ahead</h2><p>Stocks in this dashboard reporting in the next 3 weeks. Each day is split into before the open (reaction shows that morning) and after the close (reaction shows the next morning). Darker chips have a higher RS rating.</p></div></div>
-      <div id="earn"></div>
-    </div>
-  </div>
-  <div class="wrap how" style="margin-top:12px"><b>How to read this</b><ul>
-    <li><b>Economic events:</b> CPI, the jobs report and Fed (FOMC) days often bring big index swings. Many traders avoid opening new positions the day before and size smaller that week.</li>
-    <li><b>Earnings:</b> a stock can gap 10% or more on its report, jumping past any stop. If you hold a stock reporting soon, decide in advance whether to hold through, trim, or sell. The RS and near-highs tables flag earnings within 2 weeks.</li>
-  </ul></div>
 <div class="sub" id="news">
-  <div class="wrap panel">
+  <div class="panel">
     <div class="phead"><div><h2>Market news</h2><p>Latest general market headlines.</p></div></div>
     <ul class="evlist" id="news-list"></ul>
     <details class="how"><summary>How to read this</summary><ul><li>Headlines explain <i>why</i> the market moved; breadth tells you <i>how many</i> stocks moved. Trade the breadth, use the news for context.</li></ul></details>
   </div>
 </div>
+    </div>
+    <div class="panel">
+      <div class="phead"><div><h2 id="earn-title">Earnings ahead</h2><p>Before the open moves that morning; after the close moves the next one. Darker chips have a higher RS rating.</p></div></div>
+      <div id="earn"></div>
+    </div>
+  </div>
+  <div class="wrap"><details class="how"><summary>How to read this</summary><ul>
+    <li><b>Economic events:</b> CPI, the jobs report and Fed (FOMC) days often bring big index swings. Many traders avoid opening new positions the day before and size smaller that week.</li>
+    <li><b>Earnings:</b> a stock can gap 10% or more on its report, jumping past any stop. If you hold a stock reporting soon, decide in advance whether to hold through, trim, or sell. The RS and near-highs tables flag earnings within 2 weeks.</li>
+  </ul></details></div>
 </section>
 
 <!-- ===== MARKET HEALTH ===== -->
@@ -262,7 +264,7 @@
 <section class="band" id="sectors" hidden>
   <div class="wrap panel">
     <div class="phead"><div><h2 id="sec-title">Where the money is going</h2><p>Three questions, in order: is money taking risk or hiding, which sectors is it moving into and out of, and where should you hunt for longs and shorts.</p></div></div>
-    <div class="mm-map" id="mm-map"></div>
+    <div class="rm-g" id="mm-map"></div>
     <h3 class="bxh">Best names in the money flow</h3>
     <div id="mm-names"></div>
     <h3 class="bxh">Sector rotation</h3>
@@ -643,6 +645,7 @@
       <div class="sz-out" aria-live="polite">
         <div class="note" style="color:inherit;opacity:.7">Shares to buy</div>
         <div class="big" id="sz-shares">0</div>
+        <ol class="sz-ld" id="sz-ld"></ol>
         <dl id="sz-dl"></dl>
         <p class="note" style="color:inherit;opacity:.7;margin-top:12px" id="sz-why"></p>
       </div>
@@ -691,6 +694,7 @@
     <div class="phead"><div><h2>Trade journal</h2><p>Saved only in this browser. Log each trade, close it when you exit, and review the numbers every week.</p></div>
       <div class="btns"><button class="btn" id="jr-csv">Download CSV</button><label class="btn" style="display:inline-flex;align-items:center">Import CSV<input type="file" id="jr-imp" accept=".csv" hidden></label></div></div>
     <div class="reads mini" id="jr-stats"></div>
+    <div class="jr-curve" id="jr-curve"></div>
     <form class="jr-form" id="jr-form" autocomplete="off">
       <label class="f">Date<input type="date" name="d" required></label>
       <label class="f">Ticker<input name="t" required maxlength="10" style="text-transform:uppercase"></label>
@@ -726,50 +730,51 @@
       <li><b>Momentum bursts (optional, 3 to 5 day trades):</b> after the close, check the <a href="#start">Verdict</a>'s "Breakout odds" ratio, then the <a href="#bursts">bursts</a> list on the side it favours.</li>
       <li><b>Sunday:</b> review the journal, <a href="#r-top">Sector rotation</a> and the <a href="#mega">liquid mega caps</a>.</li>
     </ol>
-    <h2 style="margin-top:22px">Glossary</h2>
+    <div class="gl-h"><h2>Glossary</h2><label class="f">Find a word<input type="text" id="gl-q" placeholder="e.g. breadth" autocomplete="off"></label></div>
+    <p class="empty" id="gl-none" hidden>No match. Try a shorter word.</p>
     <dl class="gloss">
-      <dt>Breadth</dt><dd>How many stocks take part in a market move. Broad = most stocks rising; narrow = a few big stocks carry the index.</dd>
-      <dt>Moving average (20d, 50d, 200d)</dt><dd>The average closing price over the last 20, 50 or 200 trading days. Price above it = uptrend on that timeframe.</dd>
-      <dt>New high / new low</dt><dd>The stock traded above (below) every price of the past 1 month, 6 months or 52 weeks.</dd>
-      <dt>Advancers / decliners</dt><dd>Stocks that closed up / down versus the previous day.</dd>
-      <dt>Stage analysis</dt><dd>Stan Weinstein's four stages, judged on the 30-week (150-day) average: 1 basing, 2 advancing, 3 topping, 4 declining. Buy in Stage 2, avoid Stage 4.</dd>
-      <dt>Up from open</dt><dd>A stock trading above its opening price today: buyers controlled the session after the open.</dd>
-      <dt>Up on volume</dt><dd>A stock up on at least twice its 50-day average volume: heavy, likely institutional, buying.</dd>
-      <dt>A/D line</dt><dd>Running total of advancers minus decliners. Its direction matters, not its level.</dd>
-      <dt>McClellan oscillator</dt><dd>Difference between a fast (19-day) and slow (39-day) average of daily net advances. Measures breadth momentum.</dd>
-      <dt>Monthly thrust</dt><dd>Stocks up 25%+ in 20 sessions minus stocks down 25%+.</dd>
-      <dt>RS rating</dt><dd>Relative strength: 1 to 99 rank of a stock's 12-month performance against all others here.</dd>
-      <dt>VIX</dt><dd>The market's expected 30-day volatility of the S&amp;P 500, priced from options. Rises when investors are fearful.</dd>
-      <dt>Equal weight (RSP)</dt><dd>A version of the S&amp;P 500 where every company counts the same, so it shows how the average stock is doing.</dd>
-      <dt>Divergence</dt><dd>When the index and breadth point in different directions. Usually breadth turns first.</dd>
-      <dt>Stop / R</dt><dd>Stop = the price where you exit a losing trade. R = the money lost if the stop is hit; profits are counted in multiples of R.</dd>
-      <dt>ATR</dt><dd>Average true range: a stock's typical daily move in dollars over 14 sessions. Used to place stops and to judge how stretched a stock is.</dd>
-      <dt>ATR over 50d</dt><dd>How many ATRs the price sits above its 50-day average. Above 4 is stretched: wait for a pause before buying.</dd>
-      <dt>Extended / buy zone</dt><dd>Extended = more than 2 ADR above the 10-day average or 3 ADR above the 20-day: wait. Buy zone = around the 10 and 20-day averages, where a stop is close. See the <a href="#pullbacks">pullback watchlist</a>.</dd>
-      <dt>ADR%</dt><dd>Average daily range (high to low) as a % of price over 20 sessions. Swing traders like 3% or more so a move can pay.</dd>
-      <dt>RVOL</dt><dd>Relative volume: today's volume divided by the 50-day average. 1.5× or more on a breakout shows real demand.</dd>
-      <dt>VARS</dt><dd>Volatility-adjusted relative strength, 1 to 99: 3-month return divided by how much the stock swings. High VARS = strong and orderly.</dd>
-      <dt>Group rank</dt><dd>Where an industry group ranks this week (#1 strongest) on a 0–100 score blending its stocks' returns, trend and new highs.</dd>
-      <dt>Distribution day</dt><dd>An index falls 0.2%+ on higher volume than the day before: a sign of big funds selling. 6+ in 25 sessions often precedes a correction.</dd>
-      <dt>Tight base / pullback</dt><dd>The two buy setups: a narrow 10-day range near highs (buy the breakout), or a strong stock dipping to its 20-day average (buy the turn up).</dd>
-      <dt>Failed bounce / breakdown</dt><dd>The two short setups: a weak stock rallying into its falling 20-day average then turning down, or a tight range breaking its 10-day low.</dd>
-      <dt>Put option</dt><dd>The right to sell 100 shares at the strike price before expiry. It gains when the stock falls; the premium paid is the most you can lose.</dd>
-      <dt>Momentum burst</dt><dd>Stockbee's term for a sharp 3 to 5 day move (often 8 to 20%) that starts with a 4%+ day on rising volume. Bearish bursts are the mirror image.</dd>
-      <dt>2LYNCH</dt><dd>Stockbee's checklist for burst quality: not up 2 days in a row, Linear prior move, Young move, Narrow or down prior day, Consolidation, closing near the High.</dd>
-      <dt>Burst ratio</dt><dd>Up-4% stocks divided by down-4% stocks over 5 or 10 days. Above 2 = breakouts working; below 0.5 = breakdowns working.</dd>
-      <dt>Expectancy</dt><dd>Average result per trade in R. Positive expectancy over many trades is what makes a process profitable.</dd>
+      <div><dt>Breadth</dt><dd>How many stocks take part in a market move. Broad = most stocks rising; narrow = a few big stocks carry the index.</dd></div>
+      <div><dt>Moving average (20d, 50d, 200d)</dt><dd>The average closing price over the last 20, 50 or 200 trading days. Price above it = uptrend on that timeframe.</dd></div>
+      <div><dt>New high / new low</dt><dd>The stock traded above (below) every price of the past 1 month, 6 months or 52 weeks.</dd></div>
+      <div><dt>Advancers / decliners</dt><dd>Stocks that closed up / down versus the previous day.</dd></div>
+      <div><dt>Stage analysis</dt><dd>Stan Weinstein's four stages, judged on the 30-week (150-day) average: 1 basing, 2 advancing, 3 topping, 4 declining. Buy in Stage 2, avoid Stage 4.</dd></div>
+      <div><dt>Up from open</dt><dd>A stock trading above its opening price today: buyers controlled the session after the open.</dd></div>
+      <div><dt>Up on volume</dt><dd>A stock up on at least twice its 50-day average volume: heavy, likely institutional, buying.</dd></div>
+      <div><dt>A/D line</dt><dd>Running total of advancers minus decliners. Its direction matters, not its level.</dd></div>
+      <div><dt>McClellan oscillator</dt><dd>Difference between a fast (19-day) and slow (39-day) average of daily net advances. Measures breadth momentum.</dd></div>
+      <div><dt>Monthly thrust</dt><dd>Stocks up 25%+ in 20 sessions minus stocks down 25%+.</dd></div>
+      <div><dt>RS rating</dt><dd>Relative strength: 1 to 99 rank of a stock's 12-month performance against all others here.</dd></div>
+      <div><dt>VIX</dt><dd>The market's expected 30-day volatility of the S&amp;P 500, priced from options. Rises when investors are fearful.</dd></div>
+      <div><dt>Equal weight (RSP)</dt><dd>A version of the S&amp;P 500 where every company counts the same, so it shows how the average stock is doing.</dd></div>
+      <div><dt>Divergence</dt><dd>When the index and breadth point in different directions. Usually breadth turns first.</dd></div>
+      <div><dt>Stop / R</dt><dd>Stop = the price where you exit a losing trade. R = the money lost if the stop is hit; profits are counted in multiples of R.</dd></div>
+      <div><dt>ATR</dt><dd>Average true range: a stock's typical daily move in dollars over 14 sessions. Used to place stops and to judge how stretched a stock is.</dd></div>
+      <div><dt>ATR over 50d</dt><dd>How many ATRs the price sits above its 50-day average. Above 4 is stretched: wait for a pause before buying.</dd></div>
+      <div><dt>Extended / buy zone</dt><dd>Extended = more than 2 ADR above the 10-day average or 3 ADR above the 20-day: wait. Buy zone = around the 10 and 20-day averages, where a stop is close. See the <a href="#pullbacks">pullback watchlist</a>.</dd></div>
+      <div><dt>ADR%</dt><dd>Average daily range (high to low) as a % of price over 20 sessions. Swing traders like 3% or more so a move can pay.</dd></div>
+      <div><dt>RVOL</dt><dd>Relative volume: today's volume divided by the 50-day average. 1.5× or more on a breakout shows real demand.</dd></div>
+      <div><dt>VARS</dt><dd>Volatility-adjusted relative strength, 1 to 99: 3-month return divided by how much the stock swings. High VARS = strong and orderly.</dd></div>
+      <div><dt>Group rank</dt><dd>Where an industry group ranks this week (#1 strongest) on a 0–100 score blending its stocks' returns, trend and new highs.</dd></div>
+      <div><dt>Distribution day</dt><dd>An index falls 0.2%+ on higher volume than the day before: a sign of big funds selling. 6+ in 25 sessions often precedes a correction.</dd></div>
+      <div><dt>Tight base / pullback</dt><dd>The two buy setups: a narrow 10-day range near highs (buy the breakout), or a strong stock dipping to its 20-day average (buy the turn up).</dd></div>
+      <div><dt>Failed bounce / breakdown</dt><dd>The two short setups: a weak stock rallying into its falling 20-day average then turning down, or a tight range breaking its 10-day low.</dd></div>
+      <div><dt>Put option</dt><dd>The right to sell 100 shares at the strike price before expiry. It gains when the stock falls; the premium paid is the most you can lose.</dd></div>
+      <div><dt>Momentum burst</dt><dd>Stockbee's term for a sharp 3 to 5 day move (often 8 to 20%) that starts with a 4%+ day on rising volume. Bearish bursts are the mirror image.</dd></div>
+      <div><dt>2LYNCH</dt><dd>Stockbee's checklist for burst quality: not up 2 days in a row, Linear prior move, Young move, Narrow or down prior day, Consolidation, closing near the High.</dd></div>
+      <div><dt>Burst ratio</dt><dd>Up-4% stocks divided by down-4% stocks over 5 or 10 days. Above 2 = breakouts working; below 0.5 = breakdowns working.</dd></div>
+      <div><dt>Expectancy</dt><dd>Average result per trade in R. Positive expectancy over many trades is what makes a process profitable.</dd></div>
     </dl>
   </div>
 <div class="sub" id="h-how">
   <div class="wrap panel">
     <h2>How this view works</h2>
     <dl class="gloss">
-      <dt>The universe</dt><dd>All liquid US stocks the overview uses (US stocks above $1B market cap plus recent IPOs, trading $20M+ a day), each counted equally.</dd>
-      <dt>Per 100 stocks</dt><dd>Counts are divided by the number of stocks that day, so readings stay comparable as the list changes.</dd>
-      <dt>Percentile</dt><dd>Where today ranks among every session in the history: 90% means only 10 days in 100 were higher.</dd>
-      <dt>Realized volatility</dt><dd>How much the S&amp;P 500 actually moved over the last 20 days, as a yearly %. Compare it with the VIX (expected moves).</dd>
-      <dt>Up 25% in a month</dt><dd>Stocks up 25% or more over 20 sessions, per 100 stocks. Bursts mark powerful rallies.</dd>
-      <dt>History length</dt><dd>Set by the data job's --years setting (3 years by default; the first ~200 days are used to warm up the 200-day average).</dd>
+      <div><dt>The universe</dt><dd>All liquid US stocks the overview uses (US stocks above $1B market cap plus recent IPOs, trading $20M+ a day), each counted equally.</dd></div>
+      <div><dt>Per 100 stocks</dt><dd>Counts are divided by the number of stocks that day, so readings stay comparable as the list changes.</dd></div>
+      <div><dt>Percentile</dt><dd>Where today ranks among every session in the history: 90% means only 10 days in 100 were higher.</dd></div>
+      <div><dt>Realized volatility</dt><dd>How much the S&amp;P 500 actually moved over the last 20 days, as a yearly %. Compare it with the VIX (expected moves).</dd></div>
+      <div><dt>Up 25% in a month</dt><dd>Stocks up 25% or more over 20 sessions, per 100 stocks. Bursts mark powerful rallies.</dd></div>
+      <div><dt>History length</dt><dd>Set by the data job's --years setting (3 years by default; the first ~200 days are used to warm up the 200-day average).</dd></div>
     </dl>
   </div>
 </div>
@@ -852,5 +857,6 @@
 <script src="themes.js"></script>
 <script src="ai.js"></script>
 <script src="flow.js"></script>
+<script src="look.js"></script>
 </body>
 </html>
