@@ -82,9 +82,9 @@ def earnings_finnhub(key: str, tickers: set[str], days: int = 21) -> list[dict] 
 
 def earnings_nasdaq(tickers: set[str], days: int = 21) -> list[dict] | None:
     """Nasdaq's public earnings calendar (no key). One request per weekday."""
-    out, d = [], dt.date.today()
+    out, d, fails = [], dt.date.today(), 0
     end = d + dt.timedelta(days=days)
-    while d <= end:
+    while d <= end and fails < 2:        # two misses in a row: the service is down, stop waiting for it
         if d.weekday() < 5:
             try:
                 js = _get(f"https://api.nasdaq.com/api/calendar/earnings?date={d}",
@@ -95,8 +95,10 @@ def earnings_nasdaq(tickers: set[str], days: int = 21) -> list[dict] | None:
                         tm = str(r.get("time", ""))
                         out.append({"t": t, "d": str(d), "eps": None,
                                     "when": "before open" if "pre" in tm else "after close" if "after" in tm else ""})
+                fails = 0
             except Exception as exc:  # noqa: BLE001
                 print(f"[earnings] nasdaq {d}: {exc}")
+                fails += 1
             time.sleep(0.6)
         d += dt.timedelta(days=1)
     return out
@@ -133,6 +135,45 @@ def fomc_events(days: int = 45) -> list[dict]:
     out = [{"d": d, "ev": "Fed rate decision (FOMC)", "why": FOMC_WHY, "imp": "High"} for d in FOMC_DECISIONS]
     out += [{"d": d, "ev": e, "why": w, "imp": i} for d, e, w, i in FOMC_OTHER]
     return [e for e in out if str(today) <= e["d"] <= str(end)]
+
+
+# Published release dates, used on their own when FRED is empty or down and merged with it otherwise.
+# Sources (update once a year, when the next year's dates are published):
+#   https://www.bls.gov/schedule/news_release/  (cpi.htm, empsit.htm, ppi.htm, jolts.htm)
+#   https://www.census.gov/retail/release_schedule.html
+# GDP and PCE dates are read live from BEA (econ_bea).
+SCHEDULED = {
+    "Employment Situation": "2027-01-08 2027-02-05 2027-03-05 2027-04-02 2027-05-07 2027-06-04 2027-07-02 "
+                            "2027-08-06 2027-09-03 2027-10-08 2027-11-05 2027-12-03",
+    "Consumer Price Index": "2027-01-13 2027-02-11 2027-03-10 2027-04-13 2027-05-12 2027-06-10 2027-07-14 "
+                            "2027-08-11 2027-09-14 2027-10-14 2027-11-10 2027-12-10",
+    "Producer Price Index": "2027-01-14 2027-02-12 2027-03-12 2027-04-14 2027-05-13 2027-06-11 2027-07-15 "
+                            "2027-08-10 2027-09-10 2027-10-15 2027-11-12 2027-12-15",
+    "Job Openings and Labor Turnover Survey": "2027-01-05 2027-02-02 2027-03-09 2027-03-30 2027-05-04 2027-06-02 "
+                                              "2027-06-29 2027-08-03 2027-08-31 2027-10-05 2027-11-02 2027-12-01",
+    "Advance Monthly Sales for Retail and Food Services": "2027-01-15 2027-02-17 2027-03-16 2027-04-16 2027-05-14 "
+                                                          "2027-06-16 2027-07-16 2027-08-16 2027-09-16 2027-10-15 "
+                                                          "2027-11-16 2027-12-15",
+}
+
+
+def _release_rows(dates: dict[str, list[str]], days: int) -> list[dict]:
+    today, end = str(dt.date.today()), str(dt.date.today() + dt.timedelta(days=days))
+    return [{"d": d, "ev": lbl, "why": why, "imp": imp}
+            for name, lbl, why, imp in MAJOR_RELEASES for d in dates.get(name, []) if today <= d <= end]
+
+
+def econ_scheduled(days: int = 45) -> list[dict]:
+    if str(dt.date.today()) > "2027-11-15":
+        print("[extras] economic calendar: SCHEDULED ends in December 2027, add the 2028 dates")
+    return _release_rows({k: v.split() for k, v in SCHEDULED.items()}, days)
+
+
+def econ_bea(days: int = 45) -> list[dict]:
+    """GDP and PCE dates from BEA's public release schedule (no key)."""
+    js = _get("https://apps.bea.gov/API/signup/release_dates.json").json()
+    return _release_rows({n: [d[:10] for d in (js.get(n) or {}).get("release_dates", [])]
+                          for n in ("Gross Domestic Product", "Personal Income and Outlays")}, days)
 
 
 def merge_events(*lists) -> list[dict]:
@@ -211,10 +252,11 @@ def load_live(tickers: set[str], idx_frames: dict[str, pd.DataFrame]) -> dict:
     return {
         "dist": {s: safe(f"distribution {s}", distribution_days, idx_frames.get(s)) for s in ("^GSPC", "^IXIC")},
         "earnings": earn,
-        "econ": merge_events(fomc_events(), safe("economic calendar (fred)", econ_fred, rk) if rk else None),
+        "econ": merge_events(fomc_events(), econ_scheduled(), safe("economic calendar (bea)", econ_bea),
+                             safe("economic calendar (fred)", econ_fred, rk) if rk else None),
         "news": safe("news (finnhub)", news_finnhub, fk) if fk else None,
         "putcall": safe("put/call (cboe)", put_call_cboe),
-        "sources": {"earnings": "Finnhub" if fk else "Nasdaq public calendar", "econ": "FRED + Fed calendar" if rk else "Fed calendar only (add FRED key for data releases)",
+        "sources": {"earnings": "Finnhub" if fk else "Nasdaq public calendar", "econ": "Fed, BLS, BEA and Census calendars" + (" + FRED" if rk else ""),
                     "news": "Finnhub" if fk else None},
     }
 

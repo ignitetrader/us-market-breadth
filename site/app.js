@@ -61,7 +61,7 @@ function hero() {
   $('#meta').innerHTML = `Market ${isOpen ? 'open' : 'closed'} · <span class="refr" title="Data built ${esc(new Date(D.generatedAt).toLocaleString())}">Refreshed <b>${esc(new Date(D.generatedAt).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'}))}</b> (${ago < 1 ? 'just now' : ago < 90 ? ago + ' min ago' : ago < 2880 ? Math.round(ago / 60) + ' h ago' : Math.round(ago / 1440) + ' d ago'})</span> · prices to ${esc(dLong(D.asOf))} · ${D.mode !== 'live' ? '<span class="tag">Demo data</span>' : isOpen && ago > 60 ? `<span class="tag stale" title="The 30-minute refresh has not run or failed since ${esc(new Date(D.generatedAt).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}))}. Check the Actions tab on GitHub.">Not refreshing</span>` : '<span class="tag live">Live data</span>'}`;
   $('#src').textContent = `Source: ${D.source}. Built ${new Date(D.generatedAt).toLocaleString()}.`;
   const so = D.extras?.sources ?? {};
-  $('#src2').textContent = `Earnings: ${so.earnings ?? 'not loaded'}. Economic calendar: ${so.econ ?? 'not loaded (needs free FRED key)'}. News: ${so.news ?? 'not loaded (needs free Finnhub key)'}. Put/call: Cboe daily statistics. Distribution days: computed from index price and volume.`;
+  $('#src2').textContent = `Earnings: ${so.earnings ?? 'not loaded'}. Economic calendar: ${so.econ ?? 'not loaded'}. News: ${so.news ?? 'not loaded (needs free Finnhub key)'}. Put/call: Cboe daily statistics. Distribution days: computed from index price and volume.`;
 }
 
 /* ---------- data-update failure banner (status.json is written by every workflow run) ---------- */

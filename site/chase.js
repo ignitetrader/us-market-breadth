@@ -70,7 +70,7 @@ const check = () => {
   const {S, esc, fmt, dWk, tv, sig} = B(), out = $('#pb-out'), q = $('#pb-q').value.trim().toUpperCase().replace(/^.*:/, '');
   if (!q) { out.innerHTML = ''; return; }
   const s = S.find(x => x.t.toUpperCase() === q);
-  if (!s) { out.innerHTML = `<p class="note">${esc(q)} is not in today's list (US stocks above $1B trading $20M+ a day).</p>`; return; }
+  if (!s) { out.innerHTML = `<p class="note">No data for ${esc(q)}. ${/^[A-Z.]{1,6}$/.test(q) ? 'The site covers US stocks worth $1B+ that trade $20M+ a day, not funds (ETFs) or smaller stocks. If this one is bigger than that, it is missing from our list, so check its chart directly' : 'Type a US ticker such as AAPL'}.</p>`; return; }
   const sh = curSide() === 'short', c = sh ? window.BPFlush(s) : window.BPChase(s), v = window.BPVerdict(s), M = window.BPChaseMkt(curSide()), G = sig(), $f = x => '$' + fmt(x, 2), L = [], add = (lv, k, t) => L.push(`<li><i class="lg ${lv}"></i><b>${k}</b><span>${t}</span></li>`);
   const rs = s.rs ?? 50, earn = s.ed != null && s.ed >= 0 && s.ed <= 7;
   const fit = sh ? !s.a50 && !s.a200 && rs <= (s.u200 === false ? 40 : 30) : s.a50 && s.a200 && s.u200 !== false && rs >= 70;

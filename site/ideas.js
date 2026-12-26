@@ -214,6 +214,12 @@ window.BPBursts = () => {
   $('#mb-play').innerHTML = `<b>${up ? 'Bullish' : 'Bearish'} bursts in a ${esc(env.toLowerCase())} market, 10-day ratio ${r10 == null ? '–' : fmt(r10, 2)}.</b> ` +
     (fit === 'good' ? 'Conditions favour this side: act on the best-scoring names.' : fit === 'bad' ? 'Conditions work against this side: most of these will fail. Skip or trade very small.' : 'Mixed conditions: only 6-of-6 setups, smaller size, quick profits.');
   $('#mb-count').innerHTML = `<b>${rows.length}</b> of ${all.length} ${up ? 'bullish' : 'bearish'} bursts today score ${min || 'any'}${min ? '+ on 2LYNCH' : ''}.`;
+  // say why the list is short instead of leaving it blank
+  const L = B().H.at(-1), best = all.length ? Math.max(...all.map(s => s.mb.n)) : 0, big = up ? L.u4a : L.d4a, half = (window.NYSE_HOLIDAYS ?? []).some(h => h[0] === D.asOf && !/^closed|closed all/i.test(h[1]) && /early|1 ?pm|1:00|half/i.test(h[1]));
+  const quiet = half ? ' The market closed early that day, so volume was light and few moves qualify.' : '';
+  $('#mb-count').innerHTML += !all.length ? ` ${big ?? 0} stocks ${up ? 'rose' : 'fell'} 4%+, but none did it on higher volume than the day before with a close near the ${up ? 'high' : 'low'}.${quiet}`
+    : !rows.length ? ` The best score is ${best} of 6, so nothing qualifies: that is a real answer, not missing data.${quiet} <button class="btn" type="button" id="mb-loosen">Show the ${all.filter(s => s.mb.n === best).length} scoring ${best}</button>` : '';
+  const lo = $('#mb-loosen'); if (lo) lo.onclick = () => { const o = [...$('#mb-min').options].filter(o => +o.value <= best).sort((a, b) => b.value - a.value)[0]; if (o) { $('#mb-min').value = o.value; $('#mb-min').dispatchEvent(new Event('input')); } };
   B().table('mb-tbl', rows, ['t', 'mbq', 'ind', 'grp', 'c1', 'mbvr', 'mbti', 'rs', 'mbplan', 'ed'], 'mbn');
   $('#mb-title').textContent = all.length ? `Momentum bursts: ${S.filter(s => s.mb?.d === 'up').length} bullish, ${S.filter(s => s.mb?.d === 'dn').length} bearish today` : 'Momentum bursts';
   $('#mb-tv').onclick = e => B().saveFile(rows.map(s => s.t).join(','), 'Momentum bursts', 'txt', e.currentTarget);

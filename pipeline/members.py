@@ -2,14 +2,18 @@
 
 Free sources, no keys:
   S&P 500      State Street SPY daily holdings (fallback: Wikipedia list)
-  Nasdaq 100   Wikipedia "Nasdaq-100" constituents table
-  Russell 2000 iShares IWM holdings CSV
-Any source that fails is skipped; the site then shows that index as "not available".
+  Nasdaq 100   Nasdaq.com list (fallback: Wikipedia constituents table)
+  Russell 2000 iShares IWM holdings CSV (fallback: US stocks ranked 1,001-3,000 by market cap)
+If every source for an index fails, the last list that loaded is reused (kept in pipeline/.cache)
+and its date is shown in the source name.
 """
 from __future__ import annotations
 
+import datetime as dt
 import io
+import json
 import re
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -20,9 +24,11 @@ BROWSER = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/
 NASDAQ_HDR = {"User-Agent": "Mozilla/5.0", "Accept": "application/json",
               "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.][A-Z])?$")
-IWM_CSV = ("https://www.ishares.com/us/products/239710/ishares-russell-2000-etf/1467271812596.ajax"
-           "?fileType=csv&fileName=IWM_holdings&dataType=fund")
-NDX_WIKI = "https://en.wikipedia.org/wiki/Nasdaq-100"
+IWM_BASE = "https://www.ishares.com/us/products/239710/ishares-russell-2000-etf/"
+IWM_CSVS = (IWM_BASE + "latest-holdings.csv",
+            IWM_BASE + "1467271812596.ajax?fileType=csv&fileName=IWM_holdings&dataType=fund")
+NDX_WIKIS = ("https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies", "https://en.wikipedia.org/wiki/Nasdaq-100")
+LAST_GOOD = Path(__file__).resolve().parent / ".cache" / "members.json"
 SPX_WIKI = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
 
 
@@ -70,7 +76,11 @@ def _ndx() -> tuple[list[str], str]:
         print(f"[members] ndx nasdaq.com: {len(t)} rows")
     except Exception as exc:  # noqa: BLE001
         print(f"[members] ndx nasdaq.com failed: {exc!r}")
-    return _wiki_tickers(NDX_WIKI), "Wikipedia"
+    for url in NDX_WIKIS:
+        t = _wiki_tickers(url)
+        if len(t) >= 90:
+            return t, "Wikipedia"
+    return [], "Wikipedia"
 
 
 def _rut_proxy() -> tuple[list[str], str]:
@@ -86,16 +96,17 @@ def _rut_proxy() -> tuple[list[str], str]:
 
 
 def _rut() -> tuple[list[str], str]:
-    try:
-        return _rut_ishares()
-    except Exception as exc:  # noqa: BLE001
-        print(f"[members] rut iShares failed: {exc!r}")
+    for url in IWM_CSVS:
+        try:
+            return _rut_ishares(url)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[members] rut iShares failed: {exc!r}"[:300])
     return _rut_proxy()
 
 
-def _rut_ishares() -> tuple[list[str], str]:
+def _rut_ishares(url: str) -> tuple[list[str], str]:
     import requests
-    r = requests.get(IWM_CSV, headers=BROWSER, timeout=60)
+    r = requests.get(url, headers=BROWSER, timeout=60)
     r.raise_for_status()
     text = r.content.decode("utf-8-sig", errors="replace")
     if "\x00" in text:                                  # UTF-16 file
@@ -119,16 +130,31 @@ def _rut_ishares() -> tuple[list[str], str]:
 
 def load_members() -> tuple[dict[str, list[str]], dict[str, str]]:
     mem, src = {}, {}
+    try:
+        good = json.loads(LAST_GOOD.read_text())
+    except (OSError, ValueError):
+        good = {}
     for key, fn in (("spx", _spx), ("ndx", _ndx), ("rut", _rut)):
+        t, s = [], ""
         try:
             t, s = fn()
-            if len(t) >= 80:
-                mem[key], src[key] = t, s
-                print(f"[members] {key}: {len(t)} tickers from {s}")
-            else:
-                print(f"[members] {key}: too few tickers ({len(t)}), skipped")
         except Exception as exc:  # noqa: BLE001
             print(f"[members] {key} failed: {exc!r}")
+        if len(t) >= 80:
+            good[key] = {"t": t, "src": s, "d": str(dt.date.today())}
+        elif key in good:
+            g = good[key]
+            t, s = g["t"], f"{g['src']}, saved {g['d']}"
+        else:
+            print(f"[members] {key}: too few tickers ({len(t)}), skipped")
+            continue
+        mem[key], src[key] = t, s
+        print(f"[members] {key}: {len(t)} tickers from {s}")
+    try:
+        LAST_GOOD.parent.mkdir(parents=True, exist_ok=True)
+        LAST_GOOD.write_text(json.dumps(good))
+    except OSError as exc:
+        print(f"[members] could not save the lists: {exc}")
     return mem, src
 
 

@@ -50,7 +50,7 @@ Everything lives on one page. The left sidebar has 17 items in five groups; clic
 | Distribution days (S&P 500, Nasdaq) | Computed from index price + volume (Yahoo) | No | Always on |
 | Earnings dates | Finnhub earnings calendar; falls back to Nasdaq's public calendar | Free Finnhub key recommended | Sign up at finnhub.io, add secret `FINNHUB_KEY` |
 | Market news | Finnhub general news | Free Finnhub key | Same `FINNHUB_KEY` |
-| Economic calendar (CPI, jobs, GDP, PCE, PPI, retail sales, JOLTS) | FRED release dates (St. Louis Fed), exact release names only | Free FRED key | Request a key at fredaccount.stlouisfed.org, add secret `FRED_KEY` |
+| Economic calendar (CPI, jobs, GDP, PCE, PPI, retail sales, JOLTS) | Published BLS and Census dates, BEA schedule, plus FRED when it has them | Nothing; FRED key optional | Update `SCHEDULED` in `pipeline/extras.py` once a year |
 | Fed rate decisions (FOMC) | Official Fed meeting calendar, built into `pipeline/extras.py` (`FOMC_DECISIONS`) | None | Update the list once a year from federalreserve.gov/monetarypolicy/fomccalendars.htm |
 | Put/call ratios | Cboe daily market statistics page | No (unofficial, may break) | Always on |
 
@@ -112,6 +112,7 @@ GitHub's own schedule is best-effort and on some repos never fires. A free outsi
 | Indexes | S&P 500, Nasdaq, Russell 2000, RSP, SPY, VIX from Yahoo: last, returns, % off 52w high, above 50d/200d |
 | Sector scoreboard | Per GICS sector: % above 50d/200d, median 1M and 3M return, % at 3M high, median RS |
 | Universe | `--universe us_all` (default): every US-listed common stock with market cap ≥ `--min-cap` ($1B), plus recent IPOs whose market cap isn't published yet, from Nasdaq's public screener, using Nasdaq's sector/industry names; falls back to the S&P 1500 (Wikipedia, GICS) if the screener fails. Then stocks trading under $20M a day are dropped |
+| Missing stocks | `pipeline/universe_fill.py`: about once a day the list is compared with the official symbol directory (nasdaqtrader.com). Liquid stocks it lacks, such as new listings while Nasdaq's screener is down, are added with market cap and industry from Yahoo, and funds are removed |
 | ETFs | `pipeline/etfs.py`: 49 broad, sector, industry, commodity, bond and crypto ETFs (SPY, QQQ, SMH, IGV, XBI, KRE, ITA, XHB, IYT, XRT, XOP, GDX, IBIT…): returns 1D to YTD, 3M return vs SPY, % off high, trend vs 20/50/200d, RS rank among the ETFs. Edit `ETF_GROUPS` to change the list |
 | ETF holdings | Full daily holdings for State Street SPDR funds (SPY, XLK…XLU, XBI, KRE, XOP, XHB, XRT…) from ssga.com; top 10 holdings from Yahoo for other issuers. Shown in the ETF section's "Stocks by RS" view, sorted by RS and coloured by freshest high |
 | Group score (rotation view) | Per industry with 5+ stocks, percentile rank across groups of: median 1M return, median 3M return, % above 50d, % within 5% of 52w high, % in the top 20% of all stocks by 3M return; averaged ×100. Scored weekly for 13 weeks |

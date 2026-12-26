@@ -75,14 +75,14 @@ BAD_NAME = r"Warrant|Preferred|Depositary Shares? Representing|\bUnits?\b|\bRigh
 UNIVERSE_CACHE = Path(__file__).resolve().parent / ".cache" / "universe.csv"
 
 
-def _nasdaq_get(url: str, tries: int = 3) -> dict:
+def _nasdaq_get(url: str, tries: int = 2) -> dict:
     """GET a Nasdaq screener URL with retries: the API often times out for a minute or two."""
     import requests
     last = None
     for i in range(tries):
         try:
             r = requests.get(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json",
-                                           "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}, timeout=90)
+                                           "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}, timeout=45)
             r.raise_for_status()
             return r.json()
         except Exception as exc:  # noqa: BLE001
@@ -319,6 +319,18 @@ def load_prices_yahoo(tickers: list[str], period: str = "3y", batch: int = 150) 
                 time.sleep(5 * (attempt + 1))
         else:
             continue
+        # single tickers fail at random ("database is locked"): retry them one by one, or they lose today's bar
+        got = df["Close"] if "Close" in df.columns.get_level_values(0) else pd.DataFrame()
+        bad = [s for s in chunk if s not in got.columns or got[s].isna().all()]
+        if bad and len(bad) <= 20 and len(chunk) > 1:
+            try:
+                again = yf.download(bad, period=period, interval="1d", auto_adjust=True, group_by="column", threads=False, progress=False)
+                ok = [s for s in bad if s in again["Close"].columns and again["Close"][s].notna().any()]
+                if ok:
+                    print(f"[prices] recovered on retry: {', '.join(ok)}")
+                    df = pd.concat([df.drop(columns=[c for c in df.columns if c[1] in ok]), again.loc[:, [c for c in again.columns if c[1] in ok]]], axis=1)
+            except Exception as exc:  # noqa: BLE001
+                print(f"[prices] retry failed for {len(bad)} tickers: {exc!r}"[:200])
         for f in parts:
             if f in df.columns.get_level_values(0):
                 parts[f].append(df[f])
@@ -415,7 +427,7 @@ def load_prices_cached(tickers: list[str], period: str = "3y", keep_rows: int = 
         if len(ov):
             cols = [t for t in have if t in fc.columns]
             ratio = (fc.loc[ov, cols] / c.loc[ov, cols]).median()
-            drift = ratio[(ratio - 1).abs() > 0.005].index.tolist()
+            drift = ratio[(ratio - 1).abs() > 0.001].index.tolist()
             if drift:
                 print(f"[cache] {len(drift)} tickers re-adjusted by Yahoo (split/dividend), refetching: {', '.join(drift[:15])}{' …' if len(drift) > 15 else ''}")
             refetch += drift
@@ -982,6 +994,14 @@ def main() -> None:
         source = "Demo data (synthetic prices, not real stocks)"
     else:
         uni = load_universe(a.universe, a.min_cap)
+        if a.universe == "us_all" and "cap" in uni:
+            try:   # add liquid stocks the list lacks (new listings while the screener is down), drop funds
+                import universe_fill
+                uni = fix_sectors(universe_fill.fill(uni, watch_tickers(), a.min_cap, MIN_DOLLAR_VOL, load_prices_yahoo))
+                UNIVERSE_CACHE.parent.mkdir(parents=True, exist_ok=True)
+                uni.to_csv(UNIVERSE_CACHE, index=False)      # so the list no longer shrinks from one fallback to the next
+            except Exception as exc:  # noqa: BLE001
+                print(f"[fill] skipped: {exc!r}"[:300])
         px = load_prices_cached(uni.ticker.tolist(), period=f"{a.years}y")
         try:
             idx = load_indices_yahoo(period=f"{a.years}y")
