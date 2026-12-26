@@ -139,8 +139,10 @@ const T = {
   rs() { const {S} = B(), n = S.filter(s => s.rs >= 80 && s.a50).length, pc = n / S.length;
     const w = S.filter(s => s.rs != null && s.rs <= 20 && !s.a50).length;
     return [pc >= 0.12 ? 'good' : pc < 0.05 ? 'bad' : 'neu', `${n} stocks have RS 80+ above their 50-day (the long shortlist); ${w} have RS 20 or lower below it (the short shortlist, see the Short setups preset).`]; },
-  pullbacks() { const M = window.BPChaseMkt?.(); if (!M?.total) return null; const {fmt} = B();
-    return [M.hot ? 'neu' : M.zone >= M.ext ? 'good' : 'neu', `Of ${M.total} leaders, ${M.zone} are in the buy zone, ${M.near} are close and ${M.ext} (${fmt(M.pct, 0)}%) are too extended to buy.${M.hot ? ' The market rally is stretched too, so stick to the buy zone.' : ''}`]; },
+  pullbacks() { const {fmt} = B(), Ms = window.BPChaseShown && [window.BPChaseShown()].map(d => window.BPChaseMkt(d)).filter(M => M.total); if (!Ms?.length) return null;
+    return [Ms.some(M => M.hot) ? 'neu' : Ms.every(M => M.zone >= M.ext) ? 'good' : 'neu', Ms.map(M => M.side === 'short'
+      ? `Of ${M.total} weak stocks, ${M.zone} are in the short zone, ${M.near} are close and ${M.ext} (${fmt(M.pct, 0)}%) have flushed too far to short.${M.hot ? ' The selloff is stretched too, so wait for bounces.' : ''}`
+      : `Of ${M.total} leaders, ${M.zone} are in the buy zone, ${M.near} are close and ${M.ext} (${fmt(M.pct, 0)}%) are too extended to buy.${M.hot ? ' The market rally is stretched too, so stick to the buy zone.' : ''}`).join(' ')]; },
   shorts() { const {S, sig} = B(), w = S.filter(s => s.rs != null && s.rs <= 30 && !s.a50 && (s.dv ?? 0) >= 20 && !s.a200 && s.u200 === false), set = w.filter(s => window.BPVerdict(s).lv === 'short').length, G = sig();
     return [G?.side === 'short' ? 'bad' : G?.side === 'both' ? 'neu' : 'good', `${w.length} weak stocks in Stage 4 downtrends, ${set} with a short entry today. Market bias: ${G?.env?.[0] ?? '–'}${G?.side === 'long' ? ', so keep shorts small' : G?.side === 'short' ? ', so this is where to press' : ', so half size'}.${G?.wash ? ' The market is washed out: wait for bounces to fail.' : ''}`]; },
   'near-highs'() { const {S, fmt} = B(), n = S.filter(s => s.d52 != null && s.d52 <= 5).length, pc = 100 * n / S.length;

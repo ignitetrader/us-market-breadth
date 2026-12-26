@@ -74,6 +74,9 @@ window.BPVerdict = s => {
     const sp = shortPlan(s);
     if (earn) return {lv: 'neu', v: 'Wait', why: `weak, but earnings ${dWk(s.e)}: gaps make stops unreliable`};
     if (s.x50 != null && s.x50 <= -4) return {lv: 'sw', v: 'Short watch', why: `oversold (${fmt(s.x50, 1)} ATR below its 50-day): wait for a bounce into the 20-day, then short the failure`};
+    const fl = window.BPFlush?.(s);
+    if (fl && !s.a50 && rs <= 40 && fl.state === 'ext') return {lv: 'sw', v: 'Short watch', ext: true, why: `flushed, ${fl.x10 < -2 ? `${fmt(-fl.x10, 1)} ADR below its 10-day` : `${fmt(-fl.x20, 1)} ADR below its 20-day`}: don't chase it down, set an alert at ${$f(fl.alert)}`};
+    if (fl && sp && !s.a50 && rs <= 40 && sp.entry < fl.min) return {lv: 'sw', v: 'Short watch', ext: true, why: `its breakdown price ${$f(sp.entry)} is already flushed: don't chase it down, set an alert at ${$f(fl.alert)}`};
     if (sp && rs <= 40 && !s.a50 && gr > n / 2) return {lv: 'short', v: 'Short setup' + sizeTxt(G.sm), plan: sp,
       why: `${sp.type.toLowerCase()} below ${$f(sp.entry)}, stop ${$f(sp.stop)} (${fmt(sp.risk, 1)}%)`};
     if (sp && rs <= 40 && !s.a50) return {lv: 'sw', v: 'Short watch', plan: sp, why: `${sp.type.toLowerCase()} set up, but its group is not weak (#${gr} of ${n})`};
@@ -219,6 +222,7 @@ window.BPBursts = () => {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-size]'); if (!b) return;
   const [en, st, rk] = b.dataset.size.split(',');
+  document.querySelector(`#sz-side button[data-s="${+st > +en ? 'short' : 'long'}"]`)?.click();
   $('#sz-entry').value = en; $('#sz-stop').value = st; $('#sz-risk').value = rk;
   $('#sz-stop').dispatchEvent(new Event('input', {bubbles: true}));
   B().goTo('sizer');

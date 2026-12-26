@@ -355,6 +355,10 @@ const COL = {
   czone: {h: 'Buy zone', num: 1, f: s => `<span style="white-space:nowrap">$${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>`},
   cgo: {h: 'Drop to alert', num: 1, f: s => fmt(s.cgo, 1) + '%'},
   crisk: {h: 'Stop distance', num: 1, f: s => s.crisk <= 0 ? '–' : `<span class="${s.crisk > 8 ? 'neg' : ''}">${fmt(s.crisk, 1)}%</span>`},
+  sx: {h: 'ADR vs 10d', num: 1, f: s => `<span class="${s.cx < -2 ? 'neg' : ''}">${fmt(s.cx, 1)}</span>`},
+  sx20: {h: 'ADR vs 20d', num: 1, f: s => `<span class="${s.cx20 < -3 ? 'neg' : ''}">${fmt(s.cx20, 1)}</span>`},
+  szone: {h: 'Short zone', num: 1, f: s => `<span style="white-space:nowrap">$${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>`},
+  sgo: {h: 'Bounce to alert', num: 1, f: s => fmt(s.cgo, 1) + '%'},
   cvd: {h: '5d volume vs avg', num: 1, f: s => s.cvd == null ? '–' : `<span class="${s.cvd < 0.8 ? 'pos' : ''}">${fmt(s.cvd, 1)}×</span>`},
   ed: {h: 'Earnings', f: s => s.ed != null && s.ed >= 0 ? (s.ed <= 14 ? `<span class="ebadge">${esc(dShort(s.e))} · ${s.ed}d</span>` : esc(dShort(s.e))) : ''},
 };
