@@ -96,7 +96,7 @@ window.BPFlow = () => {
   const mult = sh => sh ? G.sm : G.lm;
   const shares = (p, sh) => { const per = Math.abs(p.entry - p.stop); if (!acct || !per) return 0; return Math.max(0, Math.floor(Math.min(acct * riskP / 100 * Math.min(1, mult(sh)) / per, acct * capP / 100 / p.entry))); };
   const tbl = ({go, near}, sh) => go.length ? `<div class="scroll"><table class="wf-t"><thead><tr><th style="cursor:default">Stock</th><th style="cursor:default">From</th><th style="cursor:default">Setup</th><th class="num" style="cursor:default">RS</th><th class="num" style="cursor:default">${sh ? 'Sell below' : 'Buy above'}</th><th class="num" style="cursor:default">Stop</th><th class="num" style="cursor:default">Risk</th><th class="num" style="cursor:default">Shares</th></tr></thead><tbody>` +
-      go.map((z, i) => `<tr${i >= 10 ? ' class="wf-more" hidden' : ''}><td><a href="${tv(z.s.t)}" target="_blank" rel="noopener"><b>${esc(z.s.t)}</b></a> <small class="note">${esc((z.s.n ?? '').slice(0, 18))}</small></td><td><small>${esc(z.f)}</small></td><td><small>${esc(z.v.plan.type)}</small></td><td class="num">${z.s.rs}</td><td class="num"><b>${$f(z.v.plan.entry)}</b></td><td class="num">${$f(z.v.plan.stop)}</td><td class="num">${fmt(z.v.plan.risk, 1)}%</td><td class="num">${shares(z.v.plan, sh).toLocaleString() || '–'}</td></tr>`).join('') + `</tbody></table></div>${go.length > 10 ? `<button class="btn wf-all" type="button" aria-expanded="false">Show all ${go.length}</button>` : ''}`
+      go.map((z, i) => `<tr${i >= 10 ? ' class="wf-more" hidden' : ''}><td><a href="${tv(z.s.t)}" target="_blank" rel="noopener"><b>${esc(z.s.t)}</b></a> <small class="note">${esc((z.s.n ?? '').slice(0, 18))}</small></td><td><small>${esc(z.f)}</small></td><td><small>${esc(z.v.plan.type)}</small></td><td class="num">${z.s.rs}</td><td class="num"><b>${$f(z.v.plan.entry)}</b>${sh ? '' : `<br><small class="note" style="white-space:nowrap" title="Don't pay above this: entry plus 60% of ATR, or where it becomes extended, whichever is lower">max ${$f(window.BPMaxPay(z.s, z.v.plan))}</small>`}</td><td class="num">${$f(z.v.plan.stop)}</td><td class="num">${fmt(z.v.plan.risk, 1)}%</td><td class="num">${shares(z.v.plan, sh).toLocaleString() || '–'}</td></tr>`).join('') + `</tbody></table></div>${go.length > 10 ? `<button class="btn wf-all" type="button" aria-expanded="false">Show all ${go.length}</button>` : ''}`
     : `<p class="note">No liquid ${sh ? 'short' : 'buy'} setup today${near.length ? '. Closest:' : '.'}</p>${near.length ? `<ul class="wf-mega">${near.map(z => `<li><a href="${tv(z.s.t)}" target="_blank" rel="noopener"><b>${esc(z.s.t)}</b></a> <span class="vt ${z.v.lv}">${esc(z.v.v)}</span> <small>RS ${z.s.rs} · ${esc(z.v.why)}</small></li>`).join('')}</ul>` : ''}`;
   const sL = setups(gL, false), sS = setups(gS, true);
   // next up: short-watch names from the short hunting grounds, with what each is waiting for
@@ -117,6 +117,7 @@ window.BPFlow = () => {
   const setTbls = tvBtn + (side === 'short' ? shortT + longT : longT + shortT);
 
   // ---- game plan: the answer first
+  const CM = window.BPChaseMkt?.();
   const focus = bx => bx.filter(b => b.subs.length).map(b => `${b.title}: ${b.subs[0].label}`).join('; '), focusL = focus(bL), focusS = focus(bS);
   const sizeNote = !agree ? ' Health disagrees with the bias: halve size again.' : '';
   const gate = evSoon.length ? `High-impact event ${esc(evSoon.map(e => `${e.ev} ${dWk(e.d)}`).join(', '))}: no new positions until after the reaction.` : ev.length ? `Event ahead: ${esc(ev.map(e => `${e.ev} ${dWk(e.d)}`).join(', '))}. Keep size modest.` : 'No high-impact event in the next 3 sessions.';
@@ -126,6 +127,7 @@ window.BPFlow = () => {
       <ol>
         <li><b>Size:</b> longs ${lm}, shorts ${sm}.${G.wash ? ' Washed out: no new shorts after a flush.' : G.hot ? " Stretched: don't chase longs." : ''}${sizeNote}</li>
         <li><b>Risk:</b> ${gate}</li>
+        ${CM?.total ? `<li><b>Don't chase:</b> ${CM.hot ? 'the rally is stretched, so buy only in the buy zone. ' : ''}${CM.zone} leaders are in the buy zone, ${CM.ext} are too extended. <a href="#pullbacks">Pullback watchlist →</a></li>` : ''}
         <li><b>Long focus:</b> ${esc(focusL || '–')}. <b>${sL.total}</b> buy setup${sL.total === 1 ? '' : 's'}${sL.go.length ? `: ${sL.go.slice(0, 3).map(z => esc(z.s.t)).join(', ')}` : ''}.</li>
         <li><b>Short focus:</b> ${esc(focusS || '–')}. <b>${sS.total}</b> short setup${sS.total === 1 ? '' : 's'}${sS.go.length ? `: ${sS.go.slice(0, 3).map(z => esc(z.s.t)).join(', ')}` : ''}.</li>
       </ol>

@@ -88,6 +88,9 @@ window.BPVerdict = s => {
   if (earn) return {lv: 'neu', v: 'Wait', why: `earnings ${dWk(s.e)}`};
   if (s.x50 != null && s.x50 > 4) return {lv: 'neu', v: 'Wait', why: `stretched ${fmt(s.x50, 1)} ATR above its 50-day: buy a pullback, don't chase`};
   if (!s.a50) return {lv: 'neu', v: 'Wait', why: 'pulling back below its 50-day'};
+  const ch = window.BPChase?.(s);
+  if (rs >= 70 && ch?.state === 'ext') return {lv: 'neu', v: 'Wait', ext: true, why: `extended, ${ch.x10 > 2 ? `${fmt(ch.x10, 1)} ADR above its 10-day` : `${fmt(ch.x20, 1)} ADR above its 20-day`}: don't chase, set an alert at ${$f(ch.alert)}`};
+  if (rs >= 70 && ch && pl && pl.entry > ch.max) return {lv: 'neu', v: 'Wait', ext: true, why: `its breakout price ${$f(pl.entry)} is already extended: don't chase it, set an alert at ${$f(ch.alert)}`};
   if (rs >= 70 && pl && gr <= n / 2) return {lv: 'good', v: 'Buy setup' + sizeTxt(G.lm), plan: pl,
     why: `${pl.type.toLowerCase()} above ${$f(pl.entry)}, stop ${$f(pl.stop)} (${fmt(pl.risk, 1)}%)`};
   if (rs >= 70) return {lv: 'neu', v: 'Wait', why: pl ? 'setup, but its group is weak' : 'strong, no setup yet'};

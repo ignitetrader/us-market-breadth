@@ -34,7 +34,7 @@
     <a href="#ai">AI</a><a href="#food">Agriculture &amp; food</a><a href="#ideas">Liquid mega caps</a>
     </div>
     <div class="sg sg-find"><div class="sgh">Find trades</div>
-    <a href="#screener">Stock screener</a>
+    <a href="#pullbacks">Pullback watchlist</a><a href="#screener">Stock screener</a>
     </div>
     <div class="sg sg-tools"><div class="sgh">Tools</div>
     <a href="#sizer">Position sizer</a><a href="#journal">Journal</a><a href="#education">Education</a><a href="#glossary">Routine, glossary &amp; data</a></div>
@@ -52,6 +52,7 @@
     <div class="dk-row">
     <div class="panel decide" id="decide">
       <div class="dk-head"><div><span class="dk-lbl">Today's decision</span><h2 id="dk-title">Reading the market…</h2></div><div class="dk-exp"><span>Suggested exposure</span><b id="dk-exp">–</b></div></div>
+      <p class="dk-chase" id="dk-chase" hidden></p>
       <div class="dk-grid">
         <div><h3>Why: the nine checks</h3><ul class="sig" id="dk-sig"></ul></div>
         <div><h3>What changed since yesterday</h3><ul class="chg" id="dk-chg"></ul></div>
@@ -101,6 +102,7 @@
       <li><b>Two paths, one bias:</b> the bias picks which path gets full size. The other path is still open, but small. When breadth (step 2) disagrees with the bias, halve size again.</li>
       <li><b>Game plan first:</b> the box at the top is the answer: size per side, the event gate, where to focus and the setups to act on. The steps below show why.</li>
       <li><b>Where to hunt:</b> only the liquid names from the Themes section, in three boxes per side: Liquid mega caps (by industry), AI and Agriculture &amp; food (by layer). Sub-groups are sorted by median RS, strongest first on the long side and weakest first on the short side, each with its best liquid names above the 50-day (long) or weakest below it (short). Theme names need $20M+ a day; mega caps use the screener's mega-cap settings. Each path has <b>TradingView ⬇</b> (a watchlist file with one section per sub-group: in TradingView open the watchlist menu, Import list) and <b>Copy</b> (the tickers, comma-separated).</li>
+      <li><b>Max price:</b> the small "max" under a buy price is the most to pay. Above it you are chasing, so let the trade go.</li>
       <li><b>Setups:</b> Buy or Short setups among those three boxes only, labelled with their box and sub-group; top 10 per side with a Show all button for the rest, skipping anything reporting earnings within 3 days. Under the shorts, <b>Next up</b> lists the short watches in the hunting grounds and the level each is waiting for. <b>TradingView list ⬇</b> downloads every setup plus the Next up names as one watchlist file: in TradingView open the watchlist menu, choose Import list and pick the file. Shares follow your Position sizer settings, scaled by today's size for that side.</li>
       <li><b>Stop rules:</b> no setup means no trade today; a high-impact event within a day means wait for the reaction. Doing nothing is a position.</li>
       <li>Each "Open →" jumps to the section with the details. Education, not advice.</li>
@@ -446,6 +448,28 @@
 </section>
 
 <!-- ===== FIND TRADES ===== -->
+<section class="band" id="pullbacks" hidden>
+  <div class="wrap panel">
+    <div class="phead"><div><h2 id="pb-title">Pullback watchlist</h2>
+      <p>Strong stocks (RS 80+, above a rising 200-day and their 50-day) sorted by whether they are at a sensible price or have already run.</p></div>
+      <div class="btns"><button class="btn" id="pb-tv" type="button">TradingView list ⬇</button></div></div>
+    <div class="pb-check"><label class="f" for="pb-q">Check a stock before you buy it<input type="text" id="pb-q" list="pb-list" placeholder="Ticker, e.g. NVDA" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><datalist id="pb-list"></datalist><div id="pb-out" aria-live="polite"></div></div>
+    <div class="ctrls"><div class="seg" id="pb-tabs" role="group" aria-label="State"><button data-s="zone" aria-pressed="true">In buy zone</button><button data-s="near" aria-pressed="false">Close</button><button data-s="ext" aria-pressed="false">Extended</button><button data-s="under" aria-pressed="false">Below 20-day</button></div>
+      <label class="chk"><input type="checkbox" id="pb-grp"> Only stocks in the stronger half of industry groups</label></div>
+    <p class="count" id="pb-note"></p>
+    <div class="tbl" id="pb-tbl"></div>
+    <details class="how"><summary>How the chase check works, and what it can't do</summary><ul>
+      <li><b>ADR</b> is the stock's own average daily range, so a calm stock and a wild one are judged on the same scale.</li>
+      <li><b>Extended:</b> more than 2 ADR above the 10-day average, or 3 ADR above the 20-day. The verdict becomes Wait, even if a setup exists.</li>
+      <li><b>Buy zone:</b> from half an ADR below the 20-day up to half an ADR above the 10-day. The top of the zone is the alert price.</li>
+      <li><b>Stop distance:</b> how far price is from a stop just under the 20-day. Above 8% is too far for this site's rules.</li>
+      <li><b>Don't pay above:</b> on a buy setup, the entry plus 60% of the stock's ATR, or the point where it becomes extended, whichever is lower. Use it as the limit on a stop-limit order.</li>
+      <li><b>Tested on 500 liquid stocks, Dec 2023 to Dec 2026:</b> 79% of extended leaders traded back to their 10-day within two weeks. The sensible stop was about 13% away when extended and 7% after the pullback.</li>
+      <li><b>What the test did not show:</b> extended leaders did not go on to do worse on average, and waiting did not raise returns. The strongest ones often keep going without you. This guard keeps your stop close and your losses small; it does not predict a drop. The test uses today's stock list, which flatters past results.</li>
+    </ul></details>
+  </div>
+</section>
+
 <section class="band" id="screener" hidden>
   <div class="wrap">
     <div class="scr-head"><div><h2>Stock screener</h2><p class="note">One list, six presets. Liquid mega caps already applies the strictest version of these filters; use this to explore.</p></div>
@@ -689,7 +713,7 @@
   <div class="wrap panel">
     <h2>A daily routine with this site</h2>
     <ol class="order routine">
-      <li><b>After the close (10 min):</b> read the <a href="#start">Verdict</a>, check <a href="#events">Events ahead</a>, then <a href="#ideas">Liquid mega caps</a>. Log the 1 to 3 plans in the <a href="#journal">journal</a>.</li>
+      <li><b>After the close (10 min):</b> read the <a href="#start">Verdict</a>, check <a href="#events">Events ahead</a>, then <a href="#ideas">Liquid mega caps</a> and the <a href="#pullbacks">Pullback watchlist</a>. Log the 1 to 3 plans in the <a href="#journal">journal</a>.</li>
       <li><b>Before the open:</b> set price alerts at each entry. Drop any idea with earnings or a high-impact release before it triggers.</li>
       <li><b>After the open:</b> wait about 30 minutes; act only on a break of the entry with good volume that hasn't already run 60% of its ATR. Never chase.</li>
       <li><b>Managing:</b> staged stops, sell a third at 2R, trail the rest under the 10-day average, close the trade in the journal.</li>
@@ -715,6 +739,7 @@
       <dt>Stop / R</dt><dd>Stop = the price where you exit a losing trade. R = the money lost if the stop is hit; profits are counted in multiples of R.</dd>
       <dt>ATR</dt><dd>Average true range: a stock's typical daily move in dollars over 14 sessions. Used to place stops and to judge how stretched a stock is.</dd>
       <dt>ATR over 50d</dt><dd>How many ATRs the price sits above its 50-day average. Above 4 is stretched: wait for a pause before buying.</dd>
+      <dt>Extended / buy zone</dt><dd>Extended = more than 2 ADR above the 10-day average or 3 ADR above the 20-day: wait. Buy zone = around the 10 and 20-day averages, where a stop is close. See the <a href="#pullbacks">pullback watchlist</a>.</dd>
       <dt>ADR%</dt><dd>Average daily range (high to low) as a % of price over 20 sessions. Swing traders like 3% or more so a move can pay.</dd>
       <dt>RVOL</dt><dd>Relative volume: today's volume divided by the 50-day average. 1.5× or more on a breakout shows real demand.</dd>
       <dt>VARS</dt><dd>Volatility-adjusted relative strength, 1 to 99: 3-month return divided by how much the stock swings. High VARS = strong and orderly.</dd>
@@ -811,6 +836,7 @@
 <div class="toast" id="toast"></div>
 <script src="app.js"></script>
 <script src="views.js"></script>
+<script src="chase.js"></script>
 <script src="ideas.js"></script>
 <script src="journal.js"></script>
 <script src="edu.js"></script>

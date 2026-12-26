@@ -4,7 +4,7 @@ A free, static website that tracks how many US stocks are joining the market's m
 
 ## One page, grouped sidebar
 
-Everything lives on one page. The left sidebar has 16 items in five groups; clicking one shows only that section ("All sections" shows the whole page). Old links such as `#r-top` or `#h-30` still jump to the right place.
+Everything lives on one page. The left sidebar has 17 items in five groups; clicking one shows only that section ("All sections" shows the whole page). Old links such as `#r-top` or `#h-30` still jump to the right place.
 
 * **Today**
   * **Start here (Verdict)**: suggested exposure, the nine checks, what changed since yesterday, event warnings, and a **Heavyweights** card (every stock averaging $5B+ a day over 10 sessions, with a long or short verdict).
@@ -12,7 +12,7 @@ Everything lives on one page. The left sidebar has 16 items in five groups; clic
   * **Events & news**: Fed decisions, major data releases, holidays and earnings for the next 10 trading days.
 * **Market health**: market breadth today (S&P 500, Nasdaq 100 and Russell 2000 index cards; click one to see breadth for that index's own stocks; new highs vs lows, advance vs decline and Weinstein stage analysis; momentum breadth: up vs down from the open, up vs down on 2x volume, up vs down 4%), indexes & VIX, and a breadth table & charts (last 10/30 sessions: up/down 4.5%+ today, up/down 20%+ in 5 days, stocks above/below the 20- and 50-day, colour-coded against the past year; charts of stocks above the 20 and 50 DMA and % above both with 80/50/20 lines).
 * **Where the money is**: sectors (with the plain-language rotation read), leading industry groups (top 7 and the strongest stocks in each) and ETFs (holdings by RS, plus commodities, bonds, dollar and bitcoin).
-* **Find trades**: the stock screener with six presets: RS leaders, near highs, momentum, liquid mega caps (industry rank and long/short verdict), momentum bursts (bullish / bearish, 2LYNCH score, next-day plan) and setups (daily tight / pullback and weekly "3 weeks tight").
+* **Find trades**: **Pullback watchlist** (`site/chase.js`: leaders split into buy zone, close, extended and below the 20-day, plus a one-stock check before you buy); and the stock screener with six presets: RS leaders, near highs, momentum, liquid mega caps (industry rank and long/short verdict), momentum bursts (bullish / bearish, 2LYNCH score, next-day plan) and setups (daily tight / pullback and weekly "3 weeks tight").
 * **Tools**: position sizer, trade journal (browser-only, R multiples, expectancy, CSV import/export), **Education** (a library of articles, videos, PDFs and notes you add, edit and delete on the site; with a GitHub token it saves to `site/data/education.json` and PDFs to `site/edu/` in your repo), and routine, glossary & data notes.
 * Every section opens with a one-line takeaway (green = supportive, grey = mixed, red = caution) and a "data as of" stamp that turns red when the data is 2+ sessions old.
 
@@ -115,6 +115,7 @@ GitHub's own schedule is best-effort and on some repos never fires. A free outsi
 | ETFs | `pipeline/etfs.py`: 49 broad, sector, industry, commodity, bond and crypto ETFs (SPY, QQQ, SMH, IGV, XBI, KRE, ITA, XHB, IYT, XRT, XOP, GDX, IBIT…): returns 1D to YTD, 3M return vs SPY, % off high, trend vs 20/50/200d, RS rank among the ETFs. Edit `ETF_GROUPS` to change the list |
 | ETF holdings | Full daily holdings for State Street SPDR funds (SPY, XLK…XLU, XBI, KRE, XOP, XHB, XRT…) from ssga.com; top 10 holdings from Yahoo for other issuers. Shown in the ETF section's "Stocks by RS" view, sorted by RS and coloured by freshest high |
 | Group score (rotation view) | Per industry with 5+ stocks, percentile rank across groups of: median 1M return, median 3M return, % above 50d, % within 5% of 52w high, % in the top 20% of all stocks by 3M return; averaged ×100. Scored weekly for 13 weeks |
+| Extended / buy zone | Extended: price more than 2 ADR above the 10-day average or 3 ADR above the 20-day; the verdict becomes Wait. Buy zone: 0.5 ADR below the 20-day to 0.5 ADR above the 10-day. Don't pay above: entry + 60% of ATR, or the extended price if lower. Market stretched: NYMO 60+ or 80%+ of stocks above the 20-day (a note only; it does not change size) |
 | Setups | Daily tight: 10-day range < 8%, above rising 50d, within 15% of 52w high. Pullback: +15% in 3M, above 50d and 200d, down over 5 days, within 3% of 20d avg. Weekly: last 3 weekly closes within 1.5%, above 50d |
 | Industry groups | Stocks grouped by GICS sub-industry or sector; bar = share at fresh 3M highs (dark) and 1M highs (light); each ticker chip coloured by the freshest high it made today (52W > 6M > 3M > 1M > none) |
 | Distribution day | Index closes down ≥0.2% on higher volume than the prior session; counted over 25 sessions, removed once the index closes 5% above that day |
