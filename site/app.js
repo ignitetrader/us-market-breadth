@@ -48,12 +48,6 @@ function hero() {
   const net52 = last.nh52 - last.nl52;
   $('#lede').textContent = `${fmt(last.p50, 0)}% of ${D.universe.toLocaleString()} liquid US stocks trade above their 50-day average and ${fmt(last.p200, 0)}% above their 200-day. ` +
     `${last.nh52} made 52-week highs against ${last.nl52} ${last.nl52 === 1 ? 'low' : 'lows'} (${sgn(net52, 0)} net). Session of ${dLong(last.d)}.`;
-  const rd = (v, lbl, d, unit = '') => `<div class="rd"><span>${esc(lbl)}</span><b>${esc(v)}${unit}</b><em class="${pctCls(d)}">${sgn(d, 1)} in 5 sessions</em></div>`;
-  $('#reads').innerHTML =
-    rd(fmt(last.score, 0), 'Breadth score', ch) +
-    rd(fmt(last.p50, 0), 'Above 50-day', last.p50 - wk.p50, '%') +
-    rd(fmt(last.p200, 0), 'Above 200-day', last.p200 - wk.p200, '%') +
-    `<div class="rd"><span>Advancers / decliners</span><b>${last.adv} / ${last.dec}</b><em class="${pctCls(last.adv - last.dec)}">${fmt(100 * last.adv / Math.max(1, last.adv + last.dec), 0)}% advancing today</em></div>`;
   const et = new Date(new Date().toLocaleString('en-US', {timeZone: 'America/New_York'})), mins = et.getHours() * 60 + et.getMinutes();
   const etD = `${et.getFullYear()}-${String(et.getMonth() + 1).padStart(2, '0')}-${String(et.getDate()).padStart(2, '0')}`;
   const isOpen = et.getDay() > 0 && et.getDay() < 6 && !(window.NYSE_HOLIDAYS ?? []).some(h => h[0] === etD) && mins >= 570 && mins < 960;
@@ -236,36 +230,49 @@ let SIG = null;
 const idx = sym => (D.indices ?? []).find(i => i.sym === sym);
 function signals() {
   const L = H.at(-1), W = H.at(-6) ?? H[0], P = H.at(-2) ?? L, out = [];
-  const add = (name, lvl, text) => out.push({name, lvl, text});
+  // m = what the Verdict tile shows: v = big figure, w = a few words, p = 0..1 along a bearish / mixed / bullish scale
+  const add = (name, lvl, text, m) => out.push({name, lvl, text, m: {...m, p: clampTo(lvl, m.p)}});
+  const Z = {bad: [0.03, 0.32], warn: [0.35, 0.65], good: [0.68, 0.97]}, clampTo = (l, p) => Math.min(Z[l][1], Math.max(Z[l][0], p));
+  // place v on the scale: lo..a is the bearish third, a..b the mixed third, b..hi the bullish third (works for falling scales too)
+  const at = (v, lo, a, b, hi) => { const f = (x, y) => Math.min(1, Math.max(0, (v - x) / (y - x))); return (f(lo, a) + f(a, b) + f(b, hi)) / 3; };
   const ch = L.score - W.score;
   add('Breadth score', L.score >= 50 ? (ch < -15 ? 'warn' : 'good') : L.score >= 35 ? 'warn' : 'bad',
-    `${fmt(L.score, 0)} of 100 (${L.regime.toLowerCase()}), ${sgn(ch, 0)} in 5 sessions.`);
+    `${fmt(L.score, 0)} of 100 (${L.regime.toLowerCase()}), ${sgn(ch, 0)} in 5 sessions.`,
+    {v: fmt(L.score, 0), w: `${sgn(ch, 0)} in 5 days`, p: at(L.score, 0, 35, 50, 100)});
   add('Long-term trend', L.p200 >= 60 ? 'good' : L.p200 >= 40 ? 'warn' : 'bad',
-    `${fmt(L.p200, 0)}% of stocks are above their 200-day average${L.p200 >= 60 ? ': most are in uptrends' : L.p200 >= 40 ? ': about half' : ': most are in downtrends'}.`);
+    `${fmt(L.p200, 0)}% of stocks are above their 200-day average${L.p200 >= 60 ? ': most are in uptrends' : L.p200 >= 40 ? ': about half' : ': most are in downtrends'}.`,
+    {v: `${fmt(L.p200, 0)}%`, w: 'above 200-day', p: at(L.p200, 0, 40, 60, 100)});
   add('Breadth momentum', L.mcc > 0 ? 'good' : L.mcc > -50 ? 'warn' : 'bad',
-    `McClellan oscillator ${sgn(L.mcc, 0)}${P.mcc <= 0 && L.mcc > 0 ? ', just crossed above zero (early positive sign)' : P.mcc >= 0 && L.mcc < 0 ? ', just crossed below zero' : L.mcc > 0 ? ', positive' : ', negative'}.`);
+    `McClellan oscillator ${sgn(L.mcc, 0)}${P.mcc <= 0 && L.mcc > 0 ? ', just crossed above zero (early positive sign)' : P.mcc >= 0 && L.mcc < 0 ? ', just crossed below zero' : L.mcc > 0 ? ', positive' : ', negative'}.`,
+    {v: sgn(L.mcc, 0), w: P.mcc <= 0 && L.mcc > 0 ? 'just turned positive' : P.mcc >= 0 && L.mcc < 0 ? 'just turned negative' : L.mcc > 0 ? 'positive' : 'negative', p: at(L.mcc, -120, -50, 0, 120)});
   add('New highs vs lows', L.nh52 > L.nl52 ? 'good' : L.nh52 === L.nl52 ? 'warn' : 'bad',
-    `${L.nh52} stocks at 52-week highs, ${L.nl52} at 52-week lows.`);
+    `${L.nh52} stocks at 52-week highs, ${L.nl52} at 52-week lows.`,
+    {v: `${L.nh52} : ${L.nl52}`, w: 'highs : lows', p: L.nh52 / Math.max(1, L.nh52 + L.nl52)});
   const sp = idx('^GSPC');
   if (sp) add('S&P 500 trend', sp.a50 && sp.a200 ? 'good' : sp.a200 ? 'warn' : 'bad',
-    `${sp.a50 ? 'Above' : 'Below'} its 50-day and ${sp.a200 ? 'above' : 'below'} its 200-day average, ${fmt(sp.d52)}% off its 52-week high.`);
+    `${sp.a50 ? 'Above' : 'Below'} its 50-day and ${sp.a200 ? 'above' : 'below'} its 200-day average, ${fmt(sp.d52)}% off its 52-week high.`,
+    {v: sp.a50 && sp.a200 ? 'Uptrend' : sp.a200 ? 'Pullback' : sp.a50 ? 'Rebound' : 'Downtrend', w: `${fmt(sp.d52)}% off high`, p: sp.a50 && sp.a200 ? 0.83 : sp.a200 ? 0.5 : sp.a50 ? 0.25 : 0.12});
   const rsp = idx('RSP'), spy = idx('SPY');
   if (sp && rsp && spy) {
     const gap = rsp.r20 - spy.r20, narrow = sp.d52 <= 3 && L.p50 < 55;
     add('Broad or narrow', narrow ? 'bad' : gap < -2 ? 'warn' : 'good',
       narrow ? `The index is near its high but only ${fmt(L.p50, 0)}% of stocks are above their 50-day: a narrow rally.` :
-      `Equal-weight S&P ${gap >= 0 ? 'leads' : 'trails'} the regular one by ${fmt(Math.abs(gap))} points over 20 sessions${gap < -2 ? ': big stocks are doing the lifting' : ': the average stock is keeping up'}.`);
+      `Equal-weight S&P ${gap >= 0 ? 'leads' : 'trails'} the regular one by ${fmt(Math.abs(gap))} points over 20 sessions${gap < -2 ? ': big stocks are doing the lifting' : ': the average stock is keeping up'}.`,
+      {v: narrow ? 'Narrow' : gap < -2 ? 'Top-heavy' : 'Broad', w: `equal-weight ${sgn(gap)} pts`, p: narrow ? 0.17 : at(gap, -8, -5, -2, 4)});
   }
   const ddc = X().dist?.['^GSPC']?.count;
   if (ddc != null) add('Big-money selling', ddc <= 3 ? 'good' : ddc <= 5 ? 'warn' : 'bad',
-    `${ddc} distribution days on the S&P 500 in the last 25 sessions${ddc <= 3 ? ': normal' : ddc <= 5 ? ': building up' : ': heavy, often seen before corrections'}.`);
+    `${ddc} distribution days on the S&P 500 in the last 25 sessions${ddc <= 3 ? ': normal' : ddc <= 5 ? ': building up' : ': heavy, often seen before corrections'}.`,
+    {v: `${ddc} ${ddc === 1 ? 'day' : 'days'}`, w: ddc <= 3 ? 'normal selling' : ddc <= 5 ? 'building up' : 'heavy selling', p: at(ddc, 9, 5.5, 3.5, 0)});
   const vix = idx('^VIX');
   if (vix) add('Fear gauge (VIX)', vix.last < 25 ? 'good' : vix.last < 30 ? 'warn' : 'bad',
-    `${fmt(vix.last)}: ${vix.last < 15 ? 'calm' : vix.last < 25 ? 'normal' : vix.last < 30 ? 'stressed' : 'panic'}.`);
+    `${fmt(vix.last)}: ${vix.last < 15 ? 'calm' : vix.last < 25 ? 'normal' : vix.last < 30 ? 'stressed' : 'panic'}.`,
+    {v: fmt(vix.last), w: vix.last < 15 ? 'calm' : vix.last < 25 ? 'normal' : vix.last < 30 ? 'stressed' : 'panic', p: at(vix.last, 45, 30, 25, 10)});
   const hh = H.slice(-10), u10 = hh.reduce((a, x) => a + (x.up4 ?? 0), 0), d10 = hh.reduce((a, x) => a + (x.dn4 ?? 0), 0);
   if (L.up4 != null) { const r = d10 ? u10 / d10 : (u10 ? 99 : 1);
     add('Breakout odds', r >= 2 ? 'good' : r > 0.5 ? 'warn' : 'bad',
-      `${u10} stocks burst up 4%+ vs ${d10} down over 10 sessions (ratio ${fmt(r, 2)})${r >= 2 ? ': breakouts are following through, longs have the edge' : r > 0.5 ? ': choppy, both breakouts and breakdowns often fail' : ': breakdowns are following through, shorts have the edge'}.`); }
+      `${u10} stocks burst up 4%+ vs ${d10} down over 10 sessions (ratio ${fmt(r, 2)})${r >= 2 ? ': breakouts are following through, longs have the edge' : r > 0.5 ? ': choppy, both breakouts and breakdowns often fail' : ': breakdowns are following through, shorts have the edge'}.`,
+      {v: d10 ? `${fmt(r, 2)}×` : u10 ? 'All up' : '–', w: r >= 2 ? 'breakouts working' : r > 0.5 ? 'choppy' : 'breakdowns working', p: at(r, 0, 0.5, 2, 4)}); }
   const pts = out.reduce((a, o) => a + (o.lvl === 'good' ? 2 : o.lvl === 'warn' ? 1 : 0), 0) / out.length;
   // Market bias for a two-sided swing trader. pts runs 0 (every check bearish) to 2 (every check bullish).
   // env = [label, colour, text, side, long size multiplier, short size multiplier]

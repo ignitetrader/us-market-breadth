@@ -1,8 +1,7 @@
 {
-/* Decision box, one-line takeaways and "data as of" stamps.
+/* One-line takeaways and "data as of" stamps.
    Colour rule used everywhere: green = supportive, grey = neutral/mixed, red = caution. */
 const B = () => window.BP;
-const LV = {good: 'good', warn: 'neu', neu: 'neu', bad: 'bad'};
 
 /* ---------- freshness ---------- */
 function freshness() {
@@ -25,65 +24,6 @@ const stamp = kind => {
 const esc = v => B().esc(v);
 
 
-/* ---------- heavyweights: $5B+ a day over 10 sessions, with a verdict each ---------- */
-window.BPHeavy = () => {
-  const {D, S, esc, fmt, tv, rsBadge, sig, dWk} = B(), G = sig();
-  const g = D.rotation?.groups ?? [], byG = new Map(g.map(x => [x.g, x])), n = g.length || 1;
-  const vol = s => s.dv10 ?? s.dv ?? 0;
-  let rows = S.filter(s => vol(s) >= 5000), demo = false;
-  if (rows.length < 5 && D.mode === 'demo') { rows = [...S].sort((a, b) => vol(b) - vol(a)).slice(0, 12); demo = true; }
-  rows = rows.sort((a, b) => vol(b) - vol(a)).slice(0, 20);
-  const verdict = s => { const r = window.BPVerdict(s); return [r.lv, r.v, r.why]; };
-  const bn = v => v >= 1000 ? `$${fmt(v / 1000, 1)}B` : `$${fmt(v, 0)}M`;
-  $('#hv-sub').textContent = demo ? 'Demo data has no $5B-a-day stocks, so this shows the 12 most traded. On your live site: stocks averaging $5B+ a day over the last 10 sessions.'
-    : `${rows.length} stocks averaging $5B+ traded a day over the last 10 sessions: where the big money is.`;
-  $('#hv-list').innerHTML = rows.length ? rows.map(s => {
-    const [lv, v, why] = verdict(s), gq = byG.get(s.ind);
-    return `<li><a class="hv-t" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)}">${esc(s.t)}</a>` +
-      `<span class="hv-m">${rsBadge(s.rs)}<span class="tdots" title="Above 20 / 50 / 200-day">${[s.a20, s.a50, s.a200].map(b => `<i style="background:${b ? 'var(--up)' : 'var(--dn)'}"></i>`).join('')}</span><small>${bn(vol(s))}/day</small></span>` +
-      `<span class="vt ${lv}">${esc(v)}</span>` +
-      `<small class="hv-why">${esc(s.ind ?? '')}${gq ? ` (group #${gq.rank})` : ''} · <span class="${s.r20 >= 0 ? 'pos' : 'neg'}">${s.r20 >= 0 ? '+' : ''}${fmt(s.r20, 1)}% 1M</span> · ${esc(why)}</small></li>`;
-  }).join('') : '<li class="empty">No stock averaged $5B a day over the last 10 sessions.</li>';
-};
-
-/* ---------- decision box ---------- */
-window.BPDecide = () => {
-  const {H, fmt, sgn, X, sig, upcoming, dWk, whenTxt, D} = B(), G = sig(); if (!G) return;
-  const L = H.at(-1), P = H.at(-2) ?? L;
-  // exposure on each side from the balance of the checks (0 = all bearish, 2 = all bullish)
-  const LB = [[1.75, '80–100%'], [1.5, '60–80%'], [1.2, '40–60%'], [0.9, '20–40%'], [0.5, '0–20%'], [-1, '0–10%']];
-  const SB = [[1.5, '0–10%'], [1.2, '0–20%'], [0.9, '20–40%'], [0.5, '40–60%'], [0.25, '60–80%'], [-1, '80–100%']];
-  const le = LB.find(b => G.pts >= b[0])[1], se = SB.find(b => G.pts >= b[0])[1];
-  const side = G.side, lvL = side === 'long' ? 'good' : side === 'both' ? 'neu' : 'bad', lvS = side === 'short' ? 'short' : side === 'both' ? 'neu' : 'bad';
-  $('#dk-exp').innerHTML = `<span class="dk-side ${lvL}">Long ${le}</span><span class="dk-side ${lvS}">Short ${se}</span>`; $('#dk-exp').className = '';
-  const what = {'Long bias': 'press longs, shorts only as small hedges', 'Lean long': 'favour longs, small shorts on clean breakdowns',
-    'Two-sided': 'trade both sides at half size', 'Lean short': 'favour shorts, longs only in rare leaders', 'Short bias': 'press shorts and puts, skip most longs'}[G.env[0]] ?? '';
-  $('#dk-title').textContent = `${G.env[0]}: ${what}${G.wash ? ' (washed out: no new shorts after a flush)' : G.hot ? " (stretched: don't chase longs)" : ''}`;
-  const pick = ['Breadth score', 'Breakout odds', 'Long-term trend', 'S&P 500 trend', 'Big-money selling', 'Fear gauge (VIX)'];
-  const key = [...pick.map(n => G.out.find(o => o.name === n)).filter(Boolean), ...G.out.filter(o => !pick.includes(o.name))];
-  $('#dk-sig').innerHTML = key.map(o => `<li><i class="lg ${LV[o.lvl]}"></i><b>${esc(o.name)}</b><span>${esc(o.text)}</span></li>`).join('');
-  // what changed since the previous session
-  const ch = [], add = (lv, t) => ch.push(`<li><i class="lg ${lv}"></i><span>${t}</span></li>`);
-  const ds = L.score - P.score;
-  add(ds > 1 ? 'good' : ds < -1 ? 'bad' : 'neu', `Breadth score ${fmt(P.score, 0)} → <b>${fmt(L.score, 0)}</b> (${sgn(ds, 1)})${L.regime !== P.regime ? `, regime changed from ${esc(P.regime)} to <b>${esc(L.regime)}</b>` : ''}`);
-  const d50 = L.p50 - P.p50;
-  add(d50 > 0.5 ? 'good' : d50 < -0.5 ? 'bad' : 'neu', `Stocks above 50-day average ${fmt(P.p50, 0)}% → <b>${fmt(L.p50, 0)}%</b>`);
-  const nn = L.nh52 - L.nl52, pn = P.nh52 - P.nl52;
-  add(nn > 0 ? 'good' : nn < 0 ? 'bad' : 'neu', `Net 52-week highs ${sgn(pn, 0)} → <b>${sgn(nn, 0)}</b>`);
-  if ((P.mcc <= 0) !== (L.mcc <= 0)) add(L.mcc > 0 ? 'good' : 'bad', `McClellan oscillator crossed ${L.mcc > 0 ? 'above' : 'below'} zero`);
-  const vix = (D.indices ?? []).find(i => i.sym === '^VIX');
-  if (vix) add(vix.c1 < -3 ? 'good' : vix.c1 > 5 ? 'bad' : 'neu', `VIX ${sgn(vix.c1, 1)}% to <b>${fmt(vix.last, 1)}</b>`);
-  const spx = (D.indices ?? []).find(i => i.sym === '^GSPC');
-  if (spx?.spark?.length > 6) { const v = spx.spark; let k = 0; for (let i = v.length - 1; i > 0 && v[i] > v[i - 1]; i--) k++;
-    if (k >= 4) add('neu', `S&amp;P 500 up <b>${k} days in a row</b>: after streaks like this, avoid chasing and favour tight entries`); }
-  const dd = X().dist?.['^GSPC'];
-  if (dd?.dates?.includes(D.asOf)) add('bad', 'New distribution day on the S&P 500 (heavy-volume decline)');
-  $('#dk-chg').innerHTML = ch.join('');
-  // big events in the next 2 trading days
-  const soon = upcoming(3).filter(e => e.imp === 'High');
-  const ev = $('#dk-event');
-  if (soon.length) { ev.hidden = false; ev.innerHTML = `<b>Heads up:</b> ${soon.map(e => `${esc(e.ev)} ${esc(whenTxt(e.d))} (${esc(dWk(e.d))})`).join(' and ')}. Big events can swing the market either way; many traders wait for the reaction before adding full size.`; }
-};
 const $ = s => document.querySelector(s);
 
 /* ---------- takeaways ---------- */

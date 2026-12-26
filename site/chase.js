@@ -55,12 +55,12 @@ window.BPChaseCount = (M, fmt) => `Of ${M.total} ${M.side === 'short' ? 'weak st
 /* ---------- strip in the Verdict box ---------- */
 window.BPChaseStrip = () => {
   const el = $('#dk-chase'); if (!el) return; const {fmt, sgn} = B(), Ms = window.BPChaseSides().map(d => window.BPChaseMkt(d)).filter(M => M.total); if (!Ms.length) { el.hidden = true; return; }
-  const h = Ms.find(M => M.hot);
+  const h = Ms.find(M => M.hot), sh = h?.side === 'short';
   el.hidden = false; el.className = 'dk-chase ' + (h ? 'neu' : 'good');
-  const lead = !h ? '<b>Chase check: the market is not stretched.</b>' : h.side === 'short'
-    ? `<b>Selloff is stretched: don't short the lows.</b> ${mktWhy(h, fmt, sgn)}. Short only names that have bounced into their short zone.`
-    : `<b>Rally is stretched: be picky about price.</b> ${mktWhy(h, fmt, sgn)}. Buy only names in their buy zone and leave the ones that have run.`;
-  el.innerHTML = `${lead} ${Ms.map(M => window.BPChaseCount(M, fmt)).join(' ')} <a href="#pullbacks">Pullback watchlist →</a>`;
+  const lead = !h ? "Not stretched: normal entries" : sh ? "Selloff is stretched: don't short the lows" : 'Rally is stretched: be picky about price';
+  const bar = M => { const s = M.side === 'short', P = [['zone', s ? 'in short zone' : 'in buy zone'], ['near', 'close'], ['under', s ? 'above 20-day' : 'below 20-day'], ['ext', s ? 'flushed, too late' : 'too extended']].filter(([k]) => M[k]);
+    return `<div class="cb"><small>${M.total} ${s ? 'weak stocks' : 'leaders'}</small><div class="cb-bar" aria-hidden="true">${P.map(([k]) => `<i class="cb-${k}" style="flex-grow:${M[k]}"></i>`).join('')}</div><div class="cb-key">${P.map(([k, l]) => `<span><i class="cb-${k}"></i><b>${M[k]}</b> ${l}</span>`).join('')}</div></div>`; };
+  el.innerHTML = `<div class="cb-top"><b>${lead}</b>${h ? `<small>${mktWhy(h, fmt, sgn)}</small>` : ''}</div>${Ms.map(bar).join('')}<a href="#pullbacks">Pullback watchlist →</a>`;
 };
 
 /* ---------- one-stock check: judged as a long or as a short, whichever side the page shows ---------- */
