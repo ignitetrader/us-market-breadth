@@ -181,6 +181,8 @@ site/data/us.json           generated data (demo data until the job runs)
 
 `site/hunt.js` draws Money flow under the sector map (`site/money.js`). Step 1: the three sectors gaining (longs) or losing (shorts) the most this month, or the one you select. Step 2: up to 6 groups inside them (10 for a single sector) from the stronger or weaker half of the daily ranking, always keeping up to 3 confirmed risers or fallers. Step 3: names in those groups ($20M+ a day; longs above the 50-day with RS 50+ and no short verdict, shorts the reverse), setups first, with the pullback price check, plus the sector fund or any theme fund with half its listed weight in the group. The old addresses `#themes`, `#leaders` and `#etfs` still work.
 
+`site/drill.js` adds the drill-down: select a fund, group or sector in the Rising & falling, ETFs or sector table to list the stocks inside it (setups first, then RS, with the fund weight, price check and entry or alert). Funds with no tracked holdings (commodities, bonds, bitcoin) link to their chart instead. Some issuers publish only the top 10 holdings for free, and the panel says so.
+
 `site/money.js` works out risk-on / risk-off (growth vs defensive sectors over 1 month) and places each sector as Leading, Improving, Weakening or Lagging from its 3-month and 1-month return vs the average stock. It draws the rotation map, this month's sector ranking and the full sector table (in a fold-out).
 
 ## Themes: AI and Agriculture & food

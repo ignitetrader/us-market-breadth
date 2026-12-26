@@ -914,3 +914,9 @@ section:not(.has-hx) .phead.lean>div:first-child{display:block}section:not(.has-
 #sectors .phead+.fl-h{margin-top:0}
 @media(max-width:1240px){.db button{grid-template-columns:10px 8em minmax(0,1fr) 3em;padding-inline:6px;gap:7px}.rm-g{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
 @media(max-width:800px){.rm-g{grid-template-columns:minmax(0,1fr)}.lk .seg{display:flex}.lk .seg a{flex:1 0 auto;padding:9px 8px;font-size:13px;text-align:center}}
+/* drill-down: the stocks inside a fund, group or sector */
+[data-drill]{cursor:pointer}tr[data-drill]:hover td,.ebar[data-drill]:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.dr-b{font:inherit;font-weight:600;color:inherit;text-align:left;border:0;background:none;padding:0;margin-right:6px;cursor:pointer}.dr-b::before{content:"";display:inline-block;width:6px;height:6px;margin:0 9px 2px 2px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}.dr-b[aria-expanded=true]::before{transform:rotate(45deg)}
+.dr>td{padding:0!important;white-space:normal!important;box-shadow:none!important}.dr-in{position:sticky;left:0;box-sizing:border-box;padding:12px 14px 16px;background:var(--bg)}div.dr{border-radius:10px;overflow:hidden;margin:2px 0 8px}
+.dr-h{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:10px}.dr-h p{margin:0;font-size:14px;color:var(--mute);max-width:none}.dr-h b{color:var(--ink);font-weight:600}.dr-h span{display:flex;gap:6px}.dr-h .btn{display:inline-flex;align-items:center;text-decoration:none}
+.dr .ht-ns{background:var(--panel);border-radius:10px;overflow:hidden;margin-bottom:8px}.ht-ns li.on.sh{background:color-mix(in srgb,#7a2e8e 11%,transparent)}

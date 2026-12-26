@@ -118,7 +118,8 @@ window.BPThemes = () => {
   // fallers: the slipping leader, then confirmed falls, then the weakest that are still sinking
   const dnOK = r => ['Weakening', 'Turning down', 'Rolling over'].includes(r.trend);
   const fallers = [...new Set([slip, ...fall.filter(r => r.verdict !== 'Mixed'), ...rows.filter(r => r.ago != null && r.now > N - Q && dnOK(r)).sort((a, b) => b.now - a.now)].filter(Boolean))].slice(0, 3);
-  const row = (r, lead, fell) => `<tr${lead ? '' : ` class="${fell ? 'dn' : 'up'}"`}><td><b>${isE ? `<a href="${tv(r.sym)}" target="_blank" rel="noopener">${esc(r.sym)}</a> <small class="note">${esc(r.name)}</small>` : esc(r.g)}</b>${lead ? '' : ` <span class="th-new${fell ? ' dn' : ''}">${fell ? 'falling' : 'rising'}</span>`}</td>` +
+  const key = r => isE ? `etf:${r.sym}` : `grp:${r.g}`, can = r => window.BPCanDrill?.(key(r));
+  const row = (r, lead, fell) => `<tr${lead ? '' : ` class="${fell ? 'dn' : 'up'}"`}${can(r) ? ` data-drill="${esc(key(r))}"` : ''}><td><b>${can(r) ? window.BPDrillBtn(isE ? r.sym : r.g) : isE ? `<a href="${tv(r.sym)}" target="_blank" rel="noopener">${esc(r.sym)}</a>` : esc(r.g)}${isE ? ` <small class="note">${esc(r.name)}</small>` : ''}</b>${lead ? '' : ` <span class="th-new${fell ? ' dn' : ''}">${fell ? 'falling' : 'rising'}</span>`}</td>` +
     `<td>${pill(r.trend, TR[r.trend], 'two-leg read of the rank: 10 to 5 sessions ago, then 5 sessions ago to now')}</td>` +
     `<td class="num">${r.r10 == null ? '–' : `<span class="${r.d1 > 0 ? 'pos' : r.d1 < 0 ? 'neg' : ''}">${r.r10} → ${r.ago}</span>`}</td>` +
     `<td class="num"><span class="${r.d > 0 ? 'pos' : r.d < 0 ? 'neg' : ''}">${r.ago} → ${r.now}</span></td>` +

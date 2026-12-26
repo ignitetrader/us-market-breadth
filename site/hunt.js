@@ -43,7 +43,7 @@ const line = (path, N, c) => { const p = path.map((v, i) => v == null ? null : `
 
 window.BPHunt = () => {
   const box = $('#hunt'); if (!box) return;
-  const {esc, fmt, sgn, pctCls, tv, sig, rsBadge, saveFile} = B(), G = groups(), N = window.BPThemesSum?.N ?? G.length, side = sig()?.side;
+  const {esc, fmt, sgn, pctCls, tv, sig, saveFile} = B(), G = groups(), N = window.BPThemesSum?.N ?? G.length, side = sig()?.side;
   // the header's one-line path for each side: best sector, best group in it, best name in that
   const path = sh => { for (const k of moving(sh)) { const g = pickGroups(G, [k], sh), m = g.find(sh ? falling : rising) ?? g[0]; if (m) return [{'Communication Services': 'Comms', 'Information Technology': 'Technology', 'Consumer Discretionary': 'Cons. discretionary', 'Consumer Staples': 'Cons. staples'}[k] ?? k, m.g, names([m], sh)[0]?.s.t]; } return null; };
   window.BPPath = {long: path(false), short: path(true)};
@@ -57,9 +57,7 @@ window.BPHunt = () => {
     document.querySelectorAll('#mm-map [data-sec]').forEach(b => { const on = secs.includes(b.dataset.sec); if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', on); else b.classList.toggle('dim', !on); });
     const tag = r => rising(r) ? ['Rising', 'good'] : falling(r) ? ['Falling', 'bad'] : sh ? (r.now > N - (window.BPThemesSum?.Q ?? 0) ? ['Weakest fifth', 'bad'] : ['Weak half', 'neu']) : r.now <= (window.BPThemesSum?.Q ?? 0) ? ['Top fifth', 'good'] : ['Strong half', 'neu'];
     const grpRow = r => { const [t, lv] = tag(r); return `<button type="button" data-grp="${esc(r.g)}" aria-pressed="${r.g === st.grp}"><b class="rk">${r.now}</b><span class="ht-n">${esc(r.g)}<small>${esc(r.sec)} · ${fmt(r.a50?.[1], 0)}% above 50-day</small></span>${line(r.path, N, lv === 'bad' ? 'var(--dn)' : lv === 'good' ? 'var(--up)' : 'var(--neu)')}<span class="th-pill ${lv}" title="Rank ${r.ago ?? '–'} five sessions ago, ${r.now} now, of ${N}">${t}</span></button>`; };
-    const PX = sh ? {zone: ['In short zone', 'good'], near: ['Near short zone', 'neu'], ext: ['Flushed', 'warn'], under: ['Above 20-day', 'neu']} : {zone: ['In buy zone', 'good'], near: ['Near buy zone', 'neu'], ext: ['Extended', 'warn'], under: ['Below 20-day', 'neu']};
-    const nameRow = ({s, g, v}) => { const c = sh ? window.BPFlush?.(s) : window.BPChase?.(s), [t, lv] = PX[c?.state] ?? ['–', 'neu'], setup = v.lv === (sh ? 'short' : 'good') && v.plan;
-      return `<li class="${setup ? 'on' : ''}"><a href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)}">${esc(s.t)}</a><span class="ht-g">${esc(g)}</span>${rsBadge(s.rs)}<span class="ht-p ${lv}">${t}</span><span class="ht-do" title="${esc(v.why ?? '')}">${setup ? `<b>${sh ? 'Short below' : 'Buy above'} $${fmt(v.plan.entry, 2)}</b> stop $${fmt(v.plan.stop, 2)}` : c && c.state !== 'zone' && c.alert != null ? `Alert at $${fmt(c.alert, 2)}` : 'Wait for a setup'}</span></li>`; };
+    const nameRow = ({s, g, v}) => window.BPNameRow(s, v, sh, g);
     const where = st.sec ?? (secs.length > 1 ? `the ${secs.length} sectors ${sh ? 'losing' : 'gaining'} the most` : secs[0] ?? 'no sector');
     box.innerHTML = `<div class="fl-side"><h3>Follow it down</h3><div class="seg" role="group" aria-label="Side"><button type="button" data-side="L" aria-pressed="${!sh}">Longs</button><button type="button" data-side="S" aria-pressed="${sh}">Shorts</button></div></div>
       ${(side === 'long' && sh) || (side === 'short' && !sh) ? "<p class=\"fl-warn\">Against today's market bias: keep it small.</p>" : ''}

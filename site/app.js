@@ -432,6 +432,9 @@ function leaders() {
 /* ---------- ETFs ---------- */
 let etfView = 'grp';
 const PER = {c1: '1 day', r5: '1 week', r20: '1 month', r63: '3 months', r126: '6 months', ytd: 'year to date', rs: 'RS rating'};
+// funds with tracked holdings open to show them (drill.js); the rest link to their chart
+const canDrill = e => window.BP && window.BPCanDrill?.('etf:' + e.sym), drill = e => canDrill(e) ? ` data-drill="etf:${esc(e.sym)}"` : '';
+const etfName = e => canDrill(e) ? window.BPDrillBtn(e.sym) : `<a href="${tv(e.sym)}" target="_blank" rel="noopener"><b>${esc(e.sym)}</b></a>`;
 function etfs() {
   const E = D.etfs ?? [], per = $('#etf-per').value;
   if (!E.length) { $('#etf-body').innerHTML = '<div class="empty">ETF data was not available in this build.</div>'; return; }
@@ -449,12 +452,12 @@ function etfs() {
   if (etfView === 'rank') {
     const rows = [...E].filter(e => e[per] != null).sort((a, b) => b[per] - a[per]);
     if (per === 'rs') {
-      $('#etf-body').innerHTML = rows.map(e => `<div class="ebar"><span class="n"><a href="${tv(e.sym)}" target="_blank" rel="noopener"><b>${esc(e.sym)}</b></a> <small>${esc(e.name)}</small></span><div class="t"><i style="left:0;width:${e.rs}%;background:${e.rs >= 80 ? 'var(--up)' : e.rs >= 50 ? 'var(--up2)' : e.rs >= 30 ? 'var(--mid)' : 'var(--dn)'}"></i></div><span class="v">${e.rs}</span></div>`).join('');
+      $('#etf-body').innerHTML = rows.map(e => `<div class="ebar"${drill(e)}><span class="n">${etfName(e)} <small>${esc(e.name)}</small></span><div class="t"><i style="left:0;width:${e.rs}%;background:${e.rs >= 80 ? 'var(--up)' : e.rs >= 50 ? 'var(--up2)' : e.rs >= 30 ? 'var(--mid)' : 'var(--dn)'}"></i></div><span class="v">${e.rs}</span></div>`).join('');
       return;
     }
     const mx = Math.max(1, ...rows.map(e => Math.abs(e[per]))), z = rows.some(e => e[per] < 0) ? 50 : 0, sc = z ? 50 : 100;
     const sp = spy?.[per];
-    $('#etf-body').innerHTML = rows.map(e => { const w = sc * Math.abs(e[per]) / mx; return `<div class="ebar"><span class="n"><a href="${tv(e.sym)}" target="_blank" rel="noopener"><b>${esc(e.sym)}</b></a> <small>${esc(e.name)}</small></span><div class="t">${z ? `<b style="left:50%"></b>` : ''}${sp != null && e.sym !== 'SPY' ? `<b style="left:${z + sc * sp / mx}%;background:var(--acc)" title="SPY"></b>` : ''}<i style="${e[per] >= 0 ? `left:${z}%` : `left:${z - w}%`};width:${w}%;background:${e.sym === 'SPY' || e.sym === 'QQQ' ? 'var(--acc)' : e[per] >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></div><span class="v ${pctCls(e[per])}">${sgn(e[per])}%</span></div>`; }).join('') +
+    $('#etf-body').innerHTML = rows.map(e => { const w = sc * Math.abs(e[per]) / mx; return `<div class="ebar"${drill(e)}><span class="n">${etfName(e)} <small>${esc(e.name)}</small></span><div class="t">${z ? `<b style="left:50%"></b>` : ''}${sp != null && e.sym !== 'SPY' ? `<b style="left:${z + sc * sp / mx}%;background:var(--acc)" title="SPY"></b>` : ''}<i style="${e[per] >= 0 ? `left:${z}%` : `left:${z - w}%`};width:${w}%;background:${e.sym === 'SPY' || e.sym === 'QQQ' ? 'var(--acc)' : e[per] >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></div><span class="v ${pctCls(e[per])}">${sgn(e[per])}%</span></div>`; }).join('') +
       `<p class="note" style="margin-top:8px">Orange tick = SPY's return over the same period. SPY and QQQ bars are orange.</p>`;
     return;
   }
@@ -469,7 +472,7 @@ function etfs() {
     PC.map(([k, h]) => `<th class="num${k === per ? ' sortcol' : ''}" style="cursor:default"${k === per ? ' title="Rows in each group are sorted by this column"' : ''}>${h}${k === per ? ' ▼' : ''}</th>`).join('') +
     `<th class="num" style="cursor:default">vs SPY 3M</th><th style="cursor:default">Rotation</th><th style="cursor:default">Trend</th><th class="num${per === 'rs' ? ' sortcol' : ''}" style="cursor:default">RS${per === 'rs' ? ' ▼' : ''}</th><th style="cursor:default">6 months</th></tr></thead><tbody>` +
     groups.map(g => `<tr class="gh"><td colspan="${nC + 1}">${esc(g)}</td></tr>` + E.filter(e => e.grp === g).sort((a, b) => g === 'Broad market' ? 0 : (b[per] ?? -1e9) - (a[per] ?? -1e9)).map(e =>
-      `<tr class="${e.sym === 'SPY' || e.sym === 'QQQ' ? 'spy' : ''}"><td class="nm"><a href="${tv(e.sym)}" target="_blank" rel="noopener">${esc(e.sym)}</a><small>${esc(e.name)}</small></td><td class="num">${fmt(e.last, 2)}</td>` +
+      `<tr class="${e.sym === 'SPY' || e.sym === 'QQQ' ? 'spy' : ''}"${drill(e)}><td class="nm">${etfName(e)}<small>${esc(e.name)}</small></td><td class="num">${fmt(e.last, 2)}</td>` +
       PC.map(([k]) => `<td class="num${k === per ? ' sortcol' : ''}">${pc(e[k])}</td>`).join('') +
       `<td class="num">${pc(e.vs)}</td><td>${rot(e)}</td><td>${dots(e)}</td><td class="num${per === 'rs' ? ' sortcol' : ''}">${rsBadge(e.rs)}</td><td>${spark(e.spark, e.spark.at(-1) >= e.spark[0])}</td></tr>`).join('')).join('') + '</tbody></table></div>' +
     `<p class="note" style="margin-top:8px">The numbers never change with the Period buttons: they only re-sort the funds inside each group, best first, by the highlighted column (Broad market keeps its fixed order).</p>`;
@@ -712,7 +715,7 @@ load().then(data => {
   restore(); bind(); hero(); buildCharts(); setRange([63, 126, 260].includes(range) ? range : 126);
   buildStatus(); attachEarnings(); signals(); indexes(); idxExtras(); events(); news(); sectors(); etfs(); breadthToday(); leaders(); momentum(); nearHighs(); rsList(); sessionLog(); sizer();
   window.BP = {saveFile, D, S, H, $, $$, esc, fmt, sgn, pctCls, tv, chip, fresh, rsBadge, med, spark, dShort, dLong, parseD, regColor, REG, niceStep, csv, toast, daysTo, todayStr, X, table, sig: () => SIG, upcoming, dWk, whenTxt, impTag, tradingDaysAhead, isHoliday, store};
-  events();   // redraw verdict-coloured chips now that the verdict can run
+  events(); etfs();   // redraw what needs the verdict: chip colours and fund drill-downs
   const views = {main: '#v-main'}, built = {main: true};   // one page: rotation and history live in the main page
   let curView = 'main';
   const secsOf = v => [...$(views[v]).children].filter(e => e.tagName === 'SECTION' && !e.classList.contains('gone'));

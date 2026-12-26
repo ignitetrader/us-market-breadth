@@ -289,7 +289,7 @@
 <div class="wrap lk"><div class="seg" role="group" aria-label="Lists"><a href="#leaders">Industry groups</a><a href="#themes" aria-current="true">Rising &amp; falling</a><a href="#etfs">ETFs &amp; commodities</a></div></div>
   <div class="wrap panel">
     <div class="phead"><div><h2 id="th-title">Rising and falling themes</h2><p>Leaders versus risers: the groups at the top of the ranking and holding, against the groups climbing out of the middle. The bigger move usually comes from the riser.</p></div></div>
-    <div class="ctrls"><div class="seg" id="th-src" role="group" aria-label="Theme source"></div><small class="note">Industry groups = every stock grouped by industry. ETF themes = one fund per theme, judged on its own price and on the stocks it holds.</small></div>
+    <div class="ctrls"><div class="seg" id="th-src" role="group" aria-label="Theme source"></div><small class="note">Select a row to see its stocks. Industry groups cover every stock; ETF themes use one fund per theme.</small></div>
     <div id="th-body"></div>
     <details class="how"><summary>How to read this</summary><ul>
       <li><b>Leaders:</b> the top 3 groups today. <b>Risers:</b> groups that started in the middle of the ranking and climbed about 8% of the ranking or more in 5 sessions, with their stocks confirming it (more above the 50-day, near a 26-week high, or higher RS).</li>
@@ -426,6 +426,7 @@
     <details class="how"><summary>How to read this</summary><ul>
       <li><b>Start with SPY and QQQ:</b> they are the market. An ETF doing better than SPY ("vs SPY" above zero) is a leader; below zero is a laggard.</li>
       <li><b>Rotation:</b> the same four labels as the sector table, against SPY: Leading (ahead over 3 months and this month: longs), Improving (behind over 3 months but ahead this month: early longs), Weakening (ahead but fading), Lagging (behind and still falling: shorts).</li>
+      <li><b>Stocks inside a fund:</b> select its row. Setups come first, then the highest RS, with the fund's weight beside each name. Commodity, bond and crypto funds hold no stocks, so they link to their chart instead.</li>
       <li><b>Columns:</b> Day, 1M and 3M are always shown; pick another period and it is added and highlighted.</li>
       <li><b>Trend dots:</b> the three dots show whether the ETF is above its 20, 50 and 200-day averages. Three green is a strong uptrend; three red is a downtrend.</li>
       <li><b>Find the theme, then the stock:</b> when an industry ETF (for example SMH for chips) leads over 1 and 3 months, open that industry in the groups below and look for its stocks with RS 80+.</li>
@@ -845,6 +846,7 @@
 <script src="money.js"></script>
 <script src="themes.js"></script>
 <script src="hunt.js"></script>
+<script src="drill.js"></script>
 <script src="ai.js"></script>
 <script src="flow.js"></script>
 <script src="look.js"></script>

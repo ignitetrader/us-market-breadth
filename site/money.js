@@ -58,7 +58,7 @@ window.BPMoney = () => {
   // ---- 2. sector rotation table
   const bar = v => `<span class="mm-bar"><i style="width:${v}%;background:${v >= 60 ? 'var(--up)' : v >= 40 ? 'var(--mid, var(--neu-d))' : 'var(--dn)'}"></i></span>${fmt(v, 0)}%`;
   $('#sec-tbl').innerHTML = `<table class="mm-sec"><thead><tr><th style="cursor:default">Sector</th><th style="cursor:default">Rotation</th><th class="num" style="cursor:default">Above 50-day</th><th class="num" style="cursor:default">Stage 2 / 4</th><th class="num" style="cursor:default">1M vs market</th><th class="num" style="cursor:default">3M vs market</th><th style="cursor:default">Use for</th></tr></thead><tbody>` +
-    secs.map(r => `<tr><td><b>${esc(r.k)}</b> <small class="note">${r.n}</small></td><td><span class="mm-q ${QUAD[r.q].cls}" title="${esc(QUAD[r.q].why)}">${r.q}</span></td><td class="num">${bar(r.a50)}</td>` +
+    secs.map(r => `<tr data-drill="sec:${esc(r.k)}"><td>${window.BPDrillBtn(r.k)} <small class="note">${r.n}</small></td><td><span class="mm-q ${QUAD[r.q].cls}" title="${esc(QUAD[r.q].why)}">${r.q}</span></td><td class="num">${bar(r.a50)}</td>` +
       `<td class="num"><span style="color:#4f7cf7">${fmt(r.s2, 0)}%</span> / <span style="color:#e23a93">${fmt(r.s4, 0)}%</span></td><td class="num"><span class="${pctCls(r.y)}">${sgn(r.y)} pts</span></td><td class="num"><span class="${pctCls(r.x)}">${sgn(r.x)} pts</span></td><td><small>${QUAD[r.q].act}</small></td></tr>`).join('') + '</tbody></table>';
 
 };
