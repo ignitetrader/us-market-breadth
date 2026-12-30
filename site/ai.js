@@ -7,32 +7,49 @@ const B = () => window.BP;
 const $ = s => document.querySelector(s);
 const THEMES = {
   ai: {name: 'AI', title: 'AI theme', layers: [
-    {k: 'Chips', d: 'GPUs, memory, chip design and the tools that make chips', t: 'NVDA AVGO AMD TSM MU ARM QCOM MRVL INTC ASML AMAT LRCX KLAC ADI MPWR ALAB CRDO SNPS CDNS TXN NXPI ON MCHP LSCC RMBS SITM AMKR TER ONTO ENTG MKSI NVMI CAMT FORM GFS SWKS QRVO MTSI SMTC POWI'},
-    {k: 'Networking & hardware', d: 'Data-centre switches, optics, servers, memory and storage', t: 'ANET CSCO CIEN COHR LITE FN AAOI VIAV APH TEL GLW KEYS SMCI DELL HPE IBM PSTG NTAP WDC STX SNDK CLS JBL FLEX SANM NOK'},
-    {k: 'Power & data centres', d: 'Electricity, cooling, grid build-out and data-centre landlords', t: 'VRT ETN GEV HUBB NVT POWL MOD TT BE CEG VST NRG TLN NEE AEP OKLO SMR CCJ LEU PWR MTZ FIX EME EQIX DLR IRM IREN CORZ APLD CIFR WULF HUT'},
-    {k: 'AI labs & platforms', d: 'AI model makers, hyperscalers and AI clouds that buy the hardware', t: 'ANT MSFT GOOGL AMZN META ORCL AAPL NBIS CRWV AKAM DOCN'},
-    {k: 'AI software', d: 'Software selling AI to businesses: data, security, apps', t: 'PLTR NOW CRM SNOW DDOG MDB CRWD PANW ZS NET NTSK FTNT OKTA S ADBE INTU WDAY ADSK TEAM HUBS SHOP ESTC GTLB PATH AI SOUN BBAI TEM APP RDDT DUOL'},
-    {k: 'Robotics & devices', d: 'Robots, self-driving and automation that put AI into machines', t: 'TSLA ISRG SYM ROK ZBRA CGNX SERV RR'},
+    {k: 'Chips', d: 'GPUs, memory, chip design and the tools that make chips', t: 'NVDA AVGO AMD TSM MU ARM QCOM MRVL INTC ASML AMAT LRCX KLAC ADI MPWR ALAB CRDO SNPS CDNS TXN NXPI ON MCHP LSCC RMBS SITM AMKR TER ONTO ENTG MKSI NVMI CAMT FORM GFS SWKS MTSI SMTC POWI CBRS VICR AEIS'},
+    {k: 'Networking & hardware', d: 'Data-centre switches, optics, servers, memory and storage', t: 'ANET CSCO CIEN COHR LITE FN AAOI VIAV APH TEL GLW KEYS SMCI DELL HPE IBM NTAP WDC STX SNDK CLS JBL FLEX SANM NOK P TTMI BELFB'},
+    {k: 'Power & data centres', d: 'Electricity, cooling, grid build-out and data-centre landlords', t: 'VRT ETN GEV HUBB NVT POWL MOD TT BE CEG VST NRG TLN NEE AEP OKLO SMR CCJ LEU PWR MTZ FIX EME EQIX DLR IRM IREN CORZ APLD CIFR WULF HUT JCI CARR CMI GNRC AGX IESC STRL DY PRIM AAON FPS WCC BWXT XE FRVO SEI SO D ETR PEG UEC NXE RIOT CSQR GDS'},
+    {k: 'AI labs & platforms', d: 'AI model makers, hyperscalers and AI clouds that buy the hardware', t: 'ANT MSFT GOOGL AMZN META ORCL AAPL NBIS CRWV AKAM DOCN SHAZ'},
+    {k: 'AI software', d: 'Software selling AI to businesses: data, security, apps', t: 'PLTR NOW CRM SNOW DDOG MDB CRWD PANW ZS NET NTSK FTNT OKTA S ADBE INTU WDAY ADSK TEAM HUBS SHOP ESTC GTLB PATH AI SOUN BBAI TEM APP RDDT DUOL INOD'},
+    {k: 'Robotics & devices', d: 'Robots, self-driving and automation that put AI into machines', t: 'TSLA ISRG SYM ROK ZBRA CGNX SERV RR AGLT MBLY AUR HSAI OUST'},
   ]},
   tech: {name: 'Technology', title: 'Technology theme', layers: [
-    {k: 'Semiconductors', d: 'Chip designers, memory, foundries and the tools that make chips', t: 'NVDA AVGO TSM ASML AMD MU INTC TXN QCOM AMAT LRCX KLAC ADI ARM MRVL SKHY NXPI MPWR MCHP ON STM UMC ASX ALAB CRDO CBRS Q LSCC GFS SWKS TSEM TER ENTG MKSI ONTO CRUS SLAB SYNA ALGM SIMO MXL AMBA DIOD WOLF NVTS AXTI PENG PLAB KLIC'},
-    {k: 'Hardware & networking', d: 'Computers, storage, switches, optics and electronic components', t: 'AAPL CSCO ANET DELL IBM HPE HPQ SMCI WDC STX SNDK NTAP P LOGI MSI UI FFIV CIEN LITE COHR FN GLW APH TEL KEYS FLEX JBL CDW ZBRA TDY TRMB NOK ERIC EXTR ATEN CALX BDC ARW AVT SNX INGM'},
-    {k: 'Software', d: 'Operating systems, databases and business apps', t: 'MSFT ORCL PLTR SAP CRM NOW ADBE INTU SHOP APP SNOW DDOG MDB WDAY ADSK TEAM HUBS VEEV TWLO DOCU ZM DT FROG GTLB ESTC PATH MANH TYL PTC GWRE PCOR DBX BOX U FIG KVYO BILL PAYC BSY SSNC MSTR ROP FICO ZETA BB APPN BRZE NAVN CVLT PCTY YOU IOT CCC APPF TDC QTWO WK FRSH TTAN ACIW NCNO NICE MNDY WIX AVPT AMPL PD PEGA BSP OCTV RNG WAY DOCS HNGE FDS JKHY VERX ALRM DSGX GLBE'},
+    {k: 'Semiconductors', d: 'Chip designers, memory, foundries and the tools that make chips', t: 'NVDA AVGO TSM ASML AMD MU INTC TXN QCOM AMAT LRCX KLAC ADI ARM MRVL SKHY NXPI MPWR MCHP ON STM UMC ASX ALAB CRDO CBRS Q LSCC GFS SWKS TSEM TER ENTG MKSI ONTO CRUS SLAB SYNA ALGM SIMO MXL AMBA DIOD WOLF NVTS AXTI PENG PLAB KLIC AMKR CAMT FORM NVMI MTSI SMTC RMBS SITM POWI SNPS CDNS ICHR UCTT IPGP LASR AEHR COHU ACLS ACMR VECO AEIS VICR VSH OLED'},
+    {k: 'Hardware & networking', d: 'Computers, storage, switches, optics and electronic components', t: 'AAPL CSCO ANET DELL IBM HPE HPQ SMCI WDC STX SNDK NTAP P LOGI MSI UI FFIV CIEN LITE COHR FN GLW APH TEL KEYS FLEX JBL CDW ZBRA TDY TRMB NOK ERIC EXTR ATEN CALX BDC ARW AVT SNX INGM AAOI VIAV TTMI LFUS PLXS ITRI OSIS BELFB NOVT ONDS ARLO'},
+    {k: 'Software', d: 'Operating systems, databases and business apps', t: 'MSFT ORCL PLTR SAP CRM NOW ADBE INTU SHOP APP SNOW DDOG MDB WDAY ADSK TEAM HUBS VEEV TWLO DOCU ZM DT FROG GTLB ESTC PATH MANH TYL PTC GWRE PCOR DBX BOX U FIG KVYO BILL PAYC BSY SSNC MSTR ROP FICO ZETA BB APPN BRZE NAVN CVLT PCTY YOU IOT CCC APPF TDC QTWO WK FRSH TTAN ACIW NCNO NICE MNDY WIX AVPT AMPL PD PEGA BSP OCTV RNG WAY DOCS HNGE FDS JKHY VERX ALRM DSGX GLBE ASAN SPSC BL CERT INTA AGYS FIVN OTEX PRCH VIA LIF BAND IDCC DLB ADEA'},
     {k: 'Cybersecurity', d: 'Network, cloud, endpoint and identity security', t: 'CRWD PANW FTNT ZS NET OKTA S CHKP RBRK NTSK SAIL GEN QLYS TENB RPD'},
-    {k: 'Cloud & tech services', d: 'Cloud infrastructure, IT consulting and government tech', t: 'AMZN CRWV NBIS AKAM DOCN NTNX FSLY ACN INFY CTSH IT EPAM GDDY VRSN LDOS CACI SAIC PSN KD DXC DOX'},
-    {k: 'Internet & social media', d: 'Search, social networks and online advertising', t: 'GOOGL META RDDT PINS SNAP MTCH TTD BIDU MGNI LFTO GRND'},
-    {k: 'Media, streaming & games', d: 'Streaming, film and TV, news, live events and video games', t: 'NFLX DIS SPOT FOXA NWSA NYT OMC LYV TKO TTWO RBLX TME WMG SIRI NXST CNK SKYD FWONK AMC VSNT LION NTES BILI'},
-    {k: 'Telecom, cable & satellite', d: 'Phone carriers, cable broadband and satellite networks', t: 'T VZ TMUS CMCSA CHTR ECHO LUMN ASTS GSAT VSAT TIGO VOD BCE TU LBTYA RCI TDS SKM KT'},
+    {k: 'Cloud & tech services', d: 'Cloud infrastructure, IT consulting and government tech', t: 'AMZN CRWV NBIS AKAM DOCN NTNX FSLY ACN INFY CTSH IT EPAM GDDY VRSN LDOS CACI SAIC PSN KD DXC DOX GLOB INOD CNXC EXLS GDS SHAZ CSQR'},
+    {k: 'Internet & social media', d: 'Search, social networks and online advertising', t: 'GOOGL META RDDT PINS SNAP MTCH TTD BIDU MGNI LFTO GRND PPLI ZD CARG BZ JOYY'},
+    {k: 'Media, streaming & games', d: 'Streaming, film and TV, news, live events and video games', t: 'NFLX DIS SPOT FOXA NWSA NYT OMC LYV TKO TTWO RBLX TME WMG SIRI NXST CNK SKYD FWONK AMC VSNT LION NTES BILI LLYVK SPHR MSGE'},
+    {k: 'Telecom, cable & satellite', d: 'Phone carriers, cable broadband and satellite networks', t: 'T VZ TMUS CMCSA CHTR ECHO LUMN ASTS GSAT VSAT TIGO VOD BCE TU LBTYA RCI TDS SKM KT PL MDA ATEX HAWK'},
     {k: 'Quantum computing', d: 'Quantum computers and software; small and very volatile', t: 'IONQ RGTI QBTS QUBT INFQ QNT'},
   ]},
   food: {name: 'Agriculture & food', title: 'Agriculture & food theme', layers: [
-    {k: 'Fertilizer & crop inputs', d: 'Nitrogen, potash, phosphate, seeds and crop protection', t: 'CF NTR MOS CTVA FMC ICL IPI AVD SMG'},
+    {k: 'Fertilizer & crop inputs', d: 'Nitrogen, potash, phosphate, seeds and crop protection', t: 'CF NTR MOS CTVA FMC ICL IPI AVD SMG VYLR'},
     {k: 'Farm machinery & irrigation', d: 'Tractors, equipment and water for farms', t: 'DE AGCO CNH LNN TITN VMI ALG'},
     {k: 'Grain traders & processors', d: 'Buy, store, ship and process crops; biofuels', t: 'ADM BG ANDE INGR DAR GPRE SEB'},
-    {k: 'Protein & packaged food', d: 'Meat, eggs and packaged food makers', t: 'TSN PPC CALM VITL HRL CAG GIS KHC SJM POST LW BRBR MKC'},
-    {k: 'Farmland, water & distribution', d: 'Farmland owners, water utilities and food distributors', t: 'FPI LAND AWK XYL WTRG CWT SYY USFD PFGC UNFI'},
+    {k: 'Protein & packaged food', d: 'Meat, eggs and packaged food makers', t: 'TSN PPC CALM VITL HRL CAG GIS KHC SJM POST LW BRBR MKC MDLZ HSY JBS SFD CPB FLO FRPT MZTI SMPL'},
+    {k: 'Farmland, water & distribution', d: 'Farmland owners, water utilities and food distributors', t: 'FPI LAND AWK XYL WTRG CWT SYY USFD PFGC UNFI CHEF'},
   ]},
 };
+// Safety net: a liquid technology or communication stock ($20M+ a day) that no list above holds (a new listing, or one that
+// was missed) joins the Technology layer that fits its industry, so it still reaches the page and the Decision workflow.
+// LEFT_OUT: not technology whatever Nasdaq calls them (solar, bitcoin miners, retailers, payments, trucking, betting) or a second share class.
+const LEFT_OUT = new Set('FSLR NXT ENPH SEDG SHLS MARA CLSK IOND GME ESE TRI FLUT UPBD FA PAGS STNE YMM FOX NWS FWONA GOOG LBTYK'.split(' '));
+const AUTO = [[/^Semiconductors/, 'Semiconductors'], [/Prepackaged Software/, 'Software'], [/Programming Data|Advertising/, 'Internet & social media'], [/EDP Services/, 'Cloud & tech services'],
+  [/Cable|Radiotelephone|Telephone|Telecommunications$/i, 'Telecom, cable & satellite'], [/Broadcasting And Communications Equipment|Telecommunications Equipment|Computer|Electronic|Electronics/, 'Hardware & networking'],
+  [/Broadcasting|Movies|Newspapers|Publishing|Amusement/, 'Media, streaming & games']];
+let filledFor = null;
+function fillGaps() {
+  const S = B()?.S; if (!S || filledFor === S) return; filledFor = S;
+  const held = new Set(Object.values(THEMES).flatMap(th => th.layers.flatMap(L => L.t.split(' '))));
+  for (const s of S) {
+    if (held.has(s.t) || LEFT_OUT.has(s.t) || (s.dv ?? 0) < 20 || !['Information Technology', 'Communication Services'].includes(s.sec)) continue;
+    const k = AUTO.find(([re]) => re.test(s.ind ?? ''))?.[1], L = k && THEMES.tech.layers.find(x => x.k === k);
+    if (L) L.t += ' ' + s.t;
+  }
+}
 const med = a => { const b = a.filter(x => x != null && !isNaN(x)).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : null; };
 
 // RS by period: each stock's 12M, 6M, 3M and 1M return as a 1-99 percentile against all stocks
@@ -72,8 +89,8 @@ function layerRows(th) {
   return rows.sort((a, b) => b.score - a.score || (b.rs ?? 0) - (a.rs ?? 0));
 }
 
-window.BPThemeDefs = THEMES;
-window.BPAI = () => { for (const k of Object.keys(THEMES)) renderTheme(k); };
+Object.defineProperty(window, 'BPThemeDefs', {get: () => { fillGaps(); return THEMES; }});
+window.BPAI = () => { fillGaps(); for (const k of Object.keys(THEMES)) renderTheme(k); };
 function renderTheme(key) {
   const q = id => document.getElementById(`${key}-${id}`);
   const box = q('body'); if (!box) return;

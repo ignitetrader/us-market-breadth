@@ -18,9 +18,10 @@ from pathlib import Path
 import pandas as pd
 
 CACHE = Path(__file__).resolve().parent / ".cache" / "universe-fill.json"
+RULES = 2                      # raise when the rules below change, so an older scan is not reused
 MAX_AGE_H = 20                 # look for missing names about once a day; between scans reuse the last result
 DIR_URL = "https://www.nasdaqtrader.com/dynamic/SymDir/"
-NOT_STOCK = r"Warrant|Preferred|\bUnits?\b|\bRights?\b|\bNotes? due\b|Debentures|Acquisition Corp|\bETNs?\b|\bFund\b|Municipal|Secured Lending"
+NOT_STOCK = r"Warrant|Preferred|^(?!.*(?:Common Units|American Depositary)).*\bUnits?\b|\bRights?\b|\bNotes? due\b|Debentures|Acquisition Corp|\bETNs?\b|\bFund\b|Municipal|Secured Lending"
 
 # Yahoo industry -> the Nasdaq industry name used by the rest of the site, so new names join the right group
 IND = {
@@ -61,7 +62,8 @@ def directory() -> tuple[dict[str, tuple[str, str]], set[str]]:
     import requests
     stocks, funds = {}, set()
     for f, test, etf, ex in (("nasdaqlisted.txt", 3, 6, "Q"), ("otherlisted.txt", 6, 4, "N")):
-        txt = requests.get(DIR_URL + f, timeout=60, headers={"User-Agent": "Mozilla/5.0"}).text
+        r = requests.get(DIR_URL + f, timeout=60, headers={"User-Agent": "Mozilla/5.0"})
+        txt, code, n0 = r.text, r.status_code, len(stocks)
         for ln in txt.splitlines()[1:]:
             r = ln.split("|")
             if len(r) < 8 or r[test] != "N":
@@ -71,13 +73,14 @@ def directory() -> tuple[dict[str, tuple[str, str]], set[str]]:
                 funds.add(t)
             elif not re.search(NOT_STOCK, r[1], re.I) and not re.search(r"[$^ ]", t):
                 stocks[t] = (r[1], ex)
-    if len(stocks) < 3000:
-        raise ValueError(f"symbol directory looks incomplete: {len(stocks)} stocks")
+        # check each file: with one refused, half the market would look "not listed" and never be added
+        if len(stocks) - n0 < 1500:
+            raise ValueError(f"symbol directory: {f} gave only {len(stocks) - n0} stocks (HTTP {code})")
     return stocks, funds
 
 
 def clean_name(n: str) -> str:
-    return re.sub(r"\s*(-\s*)?((Class [A-C] )?(Common (Stock|Shares)|Ordinary Shares)|American Depositary Shares).*$", "", n).strip(" -,") or n
+    return re.sub(r"\s*(-\s*)?((Class [A-C] )?(Common (Stock|Shares|Units)|Ordinary Shares)|American Depositary Shares).*$", "", n).strip(" -,") or n
 
 
 def _facts(t: str) -> dict:
@@ -102,7 +105,7 @@ def scan(stocks: dict, have: set[str], watch: set[str], min_cap: float, min_dv: 
     px = load(cand, period="1mo", batch=300)
     dv = (px["close"] * px["volume"]).median()
     last = px["close"].ffill().iloc[-1]
-    pick = [t for t in dv.index if t in watch or (dv[t] >= min_dv and last[t] >= 3)]
+    pick = [t for t in dv.index if t in watch or (dv[t] >= 0.7 * min_dv and last[t] >= 3)]     # a month's median runs under or over the 50-day one: the build applies the exact cut
     with ThreadPoolExecutor(4) as ex:
         facts = dict(zip(pick, ex.map(_facts, pick)))
     rows = []
@@ -117,7 +120,11 @@ def scan(stocks: dict, have: set[str], watch: set[str], min_cap: float, min_dv: 
 
 
 def fill(uni: pd.DataFrame, watch: set[str], min_cap: float, min_dv: float, load) -> pd.DataFrame:
-    stocks, funds = directory()
+    try:
+        stocks, funds = directory()
+    except Exception as exc:  # noqa: BLE001
+        print(f"[fill] {exc}; reusing the last scan"[:300])
+        stocks, funds = None, set()
     etf = uni["ticker"].isin(funds)
     if etf.any():
         print(f"[fill] removed {int(etf.sum())} funds from the stock list: {', '.join(uni.loc[etf, 'ticker'])}")
@@ -125,14 +132,16 @@ def fill(uni: pd.DataFrame, watch: set[str], min_cap: float, min_dv: float, load
     have, rows = set(uni["ticker"]), None
     try:
         c = json.loads(CACHE.read_text())
-        if (time.time() - c["at"]) / 3600 < MAX_AGE_H and not (watch & set(stocks)) - have - {r["ticker"] for r in c["rows"]}:
+        if stocks is None or c.get("rules") == RULES and (time.time() - c["at"]) / 3600 < MAX_AGE_H and not (watch & set(stocks)) - have - {r["ticker"] for r in c["rows"]}:
             rows = c["rows"]
     except Exception:  # noqa: BLE001
         pass
+    if rows is None and stocks is None:
+        rows = []
     if rows is None:
         rows = scan(stocks, have, watch, min_cap, min_dv, load)
         CACHE.parent.mkdir(parents=True, exist_ok=True)
-        CACHE.write_text(json.dumps({"at": time.time(), "rows": rows}))
+        CACHE.write_text(json.dumps({"at": time.time(), "rules": RULES, "rows": rows}))
     add = [r for r in rows if r["ticker"] not in have]
     if add:
         print(f"[fill] added {len(add)} liquid stocks missing from the list: {', '.join(r['ticker'] for r in sorted(add, key=lambda r: -r['cap'])[:25])}{' …' if len(add) > 25 else ''}")

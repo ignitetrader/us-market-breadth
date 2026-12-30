@@ -66,12 +66,12 @@ window.BPFlow = () => {
   const flat = bx => bx.flatMap(b => b.subs.map(u => ({label: u.full, kind: u.kind, stocks: u.stocks})));
   const gL = flat(bL), gS = flat(bS);
   const ord = {good: 0, short: 0, sw: 1, neu: 2, bad: 3};
-  const picks = (st, sh, max = 5) => st.filter(s => s.rs != null && (s.dv ?? 0) >= 20 && (sh ? !s.a50 && s.rs <= 50 && V.get(s.t).lv !== 'good' : s.a50 && s.rs >= 50 && !['short', 'sw'].includes(V.get(s.t).lv)))
-    .sort((a, b) => (ord[V.get(a.t).lv] ?? 2) - (ord[V.get(b.t).lv] ?? 2) || (sh ? a.rs - b.rs : b.rs - a.rs)).slice(0, max);
+  const picks = (st, sh) => st.filter(s => s.rs != null && (s.dv ?? 0) >= 20 && (sh ? !s.a50 && s.rs <= 50 && V.get(s.t).lv !== 'good' : s.a50 && s.rs >= 50 && !['short', 'sw'].includes(V.get(s.t).lv)))
+    .sort((a, b) => (ord[V.get(a.t).lv] ?? 2) - (ord[V.get(b.t).lv] ?? 2) || (sh ? a.rs - b.rs : b.rs - a.rs));
   const chip = s => { const v = V.get(s.t); return `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs}${s.rsp ? ` (provisional: listed ${s.age} sessions ago)` : ''} · ${esc(v.v)}: ${esc(v.why)}">${esc(s.t)}<span class="r">${s.rs}</span></a>`; };
-  // mega caps are left out of the other boxes, so their box lists every one that qualifies (industries past the first 5 are folded)
-  const rowsOf = (b, sh) => b.subs.map(u => ({u, p: picks(u.stocks, sh, b.k === 'mega' ? 99 : 5)})).filter(r => r.p.length).slice(0, b.k === 'mega' ? 99 : 6);
-  // TradingView watchlist of a path: one section per box and sub-group, the same names as shown
+  // every name that qualifies is listed: the first five of a sub-group show (all of them for mega caps), the rest sit behind "more"
+  const rowsOf = (b, sh) => b.subs.map(u => ({u, p: picks(u.stocks, sh)})).filter(r => r.p.length);
+  // TradingView watchlist of a path: one section per box and sub-group, every name that qualifies
   const pathTV = (bx, sh) => bx.flatMap(b => rowsOf(b, sh).map(({u, p}) => `###${b.title} · ${u.label}`.replace(/,/g, ' ') + ',' + p.map(s => s.t).join(','))).join(',');
   // ---- 9. setups to act on: buy/short setups among the step 7 names, with shares from the sizer
   const setups = (list, sh) => {
@@ -99,7 +99,7 @@ window.BPFlow = () => {
       if (v.plan) return `${v.plan.type.toLowerCase()} below ${$f(v.plan.entry)} once its group weakens`;
       if (s.a50 && s.p200 != null) return `short a rejection at the falling 200-day ≈ ${$f(s.px / (1 + s.p200 / 100))}`;
       return p ? `short a bounce to the 20-day ${$f(p.m20)} or a break of the 10-day low ${$f(p.lo10)}` : v.why; };
-    const top = out.sort((a, b) => a.s.rs - b.s.rs).slice(0, 8); nextTk.push(...top.map(z => z.s.t));
+    const top = out.sort((a, b) => a.s.rs - b.s.rs); nextTk.push(...top.map(z => z.s.t));
     return top.map(z => `<li><a href="${tv(z.s.t)}" target="_blank" rel="noopener"><b>${esc(z.s.t)}</b></a> <span class="vt sw">Short watch</span> <small>RS ${z.s.rs} · ${esc(z.g)} · ${esc(lvl(z))}</small></li>`).join(''); })();
   // ---- 8. price check: the pullback watchlist rule applied to the step 7 names on the right side of their trend
   const priceCheck = (list, sh) => { const seen = new Set(), by = {zone: [], near: [], ext: [], under: []};
@@ -147,8 +147,8 @@ window.BPFlow = () => {
 
   // ---- one side of the market, steps 7 to 9
   const path = sh => { const bx = sh ? bS : bL, list = sh ? gS : gL, X = sh ? sS : sL, P = priceCheck(list, sh), name = sh ? 'short zone' : 'buy zone';
-    const huRow = ({u, p}) => `<div class="hu-r"><span title="${esc(u.label)}">${esc(u.label)}</span><small title="Median RS rating">RS ${u.rs}</small><div class="hu-b" aria-hidden="true"><i style="width:${u.rs}%;background:${u.rs >= 60 ? 'var(--up)' : u.rs >= 40 ? 'var(--neu)' : 'var(--dn)'}"></i></div><div class="chips">${p.map(chip).join('')}</div></div>`;
-    const hunt = bx.map(b => { const rows = rowsOf(b, sh), first = b.k === 'mega' ? 5 : 6, more = rows.slice(first); return `<div class="hu"><div class="hu-h"><b>${esc(b.title)}</b><a href="${b.href}">Open →</a></div>${rows.length ? rows.slice(0, first).map(huRow).join('') + (more.length ? `<details class="hu-m"><summary>${more.length} more ${more.length > 1 ? 'industries' : 'industry'}</summary>${more.map(huRow).join('')}</details>` : '') : `<p class="note">No liquid ${sh ? 'weak name below' : 'strong name above'} its 50-day.</p>`}</div>`; }).join('');
+    const SHOWN = 5, huRow = ({u, p}, fold) => `<div class="hu-r"><span title="${esc(u.label)}">${esc(u.label)}</span><small title="Median RS rating">RS ${u.rs}</small><div class="hu-b" aria-hidden="true"><i style="width:${u.rs}%;background:${u.rs >= 60 ? 'var(--up)' : u.rs >= 40 ? 'var(--neu)' : 'var(--dn)'}"></i></div><div class="chips">${(fold ? p.slice(0, SHOWN) : p).map(chip).join('')}${fold && p.length > SHOWN ? `<span class="hu-xs" hidden>${p.slice(SHOWN).map(chip).join('')}</span><button type="button" class="hu-x" data-xm aria-expanded="false" aria-label="Show ${p.length - SHOWN} more ${esc(u.label)} names">+${p.length - SHOWN} more</button>` : ''}</div></div>`;
+    const hunt = bx.map(b => { const rows = rowsOf(b, sh), first = b.k === 'mega' ? 5 : 6, more = rows.slice(first); return `<div class="hu"><div class="hu-h"><b>${esc(b.title)}</b><a href="${b.href}">Open →</a></div>${rows.length ? rows.slice(0, first).map(r => huRow(r, b.k !== 'mega')).join('') + (more.length ? `<details class="hu-m"><summary>${more.length} more ${b.k === 'mega' ? (more.length > 1 ? 'industries' : 'industry') : more.length > 1 ? 'layers' : 'layer'}</summary>${more.map(r => huRow(r, b.k !== 'mega')).join('')}</details>` : '') : `<p class="note">No liquid ${sh ? 'weak name below' : 'strong name above'} its 50-day.</p>`}</div>`; }).join('');
     const pc = (k, t, s, lv) => { const a = P[k], one = ({s: x, c}) => `<li><a href="${tv(x.t)}" target="_blank" rel="noopener" title="${esc(x.n)} · RS ${x.rs} · now ${$f(x.px)}">${esc(x.t)}</a><span>${k === 'zone' ? `${$f(c.lo)}–${fmt(c.hi, 2)}` : `alert ${$f(c.alert)}`}</span></li>`;
       return `<div class="pc ${lv}"><div class="pc-h"><b>${a.length}</b><div><strong>${t}</strong><small>${s}</small></div></div>${a.length ? `<ul>${a.slice(0, 6).map(one).join('')}</ul>${a.length > 6 ? `<details><summary>${a.length - 6} more</summary><ul>${a.slice(6).map(one).join('')}</ul></details>` : ''}` : '<p class="note">None today.</p>'}</div>`; };
     const against = side === (sh ? 'long' : 'short');
@@ -184,6 +184,7 @@ window.BPFlow = () => {
     const g = G6[b.dataset.g]; det.innerHTML = `<div class="fl-dh"><b>${g.q}</b><a href="${g.href}">Open the page →</a></div><ul>${g.d}</ul>`; };
   box.querySelectorAll('.wf-all').forEach(b => b.onclick = () => { const open = b.getAttribute('aria-expanded') !== 'true', p = b.closest('[data-pane]');
     p.querySelectorAll('.wf-more').forEach(r => { r.hidden = !open; }); b.setAttribute('aria-expanded', open); b.textContent = open ? 'Show the first 6' : `Show all ${p.querySelectorAll('.su').length}`; });
+  box.querySelectorAll('[data-xm]').forEach(b => b.onclick = () => { const x = b.previousElementSibling, open = x.hidden; x.hidden = !open; b.setAttribute('aria-expanded', open); b.textContent = open ? 'Show fewer' : `+${x.children.length} more`; });
   box.querySelectorAll('[data-tv]').forEach(b => b.onclick = e => { const sh = b.dataset.tv === 'S', txt = pathTV(sh ? bS : bL, sh);
     if (!txt) return B().toast('No names on this path today.'); B().saveFile(txt, sh ? 'Short path' : 'Long path', 'txt', e.currentTarget); });
   box.querySelectorAll('[data-cp]').forEach(b => b.onclick = async () => { const sh = b.dataset.cp === 'S';

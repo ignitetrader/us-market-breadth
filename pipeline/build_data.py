@@ -69,7 +69,8 @@ def watch_tickers() -> set[str]:
         return set()
 
 
-BAD_NAME = r"Warrant|Preferred|Depositary Shares? Representing|\bUnits?\b|\bRights?\b|\bNotes? due\b|Debentures|Acquisition Corp"
+# "Common Units" are pipeline partnerships (ET, MPLX, WES), and American Depositary Shares are foreign companies: both are stocks
+BAD_NAME = r"Warrant|Preferred|(?<!American )Depositary Shares? Representing|^(?!.*(?:Common Units|American Depositary)).*\bUnits?\b|\bRights?\b|\bNotes? due\b|Debentures|Acquisition Corp"
 
 
 UNIVERSE_CACHE = Path(__file__).resolve().parent / ".cache" / "universe.csv"
@@ -399,6 +400,31 @@ def _write_cache(px: dict[str, pd.DataFrame], keep_rows: int, old: dict[str, pd.
         print(f"[cache] not saved: {exc}")
 
 
+def _keep_newest(full: dict[str, pd.DataFrame], cache: dict[str, pd.DataFrame], f: str) -> pd.DataFrame:
+    """full[f], plus the cached bars that are newer than a ticker's last downloaded one. Yahoo can blank out the newest
+    session for hours after the close; without this a refetched ticker (every recent listing, e.g. ANT) loses
+    today's bar and drops off the site. Cached bars are put on the scale of the new download (splits, dividends)."""
+    fu, fc, cc, cb = full[f], full["close"], cache["close"], cache.get(f)
+    if cb is None:
+        return fu
+    add = {}
+    for t in fu.columns:
+        if t not in cb.columns or t not in fc.columns:
+            continue
+        got = fc[t].dropna()
+        old = cb[t].dropna()
+        if got.empty:
+            add[t] = old                              # nothing came back: keep what we had
+            continue
+        tail = old[old.index > got.index[-1]]
+        if tail.empty:
+            continue
+        both = got.index.intersection(cc[t].dropna().index)
+        k = float(got[both[-1]] / cc[t][both[-1]]) if len(both) else 1.0
+        add[t] = tail / k if f == "volume" else tail * k
+    return fu.combine_first(pd.DataFrame(add)) if add else fu
+
+
 def load_prices_cached(tickers: list[str], period: str = "3y", keep_rows: int = 800) -> dict[str, pd.DataFrame]:
     """Same result as load_prices_yahoo(tickers, period), but incremental when a recent cache exists."""
     cache = _read_cache()
@@ -446,8 +472,9 @@ def load_prices_cached(tickers: list[str], period: str = "3y", keep_rows: int = 
         upd = fresh.get(f, pd.DataFrame()) if fresh else pd.DataFrame()
         m = upd.combine_first(base) if not upd.empty else base.copy()      # fresh bars win on shared dates
         if full and f in full and not full[f].empty:
-            m = m.drop(columns=[t for t in full[f].columns if t in m.columns])
-            m = pd.concat([m, full[f]], axis=1)
+            fu = _keep_newest(full, cache, f)
+            m = m.drop(columns=[t for t in fu.columns if t in m.columns])
+            m = pd.concat([m, fu], axis=1)
         merged[f] = m.sort_index()
     _write_cache(merged, keep_rows, old={})                                  # merged already holds every cached ticker
     start = merged["close"].index.max() - pd.DateOffset(years=int(period.rstrip("y")) if period.endswith("y") else 3)
@@ -915,6 +942,9 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     grades = setup_grades(close, low, vol, dv20)
 
     stocks = []
+    no_bar = [t for t in close.columns if pd.isna(last[t])]
+    if no_bar:
+        print(f"[coverage] {len(no_bar)} liquid stocks left out, no price for the latest session: {', '.join(no_bar[:40])}")
     for t in close.columns:
         if pd.isna(last[t]):
             continue
