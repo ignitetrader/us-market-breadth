@@ -43,30 +43,34 @@ window.BPFlow = () => {
   const secChip = (k, cls) => `<span class="wf-sec ${cls}">${esc(k)}</span>`;
   const chips = a => a.length ? `<span class="wf-chips">${a.map(([k, c]) => secChip(k, c)).join('')}</span>` : '<span class="note">none</span>';
 
-  // ---- 5. themes: leader vs riser, slipping group, AI and food theme calls
+  // ---- 5. themes: leader vs riser, slipping group, AI, technology and food theme calls
   const TS = window.BPThemesSum ?? {}, TH = window.BPThemeSum ?? {};
   const callTag = k => TH[k] ? `<span class="wf-sec ${TH[k].lv === 'good' ? 'up' : TH[k].lv === 'bad' ? 'dn' : 'imp'}">${esc(TH[k].name)}: ${esc(TH[k].call)}</span>` : '';
 
-  // ---- 7. where to hunt: only liquid names from the Themes section (liquid mega caps, AI, agriculture & food), by sub-group
+  // ---- 7. where to hunt: only liquid names from the Themes section (liquid mega caps, AI, technology, agriculture & food), by sub-group
   const cap = +store.get('mega.cap', '200'), dvm = +store.get('mega.dv', D.mode === 'demo' ? '250' : '1000');
   const isMega = s => (s.cap ?? 0) >= cap && (s.dv ?? 0) >= dvm, liquid = s => (s.dv ?? 0) >= 20;
   const megaBy = {}; for (const s of S) if (isMega(s) && s.ind) (megaBy[s.ind] ??= []).push(s);
   const TD = window.BPThemeDefs ?? {};
   const BOX = [{k: 'mega', title: 'Liquid mega caps', href: '#ideas', subs: Object.entries(megaBy).map(([label, st]) => ({label, stocks: st}))}]
-    .concat(['ai', 'food'].filter(k => TD[k]).map(k => ({k, title: TD[k].name, href: '#' + k,
+    .concat(['ai', 'tech', 'food'].filter(k => TD[k]).map(k => ({k, title: TD[k].name, href: '#' + k,
       subs: TD[k].layers.map(L => ({label: L.k, stocks: L.t.split(' ').map(t => byT.get(t)).filter(s => s && liquid(s))}))})));
   const medRS = a => { const b = a.map(s => s.rs).filter(x => x != null).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 50; };
-  for (const b of BOX) for (const u of b.subs) u.rs = medRS(u.stocks);
+  for (const b of BOX) for (const u of b.subs) u.rs = medRS(u.stocks);   // the whole sub-group's RS, before the overlap is taken out
+  // a stock in several boxes counts once, in the first that holds it: liquid mega caps, then AI, then Technology, then food
+  const taken = new Set();
+  for (const b of BOX) { for (const u of b.subs) u.stocks = u.stocks.filter(s => !taken.has(s.t)); for (const u of b.subs) for (const s of u.stocks) taken.add(s.t); }
   const grounds = sh => BOX.map(b => ({...b, subs: b.subs.filter(u => u.stocks.length).sort((x, y) => sh ? x.rs - y.rs : y.rs - x.rs)
     .map(u => ({...u, label: u.label, full: `${b.title} · ${u.label}`, kind: `median RS ${u.rs}`}))}));
   const bL = grounds(false), bS = grounds(true);
   const flat = bx => bx.flatMap(b => b.subs.map(u => ({label: u.full, kind: u.kind, stocks: u.stocks})));
   const gL = flat(bL), gS = flat(bS);
   const ord = {good: 0, short: 0, sw: 1, neu: 2, bad: 3};
-  const picks = (st, sh) => st.filter(s => s.rs != null && (s.dv ?? 0) >= 20 && (sh ? !s.a50 && s.rs <= 50 && V.get(s.t).lv !== 'good' : s.a50 && s.rs >= 50 && !['short', 'sw'].includes(V.get(s.t).lv)))
-    .sort((a, b) => (ord[V.get(a.t).lv] ?? 2) - (ord[V.get(b.t).lv] ?? 2) || (sh ? a.rs - b.rs : b.rs - a.rs)).slice(0, 5);
+  const picks = (st, sh, max = 5) => st.filter(s => s.rs != null && (s.dv ?? 0) >= 20 && (sh ? !s.a50 && s.rs <= 50 && V.get(s.t).lv !== 'good' : s.a50 && s.rs >= 50 && !['short', 'sw'].includes(V.get(s.t).lv)))
+    .sort((a, b) => (ord[V.get(a.t).lv] ?? 2) - (ord[V.get(b.t).lv] ?? 2) || (sh ? a.rs - b.rs : b.rs - a.rs)).slice(0, max);
   const chip = s => { const v = V.get(s.t); return `<a class="chip ${v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)} · RS ${s.rs}${s.rsp ? ` (provisional: listed ${s.age} sessions ago)` : ''} · ${esc(v.v)}: ${esc(v.why)}">${esc(s.t)}<span class="r">${s.rs}</span></a>`; };
-  const rowsOf = (b, sh) => b.subs.map(u => ({u, p: picks(u.stocks, sh)})).filter(r => r.p.length).slice(0, b.k === 'mega' ? 5 : 6);
+  // mega caps are left out of the other boxes, so their box lists every one that qualifies (industries past the first 5 are folded)
+  const rowsOf = (b, sh) => b.subs.map(u => ({u, p: picks(u.stocks, sh, b.k === 'mega' ? 99 : 5)})).filter(r => r.p.length).slice(0, b.k === 'mega' ? 99 : 6);
   // TradingView watchlist of a path: one section per box and sub-group, the same names as shown
   const pathTV = (bx, sh) => bx.flatMap(b => rowsOf(b, sh).map(({u, p}) => `###${b.title} · ${u.label}`.replace(/,/g, ' ') + ',' + p.map(s => s.t).join(','))).join(',');
   // ---- 9. setups to act on: buy/short setups among the step 7 names, with shares from the sizer
@@ -125,7 +129,7 @@ window.BPFlow = () => {
     {t: 'Money', v: esc(M.risk ?? '–'), w: M.lead?.length ? `into ${esc(M.lead[0])}` : 'no leading sector', lv: M.lv ?? 'neu', href: '#sectors', q: 'Which sectors and funds is money moving into?',
       d: row('In', chips((M.lead ?? []).map(k => [k, 'up']).concat((M.imp ?? []).map(k => [k + ' (improving)', 'imp'])))) + row('Out', chips((M.lag ?? []).map(k => [k, 'dn']))) + row('Top funds', chips(fL.map(x => [x.sym + ' ' + x.name, 'up']))) + row('Weak funds', chips(fS.map(x => [x.sym + ' ' + x.name, 'dn'])))},
     {t: 'Themes', v: TS.best ? esc(TS.best.g) : 'Steady', w: TS.best ? `rank ${TS.best.ago} → ${TS.best.now}` : 'no group rising', lv: TS.best ? 'good' : 'neu', href: '#themes', q: 'Which groups are crossing into the leaders?',
-      d: (TS.best ? row('Rising', `<b>${esc(TS.best.g)}</b> (${TS.best.ago} → ${TS.best.now})`) : '') + (TS.L1 ? row('Leader', `<b>${esc(TS.L1.g)}</b>, ${esc(TS.L1.hold.toLowerCase())}`) : '') + (TS.slip ? row('Slipping', `<b class="neg">${esc(TS.slip.g)}</b> (${TS.slip.ago} → ${TS.slip.now})`) : '') + row('Themes', callTag('ai') + ' ' + callTag('food'))},
+      d: (TS.best ? row('Rising', `<b>${esc(TS.best.g)}</b> (${TS.best.ago} → ${TS.best.now})`) : '') + (TS.L1 ? row('Leader', `<b>${esc(TS.L1.g)}</b>, ${esc(TS.L1.hold.toLowerCase())}`) : '') + (TS.slip ? row('Slipping', `<b class="neg">${esc(TS.slip.g)}</b> (${TS.slip.ago} → ${TS.slip.now})`) : '') + row('Themes', ['ai', 'tech', 'food'].map(callTag).join(' '))},
   ];
   const GL = {good: '▲', neu: '●', bad: '▼'}, GW = {good: 'go', neu: 'care', bad: 'stop'};
   const gates = G6.map((g, i) => `<button type="button" class="${g.lv}" data-g="${i}" aria-pressed="false"><span class="ck-n"><span><b class="fl-n">${i + 1}</b>${g.t}</span><i class="gl-${g.lv}" role="img" aria-label="${GW[g.lv]}">${GL[g.lv]}</i></span><span class="ck-v${g.v.length > 13 ? ' sm' : ''}">${g.v}</span><span class="ck-w">${g.w}</span></button>`).join('');
@@ -143,12 +147,14 @@ window.BPFlow = () => {
 
   // ---- one side of the market, steps 7 to 9
   const path = sh => { const bx = sh ? bS : bL, list = sh ? gS : gL, X = sh ? sS : sL, P = priceCheck(list, sh), name = sh ? 'short zone' : 'buy zone';
-    const hunt = bx.map(b => { const rows = rowsOf(b, sh); return `<div class="hu"><div class="hu-h"><b>${esc(b.title)}</b><a href="${b.href}">Open →</a></div>${rows.length ? rows.map(({u, p}) => `<div class="hu-r"><span title="${esc(u.label)}">${esc(u.label)}</span><small title="Median RS rating">RS ${u.rs}</small><div class="hu-b" aria-hidden="true"><i style="width:${u.rs}%;background:${u.rs >= 60 ? 'var(--up)' : u.rs >= 40 ? 'var(--neu)' : 'var(--dn)'}"></i></div><div class="chips">${p.map(chip).join('')}</div></div>`).join('') : `<p class="note">No liquid ${sh ? 'weak name below' : 'strong name above'} its 50-day.</p>`}</div>`; }).join('');
+    const huRow = ({u, p}) => `<div class="hu-r"><span title="${esc(u.label)}">${esc(u.label)}</span><small title="Median RS rating">RS ${u.rs}</small><div class="hu-b" aria-hidden="true"><i style="width:${u.rs}%;background:${u.rs >= 60 ? 'var(--up)' : u.rs >= 40 ? 'var(--neu)' : 'var(--dn)'}"></i></div><div class="chips">${p.map(chip).join('')}</div></div>`;
+    const hunt = bx.map(b => { const rows = rowsOf(b, sh), first = b.k === 'mega' ? 5 : 6, more = rows.slice(first); return `<div class="hu"><div class="hu-h"><b>${esc(b.title)}</b><a href="${b.href}">Open →</a></div>${rows.length ? rows.slice(0, first).map(huRow).join('') + (more.length ? `<details class="hu-m"><summary>${more.length} more ${more.length > 1 ? 'industries' : 'industry'}</summary>${more.map(huRow).join('')}</details>` : '') : `<p class="note">No liquid ${sh ? 'weak name below' : 'strong name above'} its 50-day.</p>`}</div>`; }).join('');
     const pc = (k, t, s, lv) => { const a = P[k], one = ({s: x, c}) => `<li><a href="${tv(x.t)}" target="_blank" rel="noopener" title="${esc(x.n)} · RS ${x.rs} · now ${$f(x.px)}">${esc(x.t)}</a><span>${k === 'zone' ? `${$f(c.lo)}–${fmt(c.hi, 2)}` : `alert ${$f(c.alert)}`}</span></li>`;
       return `<div class="pc ${lv}"><div class="pc-h"><b>${a.length}</b><div><strong>${t}</strong><small>${s}</small></div></div>${a.length ? `<ul>${a.slice(0, 6).map(one).join('')}</ul>${a.length > 6 ? `<details><summary>${a.length - 6} more</summary><ul>${a.slice(6).map(one).join('')}</ul></details>` : ''}` : '<p class="note">None today.</p>'}</div>`; };
     const against = side === (sh ? 'long' : 'short');
     return `${against ? `<p class="fl-warn">Against today's bias: ${sh ? sm : lm}.</p>` : ''}
       ${head(7, 'Where to hunt', `${sh ? 'Weakest' : 'Strongest'} groups first. <span class="fl-key"><i class="${sh ? 'k-sh' : 'k-up'}"></i>${sh ? 'short' : 'buy'} setup today</span>`, `<span class="fl-btn"><button class="btn sm" type="button" data-tv="${sh ? 'S' : 'L'}" title="Download these names as a TradingView watchlist">TradingView ⬇</button><button class="btn sm" type="button" data-cp="${sh ? 'S' : 'L'}" title="Copy the tickers, comma-separated">Copy</button></span>`)}
+      <p class="note hu-o">Each stock shows once, in the first box that holds it: Liquid mega caps, then AI, then Technology, then Agriculture &amp; food.</p>
       <div class="hu-g">${hunt}</div>
       ${head(8, 'Is the price right?', sh ? 'Weak names from step 7: RS 40 or lower, below the 50-day.' : 'Strong names from step 7: RS 70+, above the 50-day.', '<a class="fl-btn" href="#pullbacks">Pullback watchlist →</a>')}
       <div class="pc-g">${pc('zone', `In the ${name}`, sh ? 'Short when it turns down' : 'Buy when it turns up', 'ok')}${pc('near', 'Close', 'Set the alert and wait', 'mid')}${pc('ext', sh ? 'Flushed' : 'Extended', sh ? 'Too late to short here' : "Don't chase these", 'no')}${P.under.length ? pc('under', sh ? 'Above its 20-day' : 'Below its 20-day', sh ? "Short only once it's back below" : "Buy only once it's back above", 'mid') : ''}</div>

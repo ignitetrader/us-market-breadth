@@ -59,8 +59,8 @@ WIN_1M, WIN_3M, WIN_6M, WIN_52W = 21, 63, 126, 252
 # Universe
 # --------------------------------------------------------------------------
 def watch_tickers() -> set[str]:
-    """Tickers on the site's hand-picked AI theme list (site/ai.js): always kept in the universe
-    and past the liquidity filter, so the AI page never silently drops a name."""
+    """Tickers on the site's hand-picked theme lists (site/ai.js): always kept in the universe
+    and past the liquidity filter, so the theme pages never silently drop a name."""
     import re
     try:
         txt = (Path(__file__).resolve().parent.parent / "site" / "ai.js").read_text()

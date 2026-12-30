@@ -69,6 +69,7 @@ const T = {
     const txt = `Leader: ${l.g} (#${l.now}, ${l.hold.toLowerCase()}). ${b ? `Riser to watch: ${b.g} (${b.ago} → ${b.now}, ${b.steam.toLowerCase()})` : 'No group is rising from the middle'}.${sl ? ` Slipping: ${sl.g} (${sl.ago} → ${sl.now}).` : ''}`;
     return [b ? 'good' : 'neu', txt, [['Leader: ', l.g, 'neu'], ...(b ? [['Riser to watch: ', b.g, 'good']] : []), ...(sl ? [['Slipping: ', sl.g, 'bad']] : [])]]; },
   ai() { return themeTake('ai'); },
+  tech() { return themeTake('tech'); },
   food() { return themeTake('food'); },
   leaders() { const {D} = B(), g = D.rotation?.groups ?? []; if (!g.length) return null;
     const w = g.filter(x => x.n >= 4).slice(-3).reverse();

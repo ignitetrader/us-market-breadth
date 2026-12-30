@@ -1,6 +1,7 @@
 {
-/* Theme baskets (AI, Agriculture & food): hand-picked watchlists of US stocks split into layers,
-   whatever their Nasdaq industry group. Each layer: a strength score, rotation vs the market, breadth, setups and its stocks. */
+/* Theme baskets (AI, Technology incl. communication services, Agriculture & food): hand-picked watchlists of US stocks
+   split into layers, whatever their Nasdaq industry group. A stock can sit in more than one theme (the Decision workflow
+   shows it once: liquid mega caps, then AI, then Technology, then food). Each layer: a strength score, rotation vs the market, breadth, setups and its stocks. */
 const B = () => window.BP;
 // tickers listed here are also forced into the data job's universe (pipeline/build_data.py reads this file)
 const $ = s => document.querySelector(s);
@@ -12,6 +13,17 @@ const THEMES = {
     {k: 'AI labs & platforms', d: 'AI model makers, hyperscalers and AI clouds that buy the hardware', t: 'ANT MSFT GOOGL AMZN META ORCL AAPL NBIS CRWV AKAM DOCN'},
     {k: 'AI software', d: 'Software selling AI to businesses: data, security, apps', t: 'PLTR NOW CRM SNOW DDOG MDB CRWD PANW ZS NET NTSK FTNT OKTA S ADBE INTU WDAY ADSK TEAM HUBS SHOP ESTC GTLB PATH AI SOUN BBAI TEM APP RDDT DUOL'},
     {k: 'Robotics & devices', d: 'Robots, self-driving and automation that put AI into machines', t: 'TSLA ISRG SYM ROK ZBRA CGNX SERV RR'},
+  ]},
+  tech: {name: 'Technology', title: 'Technology theme', layers: [
+    {k: 'Semiconductors', d: 'Chip designers, memory, foundries and the tools that make chips', t: 'NVDA AVGO TSM ASML AMD MU INTC TXN QCOM AMAT LRCX KLAC ADI ARM MRVL SKHY NXPI MPWR MCHP ON STM UMC ASX ALAB CRDO CBRS Q LSCC GFS SWKS TSEM TER ENTG MKSI ONTO CRUS SLAB SYNA ALGM SIMO MXL AMBA'},
+    {k: 'Hardware & networking', d: 'Computers, storage, switches, optics and electronic components', t: 'AAPL CSCO ANET DELL IBM HPE HPQ SMCI WDC STX SNDK NTAP P LOGI MSI UI FFIV CIEN LITE COHR FN GLW APH TEL KEYS FLEX JBL CDW ZBRA TDY TRMB NOK ERIC'},
+    {k: 'Software', d: 'Operating systems, databases and business apps', t: 'MSFT ORCL PLTR SAP CRM NOW ADBE INTU SHOP APP SNOW DDOG MDB WDAY ADSK TEAM HUBS VEEV TWLO DOCU ZM DT FROG GTLB ESTC PATH MANH TYL PTC GWRE PCOR DBX BOX U FIG KVYO BILL PAYC BSY SSNC MSTR ROP FICO'},
+    {k: 'Cybersecurity', d: 'Network, cloud, endpoint and identity security', t: 'CRWD PANW FTNT ZS NET OKTA S CHKP RBRK NTSK SAIL GEN QLYS TENB RPD'},
+    {k: 'Cloud & tech services', d: 'Cloud infrastructure, IT consulting and government tech', t: 'AMZN CRWV NBIS AKAM DOCN NTNX FSLY ACN INFY CTSH IT EPAM GDDY VRSN LDOS CACI'},
+    {k: 'Internet & social media', d: 'Search, social networks and online advertising', t: 'GOOGL META RDDT PINS SNAP MTCH TTD BIDU'},
+    {k: 'Media, streaming & games', d: 'Streaming, film and TV, news, live events and video games', t: 'NFLX DIS SPOT FOXA NWSA NYT OMC LYV TKO TTWO RBLX TME WMG SIRI NXST CNK SKYD FWONK'},
+    {k: 'Telecom, cable & satellite', d: 'Phone carriers, cable broadband and satellite networks', t: 'T VZ TMUS CMCSA CHTR ECHO LUMN ASTS GSAT VSAT TIGO VOD BCE TU LBTYA'},
+    {k: 'Quantum computing', d: 'Quantum computers and software; small and very volatile', t: 'IONQ RGTI QBTS QUBT INFQ QNT'},
   ]},
   food: {name: 'Agriculture & food', title: 'Agriculture & food theme', layers: [
     {k: 'Fertilizer & crop inputs', d: 'Nitrogen, potash, phosphate, seeds and crop protection', t: 'CF NTR MOS CTVA FMC ICL IPI AVD SMG'},
