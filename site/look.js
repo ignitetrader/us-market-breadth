@@ -72,7 +72,7 @@ const HERO = {
     return {lv: f >= 0.5 ? 'good' : f < 0.3 ? 'bad' : 'neu', k: 'Funds beating the S&P 500', big: `${n} of ${E.length}`, sub: `Over 3 months. Best: ${esc(E[0].sym)} (${sgn(E[0].vs)} points). Worst: ${esc(E.at(-1).sym)} (${sgn(E.at(-1).vs)}).`,
       viz: `<span class="dk-lbl">3 months against SPY, best to worst</span><svg class="hx-area" style="height:104px" viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="Every fund against SPY over 3 months">${bars}</svg>`};
   },
-  ai: () => theme('ai'), tech: () => theme('tech'), food: () => theme('food'),
+  ai: () => theme('ai'), tech: () => theme('tech'), food: () => theme('food'), rest: () => theme('rest'),
   ideas() {
     const G = window.BPGradesSummary; if (!G?.total) return null; const up = G.ap + G.a, dn = G.c + G.d;
     const list = [G.top.length ? `Buy setups: ${G.top.map(esc).join(', ')}.` : 'No A-grade buy setup.', G.shorts?.length ? `Short setups: ${G.shorts.map(esc).join(', ')}.` : ''].join(' ');

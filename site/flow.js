@@ -53,12 +53,8 @@ window.BPFlow = () => {
   const megaBy = {}; for (const s of S) if (isMega(s) && s.ind) (megaBy[s.ind] ??= []).push(s);
   const TD = window.BPThemeDefs ?? {};
   const BOX = [{k: 'mega', title: 'Liquid mega caps', href: '#ideas', subs: Object.entries(megaBy).map(([label, st]) => ({label, stocks: st}))}]
-    .concat(['ai', 'tech', 'food'].filter(k => TD[k]).map(k => ({k, title: TD[k].name, href: '#' + k,
+    .concat(['ai', 'tech', 'food', 'rest'].filter(k => TD[k]).map(k => ({k, title: TD[k].name, href: '#' + k,
       subs: TD[k].layers.map(L => ({label: L.k, stocks: L.t.split(' ').map(t => byT.get(t)).filter(s => s && liquid(s))}))})));
-  // the rest of the market: what no theme holds, by sector; a second share class of a listed company is left out
-  const DUP = new Set(['GOOG', 'FOX', 'NWS', 'FWONA', 'LBTYK', 'BRK.A', 'HEI.A', 'UHAL.B', 'LLYVA']), bySec = {};
-  for (const s of S) if (liquid(s) && !DUP.has(s.t)) (bySec[s.sec && !['Other', 'Miscellaneous'].includes(s.sec) ? s.sec : 'Other'] ??= []).push(s);
-  BOX.push({k: 'rest', title: 'Rest of market', href: '#screener', subs: Object.entries(bySec).map(([label, st]) => ({label, stocks: st}))});
   const medRS = a => { const b = a.map(s => s.rs).filter(x => x != null).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 50; };
   for (const b of BOX) for (const u of b.subs) u.rs = medRS(u.stocks);   // the whole sub-group's RS, before the overlap is taken out
   // a stock in several boxes counts once, in the first that holds it: liquid mega caps, then AI, then Technology, then food, then the rest
@@ -134,7 +130,7 @@ window.BPFlow = () => {
     {t: 'Money', v: esc(M.risk ?? '–'), w: M.lead?.length ? `into ${esc(M.lead[0])}` : 'no leading sector', lv: M.lv ?? 'neu', href: '#sectors', q: 'Which sectors and funds is money moving into?',
       d: row('In', chips((M.lead ?? []).map(k => [k, 'up']).concat((M.imp ?? []).map(k => [k + ' (improving)', 'imp'])))) + row('Out', chips((M.lag ?? []).map(k => [k, 'dn']))) + row('Top funds', chips(fL.map(x => [x.sym + ' ' + x.name, 'up']))) + row('Weak funds', chips(fS.map(x => [x.sym + ' ' + x.name, 'dn'])))},
     {t: 'Themes', v: TS.best ? esc(TS.best.g) : 'Steady', w: TS.best ? `rank ${TS.best.ago} → ${TS.best.now}` : 'no group rising', lv: TS.best ? 'good' : 'neu', href: '#themes', q: 'Which groups are crossing into the leaders?',
-      d: (TS.best ? row('Rising', `<b>${esc(TS.best.g)}</b> (${TS.best.ago} → ${TS.best.now})`) : '') + (TS.L1 ? row('Leader', `<b>${esc(TS.L1.g)}</b>, ${esc(TS.L1.hold.toLowerCase())}`) : '') + (TS.slip ? row('Slipping', `<b class="neg">${esc(TS.slip.g)}</b> (${TS.slip.ago} → ${TS.slip.now})`) : '') + row('Themes', ['ai', 'tech', 'food'].map(callTag).join(' '))},
+      d: (TS.best ? row('Rising', `<b>${esc(TS.best.g)}</b> (${TS.best.ago} → ${TS.best.now})`) : '') + (TS.L1 ? row('Leader', `<b>${esc(TS.L1.g)}</b>, ${esc(TS.L1.hold.toLowerCase())}`) : '') + (TS.slip ? row('Slipping', `<b class="neg">${esc(TS.slip.g)}</b> (${TS.slip.ago} → ${TS.slip.now})`) : '') + row('Themes', ['ai', 'tech', 'food', 'rest'].map(callTag).join(' '))},
   ];
   const GL = {good: '▲', neu: '●', bad: '▼'}, GW = {good: 'go', neu: 'care', bad: 'stop'};
   const gates = G6.map((g, i) => `<button type="button" class="${g.lv}" data-g="${i}" aria-pressed="false"><span class="ck-n"><span><b class="fl-n">${i + 1}</b>${g.t}</span><i class="gl-${g.lv}" role="img" aria-label="${GW[g.lv]}">${GL[g.lv]}</i></span><span class="ck-v${g.v.length > 13 ? ' sm' : ''}">${g.v}</span><span class="ck-w">${g.w}</span></button>`).join('');

@@ -71,6 +71,7 @@ const T = {
   ai() { return themeTake('ai'); },
   tech() { return themeTake('tech'); },
   food() { return themeTake('food'); },
+  rest() { return themeTake('rest'); },
   leaders() { const {D} = B(), g = D.rotation?.groups ?? []; if (!g.length) return null;
     const w = g.filter(x => x.n >= 4).slice(-3).reverse();
     return ['neu', `Longs: look first in ${g.slice(0, 3).map(x => x.g).join(', ')}. Shorts: look first in ${w.map(x => x.g).join(', ')}.`]; },

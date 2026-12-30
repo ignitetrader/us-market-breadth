@@ -138,7 +138,7 @@ window.BPMega = () => {
     $('#mega-cap').value = store.get('mega.cap', '200');
     $('#mega-dv').value = store.get('mega.dv', D.mode === 'demo' ? '250' : '1000');
     ['#mega-cap', '#mega-dv'].forEach(q => $(q).addEventListener('input', () => {
-      store.set('mega.cap', $('#mega-cap').value); store.set('mega.dv', $('#mega-dv').value); window.BPMega(); window.BPGrades?.(); }));
+      store.set('mega.cap', $('#mega-cap').value); store.set('mega.dv', $('#mega-dv').value); window.BPMega(); window.BPGrades?.(); window.BPAI?.(); }));
   }
   const cap = +$('#mega-cap').value, dv = +$('#mega-dv').value;
   const rows = S.filter(s => (s.cap ?? 0) >= cap && (s.dv ?? 0) >= dv).map(s => {
