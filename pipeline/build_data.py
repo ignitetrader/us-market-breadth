@@ -192,11 +192,12 @@ IND_FIX = {"SPCX": "Aerospace"}   # SpaceX is filed under "Computer Software: Pr
 MINERS = {"IREN", "CIFR", "CLSK", "CORZ", "HUT", "MARA", "RIOT", "WULF", "IOND", "APLD", "BTDR", "BITF", "HIVE"}
 GICS = {
     "Communication Services": "GOOGL GOOG META NFLX DIS CHTR CMCSA TMUS T VZ SPOT RDDT PINS SNAP TTWO EA RBLX WBD PARA FOX FOXA NWSA NWS LYV TTD MTCH IAC OMC IPG ROKU SIRI LBRDK LBRDA FWONA FWONK TKO NXST",
-    "Consumer Discretionary": "AMZN TSLA HD LOW NKE SBUX MCD BKNG ABNB EBAY ETSY CVNA DASH RIVN LCID",
-    "Financials": "V MA PYPL AXP FI FIS GPN COIN HOOD SOFI AFRM TOST XYZ CPAY WEX",
+    "Consumer Discretionary": "AMZN TSLA HD LOW NKE SBUX MCD BKNG ABNB EBAY ETSY CVNA DASH RIVN LCID GME FLUT UPBD",
+    "Financials": "V MA PYPL AXP FI FIS GPN COIN HOOD SOFI AFRM TOST XYZ CPAY WEX PAGS STNE KSPI OTF TXCP BRK.A BRK.B",
     "Consumer Staples": "WMT COST PG KO PEP CL KMB MDLZ TGT DG DLTR KR PM MO EL CHD CLX KVUE BJ",
-    "Industrials": "SPCX GE GEV UBER CTAS PAYX ADP VRSK CPRT RSG WM ROL",
-    "Information Technology": "AKAM IBM ACN",
+    "Industrials": "SPCX GE GEV UBER CTAS PAYX ADP VRSK CPRT RSG WM ROL FA YMM ESE TRI FERG",
+    "Information Technology": "AKAM IBM ACN BELFB",
+    "Materials": "ARIS GEF",
 }
 GICS_T = {t: sec for sec, ts in GICS.items() for t in ts.split()}
 IND_SEC = [  # (substring of the Nasdaq industry, GICS sector); first match wins

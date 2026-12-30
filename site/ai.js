@@ -9,7 +9,7 @@ const THEMES = {
   ai: {name: 'AI', title: 'AI theme', layers: [
     {k: 'Chips', d: 'GPUs, memory, chip design and the tools that make chips', t: 'NVDA AVGO AMD TSM MU ARM QCOM MRVL INTC ASML AMAT LRCX KLAC ADI MPWR ALAB CRDO SNPS CDNS TXN NXPI ON MCHP LSCC RMBS SITM AMKR TER ONTO ENTG MKSI NVMI CAMT FORM GFS SWKS MTSI SMTC POWI CBRS VICR AEIS'},
     {k: 'Networking & hardware', d: 'Data-centre switches, optics, servers, memory and storage', t: 'ANET CSCO CIEN COHR LITE FN AAOI VIAV APH TEL GLW KEYS SMCI DELL HPE IBM NTAP WDC STX SNDK CLS JBL FLEX SANM NOK P TTMI BELFB'},
-    {k: 'Power & data centres', d: 'Electricity, cooling, grid build-out and data-centre landlords', t: 'VRT ETN GEV HUBB NVT POWL MOD TT BE CEG VST NRG TLN NEE AEP OKLO SMR CCJ LEU PWR MTZ FIX EME EQIX DLR IRM IREN CORZ APLD CIFR WULF HUT JCI CARR CMI GNRC AGX IESC STRL DY PRIM AAON FPS WCC BWXT XE FRVO SEI SO D ETR PEG UEC NXE RIOT CSQR GDS'},
+    {k: 'Power & data centres', d: 'Electricity, cooling, grid build-out and data-centre landlords', t: 'VRT ETN GEV HUBB NVT POWL MOD TT BE CEG VST NRG TLN NEE AEP OKLO SMR CCJ LEU PWR MTZ FIX EME EQIX DLR IRM IREN CORZ APLD CIFR WULF HUT JCI CARR CMI GNRC AGX IESC STRL DY PRIM AAON FPS WCC BWXT XE FRVO SEI SO D ETR PEG UEC NXE RIOT MARA CLSK IOND CSQR GDS'},
     {k: 'AI labs & platforms', d: 'AI model makers, hyperscalers and AI clouds that buy the hardware', t: 'ANT MSFT GOOGL AMZN META ORCL AAPL NBIS CRWV AKAM DOCN SHAZ'},
     {k: 'AI software', d: 'Software selling AI to businesses: data, security, apps', t: 'PLTR NOW CRM SNOW DDOG MDB CRWD PANW ZS NET NTSK FTNT OKTA S ADBE INTU WDAY ADSK TEAM HUBS SHOP ESTC GTLB PATH AI SOUN BBAI TEM APP RDDT DUOL INOD'},
     {k: 'Robotics & devices', d: 'Robots, self-driving and automation that put AI into machines', t: 'TSLA ISRG SYM ROK ZBRA CGNX SERV RR AGLT MBLY AUR HSAI OUST'},
@@ -23,6 +23,7 @@ const THEMES = {
     {k: 'Internet & social media', d: 'Search, social networks and online advertising', t: 'GOOGL META RDDT PINS SNAP MTCH TTD BIDU MGNI LFTO GRND PPLI ZD CARG BZ JOYY'},
     {k: 'Media, streaming & games', d: 'Streaming, film and TV, news, live events and video games', t: 'NFLX DIS SPOT FOXA NWSA NYT OMC LYV TKO TTWO RBLX TME WMG SIRI NXST CNK SKYD FWONK AMC VSNT LION NTES BILI LLYVK SPHR MSGE'},
     {k: 'Telecom, cable & satellite', d: 'Phone carriers, cable broadband and satellite networks', t: 'T VZ TMUS CMCSA CHTR ECHO LUMN ASTS GSAT VSAT TIGO VOD BCE TU LBTYA RCI TDS SKM KT PL MDA ATEX HAWK'},
+    {k: 'Solar', d: 'Solar panels, trackers and inverters; classed as technology, but they trade on power demand and rates', t: 'FSLR NXT ENPH SEDG SHLS'},
     {k: 'Quantum computing', d: 'Quantum computers and software; small and very volatile', t: 'IONQ RGTI QBTS QUBT INFQ QNT'},
   ]},
   food: {name: 'Agriculture & food', title: 'Agriculture & food theme', layers: [
@@ -36,8 +37,7 @@ const THEMES = {
 };
 // Safety net: a liquid technology or communication stock ($20M+ a day) that no list above holds (a new listing, or one that
 // was missed) joins the Technology layer that fits its industry, so it still reaches the page and the Decision workflow.
-// LEFT_OUT: not technology whatever Nasdaq calls them (solar, bitcoin miners, retailers, payments, trucking, betting) or a second share class.
-const LEFT_OUT = new Set('FSLR NXT ENPH SEDG SHLS MARA CLSK IOND GME ESE TRI FLUT UPBD FA PAGS STNE YMM FOX NWS FWONA GOOG LBTYK'.split(' '));
+// Names Nasdaq wrongly files under technology get their real sector in the data job (GICS in pipeline/build_data.py), not an exception here.
 const AUTO = [[/^Semiconductors/, 'Semiconductors'], [/Prepackaged Software/, 'Software'], [/Programming Data|Advertising/, 'Internet & social media'], [/EDP Services/, 'Cloud & tech services'],
   [/Cable|Radiotelephone|Telephone|Telecommunications$/i, 'Telecom, cable & satellite'], [/Broadcasting And Communications Equipment|Telecommunications Equipment|Computer|Electronic|Electronics/, 'Hardware & networking'],
   [/Broadcasting|Movies|Newspapers|Publishing|Amusement/, 'Media, streaming & games']];
@@ -46,8 +46,8 @@ function fillGaps() {
   const S = B()?.S; if (!S || filledFor === S) return; filledFor = S;
   const held = new Set(Object.values(THEMES).flatMap(th => th.layers.flatMap(L => L.t.split(' '))));
   for (const s of S) {
-    if (held.has(s.t) || LEFT_OUT.has(s.t) || (s.dv ?? 0) < 20 || !['Information Technology', 'Communication Services'].includes(s.sec)) continue;
-    const k = AUTO.find(([re]) => re.test(s.ind ?? ''))?.[1], L = k && THEMES.tech.layers.find(x => x.k === k);
+    if (held.has(s.t) || DUP.has(s.t) || (s.dv ?? 0) < 20 || !['Information Technology', 'Communication Services'].includes(s.sec)) continue;
+    const k = AUTO.find(([re]) => re.test(s.ind ?? ''))?.[1] ?? (s.sec === 'Information Technology' ? 'Software' : 'Media, streaming & games'), L = THEMES.tech.layers.find(x => x.k === k);
     if (L) L.t += ' ' + s.t;
   }
 }
@@ -57,7 +57,7 @@ const DUP = new Set(['GOOG', 'FOX', 'NWS', 'FWONA', 'LBTYK', 'BRK.A', 'HEI.A', '
 const SEC_D = {'Health Care': 'Drug makers, biotech, medical devices and care providers', Industrials: 'Aerospace, machinery, transport, travel and business services', Financials: 'Banks, insurers, asset managers and payments',
   'Consumer Discretionary': 'Retail, cars, restaurants, housing and leisure', 'Consumer Staples': 'Drinks, household goods and grocers outside the food theme', Energy: 'Oil and gas producers, services and pipelines',
   Materials: 'Metals, mining, chemicals, packaging and building materials', 'Real Estate': 'Property owners, developers and education', Utilities: 'Power, gas and pipeline companies outside the AI list',
-  'Information Technology': 'Solar, bitcoin miners and names left off the Technology page', 'Communication Services': 'Names left off the Technology page', Other: 'No sector in the data'};
+  Other: 'No sector in the data'};
 let restFor = '', restS = null;
 function restLayers() {
   const {S, D, store} = B() ?? {}; if (!S) return;
