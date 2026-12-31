@@ -145,6 +145,7 @@ Yahoo's terms restrict data to personal use. If you publish the site publicly or
 ```
 pipeline/build_data.py      data job (live + --demo)
 pipeline/views.py           group scores, money flow by company size, chart setups
+pipeline/weekly.py          Sunday list: freezes the week's long and short names into site/data/weekly.json
 pipeline/etfs.py            industry-group ETF list, performance and holdings
 pipeline/members.py         S&P 500 / Nasdaq 100 / Russell 2000 members (SPY holdings, Wikipedia, iShares IWM) and their breadth counts
 pipeline/extras.py          earnings, economic calendar, news, put/call, distribution days
@@ -157,6 +158,8 @@ site/decide.js              decision box, section takeaways, "data as of" stamps
 site/ideas.js               "Today's trade ideas": rule-based swing setups with entry, stop, targets and size
 site/edu.js                 Education library (saves to the repo through the GitHub API with your token)
 site/journal.js             trade journal (browser storage, R multiples, expectancy, CSV import/export)
+site/weekly.js              Weekly watchlist page, and the filter the Decision workflow uses
+site/data/weekly.json       this week's frozen long and short lists
 site/data/us.json           generated data (demo data until the job runs)
 .github/workflows/update-data.yml
 ```

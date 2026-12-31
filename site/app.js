@@ -362,12 +362,14 @@ const COL = {
   x50: {h: 'ATR over 50d', num: 1, f: s => s.x50 == null ? '–' : `<span class="${s.x50 > 4 ? 'neg' : ''}">${fmt(s.x50, 1)}</span>`},
   cx: {h: 'ADR over 10d', num: 1, f: s => `<span class="${s.cx > 2 ? 'neg' : ''}">${fmt(s.cx, 1)}</span>`},
   cx20: {h: 'ADR over 20d', num: 1, f: s => `<span class="${s.cx20 > 3 ? 'neg' : ''}">${fmt(s.cx20, 1)}</span>`},
-  czone: {h: 'Buy zone', num: 1, f: s => `<span style="white-space:nowrap">$${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>${zoneBar(s)}`},
+  czone: {h: 'Buy zone', num: 1, f: s => !s.ch ? '–' : `<span style="white-space:nowrap">$${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>${zoneBar(s)}`},
   cgo: {h: 'Drop to alert', num: 1, f: s => fmt(s.cgo, 1) + '%'},
   crisk: {h: 'Stop distance', num: 1, f: s => s.crisk <= 0 ? '–' : `<span class="${s.crisk > 8 ? 'neg' : ''}">${fmt(s.crisk, 1)}%</span>`},
   sx: {h: 'ADR vs 10d', num: 1, f: s => `<span class="${s.cx < -2 ? 'neg' : ''}">${fmt(s.cx, 1)}</span>`},
   sx20: {h: 'ADR vs 20d', num: 1, f: s => `<span class="${s.cx20 < -3 ? 'neg' : ''}">${fmt(s.cx20, 1)}</span>`},
-  szone: {h: 'Short zone', num: 1, f: s => `<span style="white-space:nowrap">$${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>${zoneBar(s)}`},
+  wkc: {h: 'Since list', num: 1, f: s => s.wkc == null ? '–' : `<span class="${pctCls(s.wkc)}" title="$${fmt(s.wk.px, 2)} when the list was made">${sgn(s.wkc)}%</span>`},
+  wkt: {h: 'Ticker', f: s => `<a href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)}">${esc(s.t)}</a>${s.wk.new ? ' <span class="wk-new">new</span>' : ''}`},
+  szone: {h: 'Short zone', num: 1, f: s => !s.ch ? '–' : `<span style="white-space:nowrap">$${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>${zoneBar(s)}`},
   sgo: {h: 'Bounce to alert', num: 1, f: s => fmt(s.cgo, 1) + '%'},
   cvd: {h: '5d volume vs avg', num: 1, f: s => s.cvd == null ? '–' : `<span class="${s.cvd < 0.8 ? 'pos' : ''}">${fmt(s.cvd, 1)}×</span>`},
   ed: {h: 'Earnings', f: s => s.ed != null && s.ed >= 0 ? (s.ed <= 14 ? `<span class="ebadge">${esc(dShort(s.e))} · ${s.ed}d</span>` : esc(dShort(s.e))) : ''},
@@ -708,7 +710,8 @@ function restore() {
   const sz = store.get('sz', null);
   if (sz) { $('#sz-entry').value = sz.entry; $('#sz-stop').value = sz.stop; $('#sz-acct').value = sz.acct; $('#sz-risk').value = sz.riskP; $('#sz-cap').value = sz.capP; }
 }
-load().then(data => {
+Promise.all([load(), fetch('data/weekly.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null)]).then(([data, weekly]) => {
+  window.BPWeekRaw = weekly;   // Sunday's frozen long and short lists (weekly.js); the site works without them
   D = data; H = D.history; S = D.stocks;
   $('#loading').remove(); $$('main section').forEach(s => s.hidden = false);
   $$('.secsel').forEach(s => s.innerHTML = secOpts());
@@ -756,7 +759,7 @@ load().then(data => {
     return true;
   };
   for (const v of ['rot', 'hist']) { try { window.BPViews?.[v]?.(); } catch (e) { console.error(e); } }
-  try { window.BPClean?.(); window.BPJournal?.(); window.BPEdu?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPGrades?.(); shortList(); window.BPMoney?.(); window.BPThemes?.(); window.BPHunt?.(); window.BPAI?.(); window.BPDecide?.(); window.BPChaseStrip?.(); window.BPPullbacks?.(); window.BPFlow?.(); window.BPHeavy?.(); window.BPTidy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
+  try { window.BPClean?.(); window.BPJournal?.(); window.BPEdu?.(); window.BPMega?.(); window.BPMonitor?.(); window.BPBursts?.(); window.BPGrades?.(); shortList(); window.BPMoney?.(); window.BPThemes?.(); window.BPHunt?.(); window.BPAI?.(); window.BPDecide?.(); window.BPChaseStrip?.(); window.BPPullbacks?.(); window.BPWeekPage?.(); window.BPFlow?.(); window.BPHeavy?.(); window.BPTidy?.(); window.BPTake?.('main'); } catch (e) { console.error(e); }
   ['#sz-acct', '#sz-risk', '#sz-cap'].forEach(q => $(q).addEventListener('change', () => { try { window.BPIdeas?.(); window.BPFlow?.(); } catch (e) { console.error(e); } }));
   BP.setView = setView; BP.goTo = goTo;
   $$('#viewsw button').forEach(b => b.onclick = () => setView(b.dataset.view));
