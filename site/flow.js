@@ -5,7 +5,7 @@
 const B = () => window.BP;
 const $ = s => document.querySelector(s);
 
-let allMkt = false;                // off = only this week's list (the rule); on lasts until the page is reloaded
+let allMkt = true;                 // opens on the whole market; off = only this week's list, until the page is reloaded
 window.BPFlow = () => {
   const box = $('#wf'); if (!box) return;
   const {D, S, H, esc, fmt, sgn, sig, upcoming, dWk, tv, store} = B(), G = sig(); if (!G) return;
@@ -62,7 +62,7 @@ window.BPFlow = () => {
   const taken = new Set();
   for (const b of BOX) { for (const u of b.subs) u.stocks = u.stocks.filter(s => !taken.has(s.t)); for (const u of b.subs) for (const s of u.stocks) taken.add(s.t); }
   const isRest = new Set(BOX.at(-1).subs.flatMap(u => u.stocks.map(s => s.t))), themed = (a, b) => isRest.has(a.s.t) - isRest.has(b.s.t);   // theme names come first in steps 8 and 9
-  // Monday to Friday the names come only from Sunday's list (weekly.js); without a list, or on request, from the whole market
+  // the whole market first; on request only the names on Sunday's list (weekly.js)
   const W = window.BPWeek?.(), wk = !!W && !allMkt, onList = (s, sh) => !wk || W[sh ? 'S' : 'L'].has(s.t);
   const grounds = sh => BOX.map(b => ({...b, subs: b.subs.map(u => ({...u, stocks: u.stocks.filter(s => onList(s, sh))})).filter(u => u.stocks.length).sort((x, y) => sh ? x.rs - y.rs : y.rs - x.rs)
     .map(u => ({...u, label: u.label, full: `${b.title} · ${u.label}`, kind: `median RS ${u.rs}`}))}));
@@ -177,7 +177,7 @@ window.BPFlow = () => {
   box.innerHTML = `<div class="ck-head"><h3>Check the market first</h3><div class="ck-sum">${['good', 'neu', 'bad'].map(l => `<span><i class="gl-${l}">${GL[l]}</i> <b>${G6.filter(g => g.lv === l).length}</b> ${GW[l]}</span>`).join('')}</div></div>
     <div class="ck fl-g">${gates}</div><div class="fl-d" id="fl-d" aria-live="polite"></div>
     <div class="fl-side"><h3>Then find the trade</h3><div class="seg" role="group" aria-label="Side"><button type="button" data-sd="L">Longs <small>${sL.total}</small></button><button type="button" data-sd="S">Shorts <small>${sS.total}</small></button></div></div>
-    ${W ? `<div class="wk-bar${wk && !W.old ? '' : ' off'}"><p>${wk ? `<b>Picking from this week's list only.</b> ${W.L.size} longs and ${W.S.size} shorts, ${W.madeTxt}.${W.old ? ' <b>This list is from an earlier week.</b>' : ''}` : "<b>Showing the whole market.</b> Your weekday rule is to trade only names on this week's list."} <a href="#weekly">See the list →</a></p><div class="seg" role="group" aria-label="Names to use"><button type="button" data-un="0" aria-pressed="${wk}">This week's list</button><button type="button" data-un="1" aria-pressed="${!wk}">Whole market</button></div></div>` : ''}
+    ${W ? `<div class="wk-bar${wk && W.old ? ' off' : ''}"><p>${wk ? `<b>This week's list only.</b> ${W.L.size} longs and ${W.S.size} shorts, ${W.madeTxt}.${W.old ? ' <b>This list is from an earlier week.</b>' : ''}` : "<b>Showing the whole market.</b> Switch to this week's list for the names picked on Sunday."} <a href="#weekly">See the list →</a></p><div class="seg" role="group" aria-label="Names to use"><button type="button" data-un="1" aria-pressed="${!wk}">Whole market</button><button type="button" data-un="0" aria-pressed="${wk}">This week's list</button></div></div>` : ''}
     <div data-pane="L">${path(false)}</div><div data-pane="S">${path(true)}</div>
     ${head(10, 'Place it, manage it, log it', '', '<a class="fl-btn" href="#journal">Journal →</a>')}
     <ol class="ex-s"><li><b>Wait</b>30 minutes after the open. Never chase a gap.</li><li><b>Order</b>Stop order at the entry, with the stop loss shown.</li><li><b>Sell a third</b>at 2R, twice what you risked.</li><li><b>Trail</b>the rest under the 20-day (over it for shorts).</li><li><b>Log it</b>and review on Sunday.</li></ol>`;

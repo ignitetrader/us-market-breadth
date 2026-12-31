@@ -3,7 +3,7 @@
 Weekly watchlist: a frozen long list and short list for one trading week.
 
 Every Sunday the data job refreshes the whole market and this script then picks the names to work from
-Monday to Friday. The site's Decision workflow uses only these names until the next Sunday.
+Monday to Friday. The site's Decision workflow can be switched to show only these names.
 
   python weekly.py            # build the list if this trading week does not have one yet
   python weekly.py --force    # rebuild it now

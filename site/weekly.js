@@ -1,6 +1,6 @@
 {
 /* Weekly watchlist: the long and short lists frozen on Sunday by pipeline/weekly.py (data/weekly.json).
-   The names stay fixed for the week; prices and verdicts come live from us.json. The Decision workflow hunts only here. */
+   The names stay fixed for the week; prices and verdicts come live from us.json. The Decision workflow can be switched to these names only. */
 const B = () => window.BP;
 const $ = s => document.querySelector(s);
 
