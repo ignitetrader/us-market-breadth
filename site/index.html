@@ -122,6 +122,7 @@
     <div class="phead"><div><h2 id="wk-title">Weekly watchlist</h2><p>Made every Sunday from a scan of the whole market. From Monday to Friday, take trades only from these names.</p></div>
       <div class="btns"><div class="seg" id="wk-side" role="group" aria-label="Side"><button type="button" data-s="L" aria-pressed="true">Longs</button><button type="button" data-s="S" aria-pressed="false">Shorts</button></div><button class="btn" id="wk-tv" type="button">TradingView list ⬇</button></div></div>
     <p class="note" id="wk-sub"></p>
+    <div id="wk-now"></div>
     <div id="wk-last"></div>
     <div class="tbl" id="wk-tbl"></div><div class="tbl" id="wk-tbl-s" hidden></div>
     <details class="how" id="wk-chg"></details>
@@ -132,7 +133,8 @@
       <li><b>Ranking:</b> 40% relative strength, 25% group rank, 20% how close price is to its 10 and 20-day averages, 15% distance from the 52-week high. The best 50 a side make the list, with at most 6 from one industry group. Every liquid mega cap that qualifies is added on top.</li>
       <li><b>Left out:</b> stocks that move less than 1.5% a day, which are often pinned by a takeover offer.</li>
       <li><b>During the week:</b> act only when a name shows Buy setup or Short setup. If a long closes below its 50-day (or a short above it), its trend is broken, so drop it.</li>
-      <li><b>What this has not shown:</b> the ranking is a sensible filter, not a tested edge. Use the "Last week" line to judge how the lists do over time.</li>
+      <li><b>Tested on past prices, 2022 to 2026 (258 weekly lists):</b> the long list rose 0.23% a week, the same as SPY and slightly less than the average stock (0.26%). The short list also rose, 0.40% a week, so shorting all of it lost money. The mega-cap add-on was left out of the test.</li>
+      <li><b>Setups in the same test:</b> buying or shorting each setup at its entry, with its stop and a 2R target, lost about 0.07R per long and 0.04R per short before costs. Across every stock that qualified, long setups lost 0.03R with SPY above its 50-day and 0.17R with SPY below it. The test uses today's stock list, which flatters past results.</li>
     </ul></details>
   </div>
 </section>

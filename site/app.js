@@ -368,6 +368,7 @@ const COL = {
   sx: {h: 'ADR vs 10d', num: 1, f: s => `<span class="${s.cx < -2 ? 'neg' : ''}">${fmt(s.cx, 1)}</span>`},
   sx20: {h: 'ADR vs 20d', num: 1, f: s => `<span class="${s.cx20 < -3 ? 'neg' : ''}">${fmt(s.cx20, 1)}</span>`},
   wkc: {h: 'Since list', num: 1, f: s => s.wkc == null ? '–' : `<span class="${pctCls(s.wkc)}" title="$${fmt(s.wk.px, 2)} when the list was made">${sgn(s.wkc)}%</span>`},
+  wkg: {h: 'Gain if short', num: 1, f: s => s.wkg == null ? '–' : `<span class="${pctCls(s.wkg)}" title="$${fmt(s.wk.px, 2)} when the list was made; a fall is a gain for a short">${sgn(s.wkg)}%</span>`},
   wkt: {h: 'Ticker', f: s => `<a href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)}">${esc(s.t)}</a>${s.wk.new ? ' <span class="wk-new">new</span>' : ''}`},
   szone: {h: 'Short zone', num: 1, f: s => !s.ch ? '–' : `<span style="white-space:nowrap">$${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>${zoneBar(s)}`},
   sgo: {h: 'Bounce to alert', num: 1, f: s => fmt(s.cgo, 1) + '%'},

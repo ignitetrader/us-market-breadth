@@ -554,6 +554,20 @@ def load_indices_yahoo(period: str = "3y") -> dict[str, pd.DataFrame]:
     for s, _ in INDEX_SYMBOLS:
         if s in df["Close"]:
             out[s] = pd.DataFrame({"close": df["Close"][s], "volume": df["Volume"][s]}).dropna(subset=["close"])
+    # Yahoo's evening batch sometimes lacks today's bar for the funds only, which leaves SPY a day behind the
+    # S&P 500 and can flip its trend checks: ask again for any fund that ends before the index does
+    if "^GSPC" in out:
+        for s in ("RSP", "SPY", "QQQ"):
+            if s in out and out[s].index[-1] < out["^GSPC"].index[-1]:
+                try:
+                    one = yf.Ticker(s).history(period=period, interval="1d", auto_adjust=True)
+                    one.index = one.index.tz_localize(None).normalize()
+                    one = pd.DataFrame({"close": one["Close"], "volume": one["Volume"]}).dropna(subset=["close"])
+                    if one.index[-1] > out[s].index[-1]:
+                        out[s] = one
+                    print(f"[indices] {s} was a day behind, now to {out[s].index[-1].date()}")
+                except Exception as exc:  # noqa: BLE001
+                    print(f"[indices] {s} is behind and the retry failed: {exc!r}"[:200])
     return out
 
 

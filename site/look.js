@@ -81,7 +81,7 @@ const HERO = {
   },
   weekly() {
     const P = window.BPWeekSum; if (!P) return null; const sh = P.side === 'S';
-    return {lv: P.go ? (sh ? 'bad' : 'good') : 'neu', k: `This week's ${sh ? 'short' : 'long'} list`, big: `${P.go} of ${P.n} ready`, sub: `${P.go ? `These have a ${sh ? 'short' : 'buy'} setup now. The rest are waiting for a price.` : 'No setup on the list today, so no trade.'}`,
+    return {lv: P.go ? (sh ? 'bad' : 'good') : 'neu', k: `This week's ${sh ? 'short' : 'long'} list`, big: `${P.go} of ${P.n} with a setup`, sub: P.go ? 'The rest are waiting for a price. A setup is a plan with a stop, not a prediction.' : 'No setup on the list today, so no trade.',
       viz: split([{n: P.go, t: sh ? 'short setup' : 'buy setup', c: sh ? 'var(--dn)' : 'var(--up)'}, {n: P.wait, t: 'waiting', c: 'var(--neu)'}, {n: P.off, t: 'trend broken, drop', c: '#d99a17'}])};
   },
   pullbacks() {
