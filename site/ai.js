@@ -1,7 +1,7 @@
 {
 /* Theme baskets (AI, Technology incl. communication services, Agriculture & food): hand-picked watchlists of US stocks
    split into layers, whatever their Nasdaq industry group. A stock can sit in more than one theme (the Decision workflow
-   shows it once: liquid mega caps, then AI, then Technology; it leaves out food and Rest of market, which is built from the data by sector). Each layer: a strength score, rotation vs the market, breadth, setups and its stocks. */
+   shows it once: liquid mega caps, then AI, then Technology, then other high-ADR names; it leaves out food and Rest of market, which is built from the data by sector). Each layer: a strength score, rotation vs the market, breadth, setups and its stocks. */
 const B = () => window.BP;
 // tickers listed here are also forced into the data job's universe (pipeline/build_data.py reads this file)
 const $ = s => document.querySelector(s);
@@ -53,7 +53,7 @@ function fillGaps() {
 }
 // Rest of market: every stock trading $20M+ a day that is neither a liquid mega cap (same filter as that page) nor on a theme list, by sector.
 // DUP: second share classes of companies already listed.
-const DUP = new Set(['GOOG', 'FOX', 'NWS', 'FWONA', 'LBTYK', 'BRK.A', 'HEI.A', 'UHAL.B', 'LLYVA']);
+const DUP = window.BPDupClass = new Set(['GOOG', 'FOX', 'NWS', 'FWONA', 'LBTYK', 'BRK.A', 'HEI.A', 'UHAL.B', 'LLYVA']);
 const SEC_D = {'Health Care': 'Drug makers, biotech, medical devices and care providers', Industrials: 'Aerospace, machinery, transport, travel and business services', Financials: 'Banks, insurers, asset managers and payments',
   'Consumer Discretionary': 'Retail, cars, restaurants, housing and leisure', 'Consumer Staples': 'Drinks, household goods and grocers outside the food theme', Energy: 'Oil and gas producers, services and pipelines',
   Materials: 'Metals, mining, chemicals, packaging and building materials', 'Real Estate': 'Property owners, developers and education', Utilities: 'Power, gas and pipeline companies outside the AI list',
