@@ -164,6 +164,13 @@ site/data/us.json           generated data (demo data until the job runs)
 .github/workflows/update-data.yml
 ```
 
+## Site audit
+
+Two read-only checks, run every weekday morning. They print what is wrong and change nothing.
+
+* `python audit/data.py`: data is from the last finished session, no broken numbers, breadth counts match the stock rows, index members, weekly list and calendar are in place, and about 160 prices match a separate Yahoo request.
+* `node audit/pages.js <site url> <output folder>`: opens every page on a desktop and a phone screen, presses every view switch, and reports script errors, broken values, empty tables, dead links and text that doesn't fit. Saves a screenshot of each page.
+
 ## Ideas for the next version
 
 * An India or other-market page: add a universe loader (for example, NSE indices) and write `data/in.json`.

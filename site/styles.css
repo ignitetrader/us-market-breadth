@@ -823,7 +823,7 @@ section:not(.has-hx) .phead.lean>div:first-child{display:block}section:not(.has-
 .lk{margin-bottom:12px}.hx+.lk{margin-top:12px}.lk .seg a{padding:9px 16px;text-decoration:none;color:var(--mute);font-size:14px;white-space:nowrap}.lk .seg a[aria-current=true]{background:var(--ink);color:var(--bg)}.th-new.dn{color:var(--dn)}
 /* ---- decision workflow ---- */
 .fn{list-style:none;margin:0;padding:0;display:grid;gap:5px}
-.fn li{display:grid;grid-template-columns:minmax(0,1fr) 2.6em minmax(8.5em,auto);gap:10px;align-items:center;font-size:14px}
+.fn li{display:grid;grid-template-columns:minmax(0,1fr) 3.4em minmax(8.5em,auto);gap:10px;align-items:center;font-size:14px}
 .fn i{height:21px;width:var(--w);margin:0 auto;border-radius:5px;background:color-mix(in srgb,var(--tone) 34%,var(--panel))}.fn .last i{background:var(--tone)}
 .fn b{font-weight:600;font-size:17px;text-align:right;font-variant-numeric:tabular-nums}.fn .last{font-weight:600}
 .wf .ck-head{margin-top:0}.ck-sum i,.ck-n i{font-style:normal}
@@ -881,7 +881,7 @@ section:not(.has-hx) .phead.lean>div:first-child{display:block}section:not(.has-
 .dy{grid-auto-flow:row;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.dy li{padding:7px 6px;min-height:112px}.dy-ev{font-size:11.5px;overflow-wrap:anywhere}
 .bump ul{display:block}.bump .bl,.bump path{display:none}.bump svg{width:138%;max-width:none}.bump{overflow:hidden}.bump text{font-size:26px}
 .gm{height:400px}}
-@media(max-width:600px){.fl-g{grid-template-columns:repeat(2,minmax(0,1fr))}.fl-d>ul>li{grid-template-columns:minmax(0,1fr);gap:2px}.ex-s{grid-template-columns:minmax(0,1fr)}.fl-btn{margin-left:0}.fn li{grid-template-columns:minmax(0,1fr) 2.2em 8.6em;gap:8px;font-size:13px}.sz-ld b{font-size:12.5px}.mt{font-size:13px}.fl-side .seg{width:100%}.fl-side .seg button{flex:1}}
+@media(max-width:600px){.fl-g{grid-template-columns:repeat(2,minmax(0,1fr))}.fl-d>ul>li{grid-template-columns:minmax(0,1fr);gap:2px}.ex-s{grid-template-columns:minmax(0,1fr)}.fl-btn{margin-left:0}.fn li{grid-template-columns:minmax(0,1fr) 3.4em 8.6em;gap:8px;font-size:13px}.sz-ld b{font-size:12.5px}.mt{font-size:13px}.fl-side .seg{width:100%}.fl-side .seg button{flex:1}}
 
 /* spacing under a page header */
 .has-hx>.hx+.sub{margin-top:0}.has-hx .hx~.wrap>.bxh:first-of-type{margin-top:0}#news.sub{margin-top:0}#leaders>.sub+.sub{margin-top:20px}
@@ -923,3 +923,4 @@ section:not(.has-hx) .phead.lean>div:first-child{display:block}section:not(.has-
 .wk-new{font-size:11px;font-weight:600;color:var(--acc)}
 #weekly td .vwhy{min-width:230px}
 #wk-last .note{margin:4px 0 12px}
+@media(max-width:600px){.bx-idx .bx-ic{padding:12px 8px}.bx-idx .bx-px{font-size:min(19px,4.1vw);letter-spacing:-.01em}}

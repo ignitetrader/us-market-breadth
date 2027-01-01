@@ -606,10 +606,12 @@ def index_snapshot(frames: dict[str, pd.DataFrame]) -> list[dict]:
             continue
         last = float(c.iloc[-1])
         r = lambda n: round(100 * (last / float(c.iloc[-1 - n]) - 1), 2) if len(c) > n else None  # noqa: E731
+        # Bitcoin trades every day, so a month is 30 of its bars, not 20, and a year 365
+        m1, m3, y1 = (30, 91, 365) if sym == "BTC-USD" else (20, 63, 252)
         ma50, ma200 = c.tail(50).mean(), c.tail(200).mean()
         rows.append({
-            "sym": sym, "name": name, "last": round(last, 2), "c1": r(1), "r20": r(20), "r63": r(63),
-            "d52": round(100 * (1 - last / float(c.tail(252).max())), 2),
+            "sym": sym, "name": name, "last": round(last, 2), "c1": r(1), "r20": r(m1), "r63": r(m3),
+            "d52": round(100 * (1 - last / float(c.tail(y1).max())), 2),
             "a50": bool(last > ma50), "a200": bool(last > ma200),
             "spark": [round(float(v), 2) for v in c.tail(HISTORY_DAYS)],
             "dates": [d.strftime("%Y-%m-%d") for d in c.tail(HISTORY_DAYS).index],

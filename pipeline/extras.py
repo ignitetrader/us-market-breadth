@@ -66,6 +66,12 @@ def distribution_days(df: pd.DataFrame, window: int = 25, drop: float = -0.002,
 # --------------------------------------------------------------------------
 # Earnings calendar
 # --------------------------------------------------------------------------
+# Large banks and insurers that report before the market opens. Finnhub often marks them "after close", which would
+# tell you it is safe to hold them into the morning of the report.
+REPORTS_PREMARKET = {"JPM", "WFC", "C", "BAC", "MS", "GS", "BLK", "PNC", "USB", "STT", "TFC", "FITB", "MTB", "KEY", "HBAN",
+                     "RF", "CFG", "NTRS", "SCHW", "TRV"}
+
+
 def earnings_finnhub(key: str, tickers: set[str], days: int = 21) -> list[dict] | None:
     today = dt.date.today()
     url = (f"https://finnhub.io/api/v1/calendar/earnings?from={today}"
@@ -75,7 +81,8 @@ def earnings_finnhub(key: str, tickers: set[str], days: int = 21) -> list[dict] 
     for r in rows:
         t = str(r.get("symbol", "")).replace("-", ".")
         if t in tickers:
-            out.append({"t": t, "d": r.get("date"), "when": {"bmo": "before open", "amc": "after close"}.get(r.get("hour"), ""),
+            out.append({"t": t, "d": r.get("date"), "when": "before open" if t in REPORTS_PREMARKET else
+                        {"bmo": "before open", "amc": "after close"}.get(r.get("hour"), ""),
                         "eps": r.get("epsEstimate")})
     return sorted(out, key=lambda x: (x["d"], x["t"]))
 
