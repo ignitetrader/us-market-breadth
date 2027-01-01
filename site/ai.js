@@ -1,7 +1,7 @@
 {
 /* Theme baskets (AI, Technology incl. communication services, Agriculture & food): hand-picked watchlists of US stocks
    split into layers, whatever their Nasdaq industry group. A stock can sit in more than one theme (the Decision workflow
-   shows it once: liquid mega caps, then AI, then Technology, then food, then Rest of market, which is built from the data by sector). Each layer: a strength score, rotation vs the market, breadth, setups and its stocks. */
+   shows it once: liquid mega caps, then AI, then Technology; it leaves out food and Rest of market, which is built from the data by sector). Each layer: a strength score, rotation vs the market, breadth, setups and its stocks. */
 const B = () => window.BP;
 // tickers listed here are also forced into the data job's universe (pipeline/build_data.py reads this file)
 const $ = s => document.querySelector(s);
