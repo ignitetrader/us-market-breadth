@@ -40,7 +40,7 @@ def week_of(day: dt.date) -> dt.date:
 
 
 def price_fit(s: dict, short: bool) -> float:
-    """1 = at its 10 and 20-day averages, falling to 0 at 4 average daily ranges past them in the trend direction,
+    """1 = at its 9 and 20 EMAs, falling to 0 at 4 average daily ranges past them in the trend direction,
     or 2 on the wrong side. A name far from its averages is unlikely to offer an entry within the week."""
     p = s.get("pl") or {}
     if not p.get("m10") or not p.get("m20"):

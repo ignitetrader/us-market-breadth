@@ -3,7 +3,7 @@
    1. The market verdict sets how many trades and how much risk.
    2. Candidates: RS 80+, above 50 and 200-day, within 15% of the 52-week high, liquid, not extended,
       in a strong industry group, no earnings within a week.
-   3. Each gets a setup (tight-base breakout or pullback to the 20-day), a buy-stop entry, a stop,
+   3. Each gets a setup (tight-base breakout or pullback to the 20 EMA), a buy-stop entry, a stop,
       2R/3R targets and a share count from the position sizer's account settings. */
 const B = () => window.BP;
 const $ = s => document.querySelector(s);
@@ -19,10 +19,10 @@ function plan(s) {
     stop = Math.max(p.lo10 * 0.995, entry - 2 * p.atr);       // under the base, at most 2 ATR away
     why = `10-day range only ${(100 * rng).toFixed(1)}%${p.vdu < 0.8 ? ', volume drying up' : ''}`;
   } else if (pull) {
-    type = 'Pullback to 20-day';
+    type = 'Pullback to 20 EMA';
     entry = p.hi * 1.002;                                     // buy when it turns up through today's high
-    stop = Math.min(p.lo5, p.m20 - 0.5 * p.atr) * 0.995;      // under the recent low / 20-day average
-    why = `strong 3-month trend (+${s.r63.toFixed(0)}%), resting at its 20-day average`;
+    stop = Math.min(p.lo5, p.m20 - 0.5 * p.atr) * 0.995;      // under the recent low / 20 EMA
+    why = `strong 3-month trend (+${s.r63.toFixed(0)}%), resting at its 20 EMA`;
   } else return null;
   const risk = 100 * (entry - stop) / entry;
   if (!(risk >= 1.5 && risk <= 8)) return null;
@@ -39,8 +39,8 @@ function shortPlan(s) {
   if (!s.a50 && !s.a200 && s.r5 > 0 && Math.abs(s.px / p.m20 - 1) <= 0.03) {
     type = 'Failed-bounce short';
     entry = p.lo * 0.998;                                      // sell when it turns down through today's low
-    stop = Math.max(p.hi10, p.m20 + 0.5 * p.atr) * 1.005;      // above the bounce high / 20-day average
-    why = 'downtrend, bounced into its falling 20-day average';
+    stop = Math.max(p.hi10, p.m20 + 0.5 * p.atr) * 1.005;      // above the bounce high / 20 EMA
+    why = 'downtrend, bounced into its falling 20 EMA';
   } else if (!s.a50 && rng <= 0.10 && s.px <= p.lo10 * 1.03) {
     type = 'Breakdown short';
     entry = p.lo10 * 0.998;                                    // just under the 10-day low
@@ -73,14 +73,14 @@ window.BPVerdict = s => {
   if (weak && !strong) {
     const sp = shortPlan(s);
     if (earn) return {lv: 'neu', v: 'Wait', why: `weak, but earnings ${dWk(s.e)}: gaps make stops unreliable`};
-    if (s.x50 != null && s.x50 <= -4) return {lv: 'sw', v: 'Short watch', why: `oversold (${fmt(s.x50, 1)} ATR below its 50-day): wait for a bounce into the 20-day, then short the failure`};
+    if (s.x50 != null && s.x50 <= -4) return {lv: 'sw', v: 'Short watch', why: `oversold (${fmt(s.x50, 1)} ATR below its 50-day): wait for a bounce into the 20 EMA, then short the failure`};
     const fl = window.BPFlush?.(s);
-    if (fl && !s.a50 && rs <= 40 && fl.state === 'ext') return {lv: 'sw', v: 'Short watch', ext: true, why: `flushed, ${fl.x10 < -2 ? `${fmt(-fl.x10, 1)} ADR below its 10-day` : `${fmt(-fl.x20, 1)} ADR below its 20-day`}: don't chase it down, set an alert at ${$f(fl.alert)}`};
+    if (fl && !s.a50 && rs <= 40 && fl.state === 'ext') return {lv: 'sw', v: 'Short watch', ext: true, why: `flushed, ${fl.x10 < -2 ? `${fmt(-fl.x10, 1)} ADR below its 9 EMA` : `${fmt(-fl.x20, 1)} ADR below its 20 EMA`}: don't chase it down, set an alert at ${$f(fl.alert)}`};
     if (fl && sp && !s.a50 && rs <= 40 && sp.entry < fl.min) return {lv: 'sw', v: 'Short watch', ext: true, why: `its breakdown price ${$f(sp.entry)} is already flushed: don't chase it down, set an alert at ${$f(fl.alert)}`};
     if (sp && rs <= 40 && !s.a50 && gr > n / 2) return {lv: 'short', v: 'Short setup' + sizeTxt(G.sm), plan: sp,
       why: `${sp.type.toLowerCase()} below ${$f(sp.entry)}, stop ${$f(sp.stop)} (${fmt(sp.risk, 1)}%)`};
     if (sp && rs <= 40 && !s.a50) return {lv: 'sw', v: 'Short watch', plan: sp, why: `${sp.type.toLowerCase()} set up, but its group is not weak (#${gr} of ${n})`};
-    if (!s.a50 && rs <= 40) return {lv: 'sw', v: 'Short watch', why: 'downtrend, no entry yet: short a bounce to the 20-day or a break of a tight range'};
+    if (!s.a50 && rs <= 40) return {lv: 'sw', v: 'Short watch', why: 'downtrend, no entry yet: short a bounce to the 20 EMA or a break of a tight range'};
     // strong 1-month momentum and back above the 50-day: a possible turnaround, not a short
     const m1 = m1Pct(s);
     if (s.a50 && m1 != null && m1 >= 70) return {lv: 'neu', v: 'Turnaround watch', why: `weak long term, but 1M RS ${m1} and above its 50-day${s.p200 != null ? ` (${fmt(Math.abs(s.p200), 1)}% ${s.p200 < 0 ? 'under' : 'over'} the 200-day)` : ''}: buy only once it holds above the 200-day; short only if it fails there`};
@@ -92,7 +92,7 @@ window.BPVerdict = s => {
   if (s.x50 != null && s.x50 > 4) return {lv: 'neu', v: 'Wait', why: `stretched ${fmt(s.x50, 1)} ATR above its 50-day: buy a pullback, don't chase`};
   if (!s.a50) return {lv: 'neu', v: 'Wait', why: 'pulling back below its 50-day'};
   const ch = window.BPChase?.(s);
-  if (rs >= 70 && ch?.state === 'ext') return {lv: 'neu', v: 'Wait', ext: true, why: `extended, ${ch.x10 > 2 ? `${fmt(ch.x10, 1)} ADR above its 10-day` : `${fmt(ch.x20, 1)} ADR above its 20-day`}: don't chase, set an alert at ${$f(ch.alert)}`};
+  if (rs >= 70 && ch?.state === 'ext') return {lv: 'neu', v: 'Wait', ext: true, why: `extended, ${ch.x10 > 2 ? `${fmt(ch.x10, 1)} ADR above its 9 EMA` : `${fmt(ch.x20, 1)} ADR above its 20 EMA`}: don't chase, set an alert at ${$f(ch.alert)}`};
   if (rs >= 70 && ch && pl && pl.entry > ch.max) return {lv: 'neu', v: 'Wait', ext: true, why: `its breakout price ${$f(pl.entry)} is already extended: don't chase it, set an alert at ${$f(ch.alert)}`};
   if (rs >= 70 && pl && gr <= n / 2) return {lv: 'good', v: 'Buy setup' + sizeTxt(G.lm), plan: pl,
     why: `${pl.type.toLowerCase()} above ${$f(pl.entry)}, stop ${$f(pl.stop)} (${fmt(pl.risk, 1)}%)`};
@@ -101,7 +101,7 @@ window.BPVerdict = s => {
 };
 
 /* ---------- setup grades (Sweaty Palms guide) on liquid mega caps ---------- */
-const GRADES = [['A+', 'The best of the best', 'Best longs: momentum plus big-fund buying'], ['A', 'Excellent relative strength', 'Longs: uptrend, testing the 9/21 EMA'],
+const GRADES = [['A+', 'The best of the best', 'Best longs: momentum plus big-fund buying'], ['A', 'Excellent relative strength', 'Longs: uptrend, testing the 9/20 EMA'],
   ['B', 'Consolidating but holding', 'Pulling back to the 50-day: wait for either side'], ['C', 'Developing downtrend', 'No longs; short failed rallies'], ['D', 'Bear den', 'Best shorts: below every average']];
 window.BPGrades = () => {
   const {D, S, esc, fmt, tv, store} = B(), box = $('#gr-cards'); if (!box) return;

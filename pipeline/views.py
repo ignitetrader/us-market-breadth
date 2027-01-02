@@ -133,7 +133,7 @@ def cap_tiers(close: pd.DataFrame, vol: pd.DataFrame, caps: pd.Series) -> list[d
     signed = np.sign(ret) * dv                      # up-day dollar volume minus down-day dollar volume
     tot5 = dv.iloc[-5:].sum().sum()
     tot5p = dv.iloc[-10:-5].sum().sum()
-    sma10, sma20 = close.rolling(10).mean().iloc[-1], close.rolling(20).mean().iloc[-1]
+    ema9, ema20 = (close.ewm(span=k, adjust=False).mean().iloc[-1] for k in (9, 20))
     last = close.iloc[-1]
     rows = []
     for name, lo, hi in TIERS:
@@ -149,8 +149,8 @@ def cap_tiers(close: pd.DataFrame, vol: pd.DataFrame, caps: pd.Series) -> list[d
             "r5": round(100 * float(r5), 2), "r20": round(100 * float(r20), 2),
             "flow5": round(float(signed[cols].iloc[-5:].sum().sum()) / 1e9, 2),
             "flow20": round(float(signed[cols].iloc[-20:].sum().sum()) / 1e9, 2),
-            "a10": round(100 * float((last[cols] > sma10[cols]).mean()), 1),
-            "a20": round(100 * float((last[cols] > sma20[cols]).mean()), 1),
+            "a10": round(100 * float((last[cols] > ema9[cols]).mean()), 1),
+            "a20": round(100 * float((last[cols] > ema20[cols]).mean()), 1),
             "share5": round(100 * float(sh5), 1), "shareChg": round(100 * float(sh5 - sh5p), 2),
         })
     # points: rank the tiers on six measures, 4 points for best ... 1 for worst (max 24)
@@ -171,12 +171,12 @@ def setups(close: pd.DataFrame, high: pd.DataFrame, low: pd.DataFrame) -> dict[s
     """Daily 'tight' : 10-day range under 8% of price, above rising 50-day average,
                        within 15% of the 52-week high.
        Daily 'pullback': strong 3-month trend (+15%), above 50 and 200-day averages,
-                       down over the last 5 days and back within 3% of the 20-day average.
+                       down over the last 5 days and back within 3% of the 20 EMA.
        Weekly '3 weeks tight': last 3 weekly closes within 1.5% of each other, above the
                        10-week (50-day) average."""
     last = close.iloc[-1]
     rng10 = (high.iloc[-10:].max() - low.iloc[-10:].min()) / last
-    sma20 = close.iloc[-20:].mean()
+    ema20 = close.ewm(span=20, adjust=False).mean().iloc[-1]
     sma50 = close.rolling(50).mean()
     s50, s50p = sma50.iloc[-1], sma50.iloc[-11]
     sma200 = close.iloc[-200:].mean()
@@ -193,7 +193,7 @@ def setups(close: pd.DataFrame, high: pd.DataFrame, low: pd.DataFrame) -> dict[s
         if rng10[t] <= 0.08 and last[t] > s50[t] > s50p[t] and last[t] >= 0.85 * hi52[t]:
             d = "tight"
         elif (r63[t] >= 0.15 and last[t] > s50[t] and last[t] > sma200[t] and r5[t] < 0
-              and abs(last[t] / sma20[t] - 1) <= 0.03):
+              and abs(last[t] / ema20[t] - 1) <= 0.03):
             d = "pullback"
         w = bool(wt[t] and last[t] > s50[t])
         if d or w:

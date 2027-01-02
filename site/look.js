@@ -47,7 +47,7 @@ const HERO = {
     const st = [[1, 'basing', 'var(--neu)'], [2, 'uptrend', 'var(--up)'], [3, 'topping', '#d99a17'], [4, 'downtrend', 'var(--dn)']].map(([k, t, c]) => ({n: L['s' + k] ?? 0, t, c}));
     const tot = st.reduce((a, x) => a + x.n, 0); st.forEach(x => { x.v = tot ? fmt(100 * x.n / tot, 0) + '%' : '–'; });
     return {lv: p50 >= 60 ? 'good' : p50 < 40 ? 'bad' : 'neu', k: 'Stocks above their 50-day', big: `${fmt(p50, 0)}%`, sub: say,
-      viz: meters([['Above 20-day', p20, COLR[p20 >= 60 ? 'good' : p20 < 40 ? 'bad' : 'neu'], fmt(p20, 0) + '%'], ['Above 50-day', p50, COLR[p50 >= 60 ? 'good' : p50 < 40 ? 'bad' : 'neu'], fmt(p50, 0) + '%']]) + (tot ? split(st) : '')};
+      viz: meters([['Above 20 EMA', p20, COLR[p20 >= 60 ? 'good' : p20 < 40 ? 'bad' : 'neu'], fmt(p20, 0) + '%'], ['Above 50-day', p50, COLR[p50 >= 60 ? 'good' : p50 < 40 ? 'bad' : 'neu'], fmt(p50, 0) + '%']]) + (tot ? split(st) : '')};
   },
   sectors() {
     const M = window.BPMoneySum; if (!M?.inn) return null;

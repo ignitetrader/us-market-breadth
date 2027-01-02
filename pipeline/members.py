@@ -185,7 +185,7 @@ def index_counts(px: dict[str, pd.DataFrame], tickers: list[str]) -> dict | None
     lo_prior = lo.shift(1).rolling(252, min_periods=252).min().iloc[-1]
     vavg = v.shift(1).rolling(50, min_periods=20).mean().iloc[-1]
     heavy = (v.iloc[-1] >= 2 * vavg) & (v.iloc[-1] >= 100_000)
-    ma = c.rolling(150, min_periods=150).mean()
+    ma = close[cols].ewm(span=150, adjust=False, min_periods=150).mean().tail(tail)    # 150 EMA, from the full history
     m_now, m_prev = ma.iloc[-1], ma.iloc[-21] if len(ma) > 21 else ma.iloc[0]
     has = m_now.notna() & alive
     above, rising = last > m_now, m_now > m_prev

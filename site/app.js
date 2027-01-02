@@ -285,7 +285,7 @@ function signals() {
   const bz = BIAS.find(b => pts >= b[0]);
   // stretched markets: don't chase in the direction of the move
   const wash = L.p20 != null && (L.p20 <= 15 || L.mcc <= -90), hot = L.p20 != null && (L.p20 >= 85 || L.mcc >= 90);
-  const env = [bz[1], bz[2], bz[3] + (wash ? ' Note: the market is washed out (very few stocks above the 20-day), so snap-back rallies are likely: cover into weakness and short only failed bounces, never after a flush.' : hot ? ' Note: the market is stretched (most stocks far above the 20-day): don\'t chase breakouts here; buy pullbacks or wait.' : ''), bz[4], bz[5], bz[6]];
+  const env = [bz[1], bz[2], bz[3] + (wash ? ' Note: the market is washed out (very few stocks above the 20 EMA), so snap-back rallies are likely: cover into weakness and short only failed bounces, never after a flush.' : hot ? ' Note: the market is stretched (most stocks far above the 20 EMA): don\'t chase breakouts here; buy pullbacks or wait.' : ''), bz[4], bz[5], bz[6]];
   if (wash) env[5] = Math.min(env[5], 0.5);
   if (hot) env[4] = Math.min(env[4], 0.5);
   SIG = {out, pts, env, side: env[3], lm: env[4], sm: env[5], wash, hot};
@@ -360,13 +360,13 @@ const COL = {
   gtr: {h: 'Group, 13 wks', f: s => s.gh?.length > 1 ? spark(s.gh, s.gh.at(-1) >= s.gh[0]) : '–'},
   trd: {h: 'Trend 20/50/200', f: s => `<span class="tdots">${[s.a20, s.a50, s.a200].map(b => `<i style="background:${b ? 'var(--up)' : 'var(--dn)'}"></i>`).join('')}</span>`},
   x50: {h: 'ATR over 50d', num: 1, f: s => s.x50 == null ? '–' : `<span class="${s.x50 > 4 ? 'neg' : ''}">${fmt(s.x50, 1)}</span>`},
-  cx: {h: 'ADR over 10d', num: 1, f: s => `<span class="${s.cx > 2 ? 'neg' : ''}">${fmt(s.cx, 1)}</span>`},
-  cx20: {h: 'ADR over 20d', num: 1, f: s => `<span class="${s.cx20 > 3 ? 'neg' : ''}">${fmt(s.cx20, 1)}</span>`},
+  cx: {h: 'ADR over 9 EMA', num: 1, f: s => `<span class="${s.cx > 2 ? 'neg' : ''}">${fmt(s.cx, 1)}</span>`},
+  cx20: {h: 'ADR over 20 EMA', num: 1, f: s => `<span class="${s.cx20 > 3 ? 'neg' : ''}">${fmt(s.cx20, 1)}</span>`},
   czone: {h: 'Buy zone', num: 1, f: s => !s.ch ? '–' : `<span style="white-space:nowrap">$${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>${zoneBar(s)}`},
   cgo: {h: 'Drop to alert', num: 1, f: s => fmt(s.cgo, 1) + '%'},
   crisk: {h: 'Stop distance', num: 1, f: s => s.crisk <= 0 ? '–' : `<span class="${s.crisk > 8 ? 'neg' : ''}">${fmt(s.crisk, 1)}%</span>`},
-  sx: {h: 'ADR vs 10d', num: 1, f: s => `<span class="${s.cx < -2 ? 'neg' : ''}">${fmt(s.cx, 1)}</span>`},
-  sx20: {h: 'ADR vs 20d', num: 1, f: s => `<span class="${s.cx20 < -3 ? 'neg' : ''}">${fmt(s.cx20, 1)}</span>`},
+  sx: {h: 'ADR vs 9 EMA', num: 1, f: s => `<span class="${s.cx < -2 ? 'neg' : ''}">${fmt(s.cx, 1)}</span>`},
+  sx20: {h: 'ADR vs 20 EMA', num: 1, f: s => `<span class="${s.cx20 < -3 ? 'neg' : ''}">${fmt(s.cx20, 1)}</span>`},
   wkc: {h: 'Since list', num: 1, f: s => s.wkc == null ? '–' : `<span class="${pctCls(s.wkc)}" title="$${fmt(s.wk.px, 2)} when the list was made">${sgn(s.wkc)}%</span>`},
   wkg: {h: 'Gain if short', num: 1, f: s => s.wkg == null ? '–' : `<span class="${pctCls(s.wkg)}" title="$${fmt(s.wk.px, 2)} when the list was made; a fall is a gain for a short">${sgn(s.wkg)}%</span>`},
   wkt: {h: 'Ticker', f: s => `<a href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)}">${esc(s.t)}</a>${s.wk.new ? ' <span class="wk-new">new</span>' : ''}`},
@@ -448,7 +448,7 @@ function etfs() {
   const beat = E.filter(e => e.vs != null && e.vs > 0 && e.sym !== 'SPY').length;
   const what = etfView === 'hold' ? `the ${pool.length} funds with holdings` : 'industry ETFs';
   $('#etf-title').textContent = best ? `${best.sym} (${best.name}) leads ${what} ${per === 'rs' ? 'on RS rating' : `over ${PER[per]}, ${sgn(best[per])}%`}; ${beat} of ${E.length - 1} funds beat SPY over 3 months` : 'Industry group ETFs';
-  const dots = e => `<span class="tdots" title="Above 20d / 50d / 200d">${[e.a20, e.a50, e.a200].map(b => `<i style="background:${b == null ? 'var(--g0)' : b ? 'var(--up)' : 'var(--dn)'}"></i>`).join('')}</span>`;
+  const dots = e => `<span class="tdots" title="Above 20 EMA / 50 SMA / 200 SMA">${[e.a20, e.a50, e.a200].map(b => `<i style="background:${b == null ? 'var(--g0)' : b ? 'var(--up)' : 'var(--dn)'}"></i>`).join('')}</span>`;
   const pc = v => v == null ? '–' : `<span class="${pctCls(v)}">${sgn(v)}%</span>`;
   $('#etf-minrs-l').hidden = $('#etf-find-l').hidden = $('#etf-open-l').hidden = $('#etf-legend').hidden = etfView !== 'hold';
   if (etfView === 'hold') return etfHoldings(E, per);

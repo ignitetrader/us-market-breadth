@@ -159,9 +159,9 @@ V.hist = () => {
   };
   const norm = k => rr => { const b = rr.find(r => r[k] != null)?.[k]; return rr.map(r => r[k] != null && b ? 100 * r[k] / b : null); };
   const draws = [
-    line($('#hc-a20'), [{name: 'Above 20 DMA', c: '#4fb3e8', f: rr => rr.map(r => r.a20 ?? null), w: 1.8}], {zero: true, refs: rr => { const L = rr.at(-1), t = (L.a20 ?? 0) + (L.b20 ?? 0); return t ? [0.8, 0.5, 0.2].map((f, i) => ({v: f * t, c: ['#e5508f', '#8b8fe8', '#4caf7a'][i]})) : []; }}),
-    line($('#hc-a50'), [{name: 'Above 50 DMA', c: '#4fb3e8', f: rr => rr.map(r => r.a50 ?? null), w: 1.8}], {zero: true, refs: rr => { const L = rr.at(-1), t = (L.a50 ?? 0) + (L.b50 ?? 0); return t ? [0.8, 0.5, 0.2].map((f, i) => ({v: f * t, c: ['#e5508f', '#8b8fe8', '#4caf7a'][i]})) : []; }}),
-    line($('#hc-pct'), [{name: '% above 50 DMA', c: '#2bb3a3', f: rr => rr.map(r => r.p50), w: 1.8}, {name: '% above 20 DMA', c: '#e5508f', f: rr => rr.map(r => r.p20), w: 1.5}], {fixed: [0, 100], refs: () => [80, 50, 20].map((x, i) => ({v: x, c: ['#e5508f', '#8b8fe8', '#4caf7a'][i]}))}),
+    line($('#hc-a20'), [{name: 'Above 20 EMA', c: '#4fb3e8', f: rr => rr.map(r => r.a20 ?? null), w: 1.8}], {zero: true, refs: rr => { const L = rr.at(-1), t = (L.a20 ?? 0) + (L.b20 ?? 0); return t ? [0.8, 0.5, 0.2].map((f, i) => ({v: f * t, c: ['#e5508f', '#8b8fe8', '#4caf7a'][i]})) : []; }}),
+    line($('#hc-a50'), [{name: 'Above 50 SMA', c: '#4fb3e8', f: rr => rr.map(r => r.a50 ?? null), w: 1.8}], {zero: true, refs: rr => { const L = rr.at(-1), t = (L.a50 ?? 0) + (L.b50 ?? 0); return t ? [0.8, 0.5, 0.2].map((f, i) => ({v: f * t, c: ['#e5508f', '#8b8fe8', '#4caf7a'][i]})) : []; }}),
+    line($('#hc-pct'), [{name: '% above 50 SMA', c: '#2bb3a3', f: rr => rr.map(r => r.p50), w: 1.8}, {name: '% above 20 EMA', c: '#e5508f', f: rr => rr.map(r => r.p20), w: 1.5}], {fixed: [0, 100], refs: () => [80, 50, 20].map((x, i) => ({v: x, c: ['#e5508f', '#8b8fe8', '#4caf7a'][i]}))}),
   ];
   // ---- NYMO / NAMO: breadth momentum now and for the next few weeks
   const hasMo = L.nymo != null || L.namo != null;
@@ -247,7 +247,7 @@ V.hist = () => {
 
   // ---- market breadth table (colour-coded against the past year)
   const BTC = [['d', 'Date'], ['u45', 'Up 4.5%+ today', 'g'], ['d45', 'Down 4.5%+ today', 'r'], ['u20w', 'Up 20%+ in 5d', 'g'], ['d20w', 'Down 20%+ in 5d', 'r'],
-    ['a20', 'Above 20dma', 'g'], ['b20', 'Below 20dma', 'r'], ['a50', 'Above 50dma', 'g'], ['b50', 'Below 50dma', 'r']];
+    ['a20', 'Above 20 EMA', 'g'], ['b20', 'Below 20 EMA', 'r'], ['a50', 'Above 50 SMA', 'g'], ['b50', 'Below 50 SMA', 'r']];
   const yr = rows.slice(-252), rank = {};
   for (const [k, , t] of BTC) if (t) { const a = yr.map(r => r[k]).filter(x => x != null); rank[k] = x => a.length ? a.filter(y => y < x).length / a.length : 0.5; }
   const shade = (k, t, x) => { if (x == null || !rank[k]) return ''; const s = Math.max(0, (rank[k](x) - 0.5) * 2); if (s < 0.15) return ''; const c = t === 'g' ? '43,170,110' : '229,72,110'; return `background:rgba(${c},${(0.1 + 0.55 * s).toFixed(2)})`; };

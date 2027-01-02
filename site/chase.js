@@ -1,28 +1,28 @@
 {
-/* Don't-chase guard: how far a stock has run from its 10 and 20-day averages, measured in its own average daily range (ADR),
+/* Don't-chase guard: how far a stock has run from its 9 and 20 EMAs, measured in its own average daily range (ADR),
    where it becomes a sensible buy again, and the highest price worth paying today.
    Every rule has a short-side mirror: a weak stock that has already flushed is as bad a short as a stretched leader is a buy.
    Works from the trade-plan levels (s.pl) already in the data file, so it needs nothing extra from the data job. */
 const B = () => window.BP;
 const $ = s => document.querySelector(s);
-const EXT10 = 2, EXT20 = 3;        // extended = more than 2 ADR above the 10-day or 3 ADR above the 20-day
+const EXT10 = 2, EXT20 = 3;        // extended = more than 2 ADR above the 9 EMA or 3 ADR above the 20 EMA
 const RAN = 0.6;                   // a breakout that has run 60% of its ATR past the entry is gone (the site's routine)
-const OB = 60, P20HOT = 80;        // market stretched: NYMO at 60+ or 80%+ of stocks above their 20-day; washed out is the mirror (-60, 20%)
+const OB = 60, P20HOT = 80;        // market stretched: NYMO at 60+ or 80%+ of stocks above their 20 EMA; washed out is the mirror (-60, 20%)
 
 /* Returns null without levels, else {x10, x20, state: 'ext' | 'near' | 'zone' | 'under', lo, hi, max, stop, risk, alert} */
 window.BPChase = s => {
   const p = s.pl; if (!p?.m10 || !p.m20 || !p.atr || !s.adr) return null;
   const a = s.adr / 100, x10 = (s.px / p.m10 - 1) / a, x20 = (s.px / p.m20 - 1) / a;
   const lo = p.m20 * (1 - 0.5 * a), hi = Math.max(p.m10, p.m20) * (1 + 0.5 * a), max = Math.min(p.m10 * (1 + EXT10 * a), p.m20 * (1 + EXT20 * a));
-  const stop = p.m20 - 0.5 * p.atr;      // just under the 20-day: where the short-term trend is broken
+  const stop = p.m20 - 0.5 * p.atr;      // just under the 20 EMA: where the short-term trend is broken
   const state = s.px > max ? 'ext' : s.px < lo ? 'under' : s.px <= hi ? 'zone' : 'near';
   return {x10, x20, state, lo, hi, max, stop, risk: 100 * (s.px - stop) / s.px, alert: hi};
 };
 /* Highest price worth paying on a breakout or pullback entry: before it runs 60% of its ATR, and before it becomes extended */
 window.BPMaxPay = (s, plan) => { const c = window.BPChase(s); return !plan || plan.short || !s.pl?.atr ? null : Math.min(plan.entry + RAN * s.pl.atr, c?.max ?? Infinity); };
 
-/* Short mirror: 'zone' = bounced to its falling averages, 'ext' = flushed too far below them, 'near' = in between, 'under' = bounced past the 20-day.
-   min is the lowest price worth shorting, alert the bounce price to wait for, stop just above the 20-day. */
+/* Short mirror: 'zone' = bounced to its falling averages, 'ext' = flushed too far below them, 'near' = in between, 'under' = bounced past the 20 EMA.
+   min is the lowest price worth shorting, alert the bounce price to wait for, stop just above the 20 EMA. */
 window.BPFlush = s => {
   const p = s.pl; if (!p?.m10 || !p.m20 || !p.atr || !s.adr) return null;
   const a = s.adr / 100, x10 = (s.px / p.m10 - 1) / a, x20 = (s.px / p.m20 - 1) / a;
@@ -35,7 +35,7 @@ window.BPMinShort = (s, plan) => { const c = window.BPFlush(s); return !plan?.sh
 
 const isLeader = s => (s.rs ?? 0) >= 80 && s.a50 && s.a200 && s.u200 !== false && (s.dv ?? 0) >= 20;
 const isLaggard = s => s.rs != null && s.rs <= 30 && !s.a50 && !s.a200 && s.u200 === false && (s.dv ?? 0) >= 20;
-const LAB = {long: {zone: 'In buy zone', near: 'Close', ext: 'Extended', under: 'Below 20-day'}, short: {zone: 'In short zone', near: 'Close', ext: 'Flushed', under: 'Above 20-day'}};
+const LAB = {long: {zone: 'In buy zone', near: 'Close', ext: 'Extended', under: 'Below 20 EMA'}, short: {zone: 'In short zone', near: 'Close', ext: 'Flushed', under: 'Above 20 EMA'}};
 
 /* Market side: is the move itself stretched, and how many leaders (or laggards, for shorts) have already run? */
 window.BPChaseMkt = (side = 'long') => {
@@ -46,14 +46,14 @@ window.BPChaseMkt = (side = 'long') => {
 };
 const mktWhy = (M, fmt, sgn) => { const sh = M.side === 'short';
   return [(sh ? (M.nymo ?? 0) <= -OB : (M.nymo ?? 0) >= OB) ? `NYMO is ${sgn(M.nymo, 0)} (${sh ? `oversold from -${OB}` : `overbought from +${OB}`})` : '',
-    (sh ? (M.p20 ?? 50) <= 100 - P20HOT : (M.p20 ?? 0) >= P20HOT) ? `${sh ? 'only ' : ''}${fmt(M.p20, 0)}% of stocks are above their 20-day` : ''].filter(Boolean).join(' and '); };
+    (sh ? (M.p20 ?? 50) <= 100 - P20HOT : (M.p20 ?? 0) >= P20HOT) ? `${sh ? 'only ' : ''}${fmt(M.p20, 0)}% of stocks are above their 20 EMA` : ''].filter(Boolean).join(' and '); };
 /* The sides worth showing today: the bias side, or both when the market is two-sided */
 window.BPChaseSides = () => { const d = B().sig()?.side; return d === 'short' ? ['short'] : d === 'both' ? ['long', 'short'] : ['long']; };
 const is = n => n === 1 ? 'is' : 'are';
 window.BPChaseCount = (M, fmt) => `Of ${M.total} ${M.side === 'short' ? 'weak stocks' : 'leaders'}, <b class="pos">${M.zone}</b> ${is(M.zone)} in the ${M.side === 'short' ? 'short' : 'buy'} zone and <b class="neg">${M.ext}</b> (${fmt(M.pct, 0)}%) ${M.side === 'short' ? 'have already flushed too far to short' : `${is(M.ext)} too extended to buy`}.`;
 
 /* split bar of the names on one side by price state, shared by the Verdict, the workflow and the Pullback page */
-window.BPChaseBar = M => { const s = M.side === 'short', P = [['zone', s ? 'in short zone' : 'in buy zone'], ['near', 'close'], ['under', s ? 'above 20-day' : 'below 20-day'], ['ext', s ? 'flushed, too late' : 'too extended']].filter(([k]) => M[k]);
+window.BPChaseBar = M => { const s = M.side === 'short', P = [['zone', s ? 'in short zone' : 'in buy zone'], ['near', 'close'], ['under', s ? 'above 20 EMA' : 'below 20 EMA'], ['ext', s ? 'flushed, too late' : 'too extended']].filter(([k]) => M[k]);
     return `<div class="cb"><small>${M.total} ${s ? 'weak stocks' : 'leaders'}</small><div class="cb-bar" aria-hidden="true">${P.map(([k]) => `<i class="cb-${k}" style="flex-grow:${M[k]}"></i>`).join('')}</div><div class="cb-key">${P.map(([k, l]) => `<span><i class="cb-${k}"></i><b>${M[k]}</b> ${l}</span>`).join('')}</div></div>`; };
 
 /* ---------- strip in the Verdict box ---------- */
@@ -81,10 +81,10 @@ const check = () => {
   add(fit ? 'good' : clash ? 'bad' : 'neu', sh ? 'Weak stock?' : 'Strong stock?', `RS ${s.rs ?? '–'}, ${s.a50 ? 'above' : 'below'} its 50-day and ${s.a200 ? 'above' : 'below'} its 200-day.`);
   const far = x => `${fmt(Math.abs(x), 1)} ADR ${x >= 0 ? 'above' : 'below'}`;
   if (c) {
-    const say = sh ? {ext: 'Flushed: too late to short here.', zone: 'In the short zone.', near: 'Not flushed, but below the short zone.', under: 'Bounced past its 20-day: let it fail first.'}
-      : {ext: 'Extended.', zone: 'In the buy zone.', near: 'Not extended, but above the buy zone.', under: 'Below its 20-day: let it reclaim that first.'};
-    add(c.state === 'ext' ? 'bad' : c.state === 'zone' ? 'good' : 'neu', sh ? 'Already fallen?' : 'Already run?', `${far(c.x10)} its 10-day and ${far(c.x20)} its 20-day. ${say[c.state]}`);
-    add(c.risk > 0 && c.risk <= 8 ? 'good' : 'bad', 'Stop close enough?', c.risk <= 0 ? `Already ${sh ? 'above' : 'below'} the sensible stop (${$f(c.stop)}).` : `A stop just ${sh ? 'above' : 'under'} the 20-day is ${$f(c.stop)}, ${fmt(c.risk, 1)}% away${c.risk > 8 ? ': more than the 8% this site allows' : ''}.`);
+    const say = sh ? {ext: 'Flushed: too late to short here.', zone: 'In the short zone.', near: 'Not flushed, but below the short zone.', under: 'Bounced past its 20 EMA: let it fail first.'}
+      : {ext: 'Extended.', zone: 'In the buy zone.', near: 'Not extended, but above the buy zone.', under: 'Below its 20 EMA: let it reclaim that first.'};
+    add(c.state === 'ext' ? 'bad' : c.state === 'zone' ? 'good' : 'neu', sh ? 'Already fallen?' : 'Already run?', `${far(c.x10)} its 9 EMA and ${far(c.x20)} its 20 EMA. ${say[c.state]}`);
+    add(c.risk > 0 && c.risk <= 8 ? 'good' : 'bad', 'Stop close enough?', c.risk <= 0 ? `Already ${sh ? 'above' : 'below'} the sensible stop (${$f(c.stop)}).` : `A stop just ${sh ? 'above' : 'under'} the 20 EMA is ${$f(c.stop)}, ${fmt(c.risk, 1)}% away${c.risk > 8 ? ': more than the 8% this site allows' : ''}.`);
   } else add('neu', sh ? 'Already fallen?' : 'Already run?', 'No short-term levels for this stock today.');
   add(earn ? 'bad' : 'good', 'Earnings clear?', earn ? `Reports ${esc(dWk(s.e))}.` : 'None known within a week.');
   const against = G?.side === (sh ? 'long' : 'short');
@@ -102,9 +102,9 @@ const check = () => {
 
 /* ---------- pullback (longs) and bounce (shorts) watchlist ---------- */
 const NOTE = {long: {zone: 'At or near the rising averages. Buy only when the verdict says Buy setup, on the turn up, not on the way down.', near: 'Not extended, but a little above the buy zone. Set the alert and wait.',
-    ext: 'These have already run. Do not buy here: set an alert at the top of the buy zone.', under: 'Leaders that slipped below the 20-day. They need to reclaim it first.'},
+    ext: 'These have already run. Do not buy here: set an alert at the top of the buy zone.', under: 'Leaders that slipped below the 20 EMA. They need to reclaim it first.'},
   short: {zone: 'Bounced back to the falling averages. Short only when the verdict says Short setup, as it turns down, not while it is still rising.', near: 'Not flushed, but a little below the short zone. Set the alert and wait for the bounce.',
-    ext: 'These have already dropped hard and can snap back. Do not short here: set an alert at the bottom of the short zone.', under: 'Bounced above the 20-day. Wait for it to fall back under before thinking short.'}};
+    ext: 'These have already dropped hard and can snap back. Do not short here: set an alert at the bottom of the short zone.', under: 'Bounced above the 20 EMA. Wait for it to fall back under before thinking short.'}};
 window.BPPullbacks = () => {
   const box = $('#pb-tbl'); if (!box) return;
   const {D, S, esc, store, table, saveFile, sig} = B(), side = curSide(), sh = side === 'short', M = window.BPChaseMkt(side), g = D.rotation?.groups ?? [], byG = new Map(g.map(x => [x.g, x])), n = g.length;

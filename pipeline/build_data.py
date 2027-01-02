@@ -713,45 +713,51 @@ def momentum_bursts(close: pd.DataFrame, high: pd.DataFrame, low: pd.DataFrame, 
     return out
 
 
+def ema(c, n: int, min_periods: int = 0):
+    """Exponential moving average as TradingView draws it. The site uses one set of price averages everywhere:
+    9 EMA, 20 EMA, 50 SMA, 150 EMA and 200 SMA."""
+    return c.ewm(span=n, adjust=False, min_periods=min_periods).mean()
+
+
 def setup_grades(close: pd.DataFrame, low: pd.DataFrame, vol: pd.DataFrame, dv20: pd.Series) -> dict:
-    """A+/A/B/C/D setup grade per liquid stock (9/21 EMA, 50 and 200 MA, accumulation days).
+    """A+/A/B/C/D setup grade per liquid stock (9/20 EMA, 50 and 200 SMA, accumulation days).
     Stored only for stocks trading $100M+ a day, which covers every liquid mega cap."""
     keep = dv20[dv20 >= 1e8].index
     if len(keep) == 0 or len(close) < 210:
         return {}
     c, lo, v = close[keep], low[keep], vol[keep]
-    e9, e21 = c.ewm(span=9, adjust=False).mean(), c.ewm(span=21, adjust=False).mean()
+    e9, e20 = ema(c, 9), ema(c, 20)
     # recent listings (SPCX, ANT) use the history they have: 50 and 200 MA from 10+ sessions, flagged "young"
     m50, m200 = c.rolling(50, min_periods=10).mean(), c.rolling(200, min_periods=10).mean()
     nobs = c.notna().sum()
     last = c.iloc[-1]
-    touch = ((lo.iloc[-5:] <= e9.iloc[-5:] * 1.005) | (lo.iloc[-5:] <= e21.iloc[-5:] * 1.005)).any()
-    held = (c.iloc[-5:] >= e21.iloc[-5:] * 0.99).all()
+    touch = ((lo.iloc[-5:] <= e9.iloc[-5:] * 1.005) | (lo.iloc[-5:] <= e20.iloc[-5:] * 1.005)).any()
+    held = (c.iloc[-5:] >= e20.iloc[-5:] * 0.99).all()
     vavg = v.shift(1).rolling(50, min_periods=20).mean()
     acc = ((c.pct_change(fill_method=None) > 0) & (v >= 1.5 * vavg)).iloc[-15:].sum()
     out = {}
     for t in keep:
-        L, a, b, f, s = last[t], e9.iloc[-1][t], e21.iloc[-1][t], m50.iloc[-1][t], m200.iloc[-1][t]
+        L, a, b, f, s = last[t], e9.iloc[-1][t], e20.iloc[-1][t], m50.iloc[-1][t], m200.iloc[-1][t]
         if any(pd.isna(x) for x in (L, a, b, f, s)):
             continue
         n50 = abs(L / f - 1) <= 0.03
         if L > a and L > b and L > f and L > s:
             if touch[t] and held[t]:
-                g, note = ("A+", "tested the 9/21 EMA on heavy buying") if acc[t] >= 2 else ("A", "tested the 9/21 EMA, no heavy buying")
+                g, note = ("A+", "tested the 9/20 EMA on heavy buying") if acc[t] >= 2 else ("A", "tested the 9/20 EMA, no heavy buying")
             else:
-                g, note = "A", "extended: above every average, wait for a pullback to the 9/21 EMA"
+                g, note = "A", "extended: above every average, wait for a pullback to the 9/20 EMA"
         elif L < a and L < b and n50:
-            g, note = "B", "holding at the 50 MA"
+            g, note = "B", "holding at the 50 SMA"
         elif L > f and L >= s:
-            g, note = "B", "pulling back toward the 50 MA"
+            g, note = "B", "pulling back toward the 50 SMA"
         elif min(f, s) <= L <= max(f, s):
-            g, note = "C", "stuck between the 50 and 200 MA"
+            g, note = "C", "stuck between the 50 and 200 SMA"
         elif L < s and L < f and L < a and L < b:
             g, note = "D", "below every average"
         else:
-            g, note = "D", "below the 50 and 200 MA, bouncing short term"
+            g, note = "D", "below the 50 and 200 SMA, bouncing short term"
         r = lambda x: round(float(x), 2)  # noqa: E731
-        out[t] = {"g": g, "note": note, "e9": r(a), "e21": r(b), "m50": r(f), "m200": r(s), "acc": int(acc[t])}
+        out[t] = {"g": g, "note": note, "e9": r(a), "e20": r(b), "m50": r(f), "m200": r(s), "acc": int(acc[t])}
         if nobs[t] < 200:
             out[t]["young"] = int(nobs[t])
             out[t]["note"] += f" (listed {int(nobs[t])} sessions ago: averages from that history)"
@@ -783,8 +789,12 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     adv = (chg > 0).sum(axis=1)
     dec = (chg < 0).sum(axis=1)
 
+    e20 = ema(close, 20, 20)
+    def avg(n):                                # the 20 is an EMA, the 40 (T2108), 50 and 200 are SMAs
+        return e20 if n == 20 else close.rolling(n, min_periods=n).mean()
+
     def pct_above(n):
-        ma = close.rolling(n, min_periods=n).mean()
+        ma = avg(n)
         has = ma.notna() & valid
         return 100 * ((close > ma) & has).sum(axis=1) / has.sum(axis=1).replace(0, np.nan)
 
@@ -824,19 +834,19 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     u_vol, d_vol = ((chg > 0) & heavy).sum(axis=1), ((chg < 0) & heavy).sum(axis=1)
     u4a, d4a = (chg >= 0.04).sum(axis=1), (chg <= -0.04).sum(axis=1)
 
-    # Daily breadth table: 4.5% movers, 20% moves in 5 sessions, counts above/below the 20- and 50-day
+    # Daily breadth table: 4.5% movers, 20% moves in 5 sessions, counts above/below the 20 EMA and 50 SMA
     u45, d45 = (chg >= 0.045).sum(axis=1), (chg <= -0.045).sum(axis=1)
     r5 = close / close.shift(5) - 1
     u20w, d20w = (r5 >= 0.20).sum(axis=1), (r5 <= -0.20).sum(axis=1)
     def above_below(n):
-        ma = close.rolling(n, min_periods=n).mean()
+        ma = avg(n)
         has = ma.notna() & valid
         return ((close > ma) & has).sum(axis=1), ((close <= ma) & has).sum(axis=1)
     a20, b20 = above_below(20)
     a50, b50 = above_below(50)
 
-    # Weinstein stage analysis on the 30-week (150-day) average and its 4-week slope
-    ma150 = close.rolling(150, min_periods=150).mean()
+    # Weinstein stage analysis on the 150 EMA (about 30 weeks) and its 4-week slope
+    ma150 = ema(close, 150, 150)
     rising = ma150 > ma150.shift(20)
     has150 = ma150.notna() & valid
     above = close > ma150
@@ -929,9 +939,9 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             rsp.add(t)
     dv20 = (close * vol).iloc[-20:].mean()
     dv10 = (close * vol).iloc[-10:].mean()
-    a20s = last > close.iloc[-20:].mean()
-    # Weinstein stage per stock (same rule as the history counts): 150-day average and its 20-day slope
-    m150 = close.rolling(150, min_periods=150).mean()
+    a20s = last > ema(close, 20).iloc[-1]
+    # Weinstein stage per stock (same rule as the history counts): 150 EMA and its 20-day slope
+    m150 = ma150
     m150_up = m150.iloc[-1] > m150.iloc[-21]
     stage = pd.Series(np.where(last > m150.iloc[-1], np.where(m150_up, 2, 1), np.where(m150_up, 3, 4)), index=close.columns).where(m150.iloc[-1].notna())
     import views
@@ -942,7 +952,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     tr = pd.concat([high - low, (high - prev_c).abs(), (low - prev_c).abs()]).groupby(level=0).max().reindex(close.index)
     atr14 = tr.iloc[-14:].mean()
     hi10, lo10, lo5 = high.iloc[-10:].max(), low.iloc[-10:].min(), low.iloc[-5:].min()
-    ma20 = close.iloc[-20:].mean()
+    ma20 = ema(close, 20).iloc[-1]
     vdu = vol.iloc[-5:].mean() / vol.iloc[-50:].mean()
     vtd = vol.iloc[-1] / vol.iloc[-50:].mean()
     r2 = lambda v: None if pd.isna(v) else round(float(v), 2)  # noqa: E731
@@ -955,7 +965,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     dret = close.pct_change().iloc[-63:]
     vadj = (last / close.iloc[-64] - 1) / (dret.std() * np.sqrt(63))   # return per unit of volatility
     vars_ = (vadj.rank(pct=True) * 98 + 1).round()
-    ma10 = close.iloc[-10:].mean()
+    e9 = ema(close, 9).iloc[-1]
     grades = setup_grades(close, low, vol, dv20)
 
     stocks = []
@@ -1004,7 +1014,9 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
         if (pd.notna(rs[t]) and rs[t] >= 60 and last[t] > ma50[t]) or t in setup or (pd.notna(dv20[t]) and dv20[t] >= 2e7 and (last[t] < ma50[t] or (pd.notna(rs[t]) and rs[t] <= 40))):
             stocks[-1]["pl"] = {"hi": r2(high.iloc[-1][t]), "lo": r2(low.iloc[-1][t]), "hi10": r2(hi10[t]), "lo10": r2(lo10[t]),
                                 "lo5": r2(lo5[t]), "atr": r2(atr14[t]), "m20": r2(ma20[t]), "m50": r2(ma50[t]),
-                                "vdu": r2(vdu[t]), "vtd": r2(vtd[t]), "m10": r2(ma10[t])}
+                                "vdu": r2(vdu[t]), "vtd": r2(vtd[t]), "m10": r2(e9[t]),
+                                # the averages by name; m10 and m20 above are the old keys for the 9 and 20 EMA
+                                "e9": r2(e9[t]), "e20": r2(ma20[t]), "e150": r2(m150.iloc[-1][t]), "m200": r2(ma200[t])}
 
     rot = views.group_scores(close, high, meta["industry"])
     try:

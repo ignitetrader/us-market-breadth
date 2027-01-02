@@ -4,8 +4,8 @@
 const B = () => window.BP;
 const SHOW = 10;
 const PX = {
-  long: {zone: ['In buy zone', 'good'], near: ['Near buy zone', 'neu'], ext: ['Extended', 'warn'], under: ['Below 20-day', 'neu']},
-  short: {zone: ['In short zone', 'good'], near: ['Near short zone', 'neu'], ext: ['Flushed', 'warn'], under: ['Above 20-day', 'neu']},
+  long: {zone: ['In buy zone', 'good'], near: ['Near buy zone', 'neu'], ext: ['Extended', 'warn'], under: ['Below 20 EMA', 'neu']},
+  short: {zone: ['In short zone', 'good'], near: ['Near short zone', 'neu'], ext: ['Flushed', 'warn'], under: ['Above 20 EMA', 'neu']},
 };
 
 // one stock as a list row: ticker, a note, RS, where price is, and what to do. Shared with the Money flow page.

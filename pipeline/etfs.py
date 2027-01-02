@@ -70,7 +70,7 @@ def etf_snapshot(closes: dict[str, pd.Series]) -> list[dict]:
             "c1": r(1), "r5": r(5), "r20": r(20), "r63": r(63), "r126": r(126), "r252": r(252),
             "ytd": round(100 * (last / float(ytd_base.iloc[-1]) - 1), 2) if len(ytd_base) else None,
             "d52": round(100 * (1 - last / float(c.tail(252).max())), 2),
-            "a20": bool(last > c.tail(20).mean()), "a50": bool(last > c.tail(50).mean()),
+            "a20": bool(last > c.ewm(span=20, adjust=False).mean().iloc[-1]), "a50": bool(last > c.tail(50).mean()),
             "a200": bool(last > c.tail(200).mean()) if len(c) >= 200 else None,
             "spark": [round(float(v), 2) for v in c.tail(126)],
             "_score": sum(w * (r(n) or 0) for w, n in ((0.4, 63), (0.2, 126), (0.2, 189), (0.2, 252))),
