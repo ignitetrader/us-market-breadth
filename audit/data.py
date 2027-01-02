@@ -17,7 +17,7 @@ def yahoo(s, rng="1y"):
     q = r["indicators"]["quote"][0]; adj = r["indicators"].get("adjclose", [{}])[0].get("adjclose") or q["close"]
     return [(str(dt.datetime.fromtimestamp(t, dt.timezone.utc if s.endswith("-USD") else NY).date()), c, a) for t, c, a in zip(r["timestamp"], q["close"], adj) if c is not None]
 
-d, w = load("us.json"), load("weekly.json"); S = d["stocks"]; by = {s["t"]: s for s in S}
+d = load("us.json"); S = d["stocks"]; by = {s["t"]: s for s in S}
 # 1. Fresh: the newest finished session, taken from the S&P 500 itself so holidays are right
 spx = yahoo("^GSPC"); done = [x for x in spx if x[0] < str(now.date()) or now.hour >= 18]; last = done[-1][0]
 if d["asOf"] < last: bad.append(f"Data is from {d['asOf']}, but the last finished session is {last}")
@@ -36,7 +36,7 @@ def walk(v, p=""):
     if isinstance(v, float) and not math.isfinite(v): bad.append(f"Not a number at {p}")
     elif isinstance(v, dict): [walk(x, f"{p}.{k}") for k, x in v.items()]
     elif isinstance(v, list): [walk(x, f"{p}[{i}]") for i, x in enumerate(v)]
-walk(d); walk(w)
+walk(d)
 if len(by) != len(S): bad.append(f"{len(S) - len(by)} tickers listed twice")
 for s in S:
     m = [k for k in ("n", "sec", "ind", "px", "c1", "dv") if s.get(k) in (None, "")]
@@ -73,14 +73,7 @@ def check(a):
 with cf.ThreadPoolExecutor(8) as ex:
     for r in ex.map(check, want):
         if r: (bad if r[0] == "bad" else note).append(r[1])
-# 6. Weekly list: right week, names still on the site
-mon = now.date() - dt.timedelta(days=now.weekday()) if now.weekday() < 5 else None
-if mon and w["week"] < str(mon): bad.append(f"Weekly list is for {w['week']}, should be {mon}")
-for side in ("long", "short"):
-    t = [x["t"] if isinstance(x, dict) else x[0] if isinstance(x, list) else x for x in w[side]]; gone = [x for x in t if x not in by]
-    if gone: note.append(f"Weekly {side} names no longer in the scan: {', '.join(gone)}")
-    if len(t) < 10: bad.append(f"Weekly {side} list has only {len(t)} names")
-# 7. Calendar and news
+# 6. Calendar and news
 X = d["extras"]; today = str(now.date())
 for k in ("earnings", "econ", "news"):
     if not X.get(k): bad.append(f"No {k}")

@@ -9,16 +9,8 @@ on:
     - cron: "7,37 13-20 * * 1-5"
     # Final end-of-day build after the close
     - cron: "45 21 * * 1-5"
-    # Sunday: scan the whole market and freeze the weekly long and short lists. The second run is a spare in case
-    # GitHub drops the first; it changes nothing when the list is already there.
-    - cron: "23 14 * * 0"
-    - cron: "23 19 * * 0"
   workflow_dispatch:
     inputs:
-      weekly:
-        description: "Rebuild this week's long and short lists now"
-        type: boolean
-        default: false
       intraday:
         description: "Intraday refresh (deploy only, don't commit the data file)"
         type: boolean
@@ -56,11 +48,6 @@ jobs:
           path: pipeline/.cache
           key: prices-${{ github.run_id }}
           restore-keys: prices-
-      # If both Sunday runs were missed, make the list from the last committed close before today's prices come in.
-      # Skipped on Sunday itself, where the list is made after the fresh scan below.
-      - name: Weekly list, catch-up
-        run: |
-          [ "$(TZ=America/New_York date +%u)" = 7 ] || python pipeline/weekly.py || echo "::warning::Weekly list catch-up failed"
       - name: Build data
         id: data
         env:
@@ -81,21 +68,8 @@ jobs:
             python -c "import json,datetime as d,re;L=open('/tmp/build.log',errors='ignore').read().splitlines();e=[x for x in L if re.search(r'(Error|Exception)\b',x)];json.dump({'ok':False,'at':d.datetime.now(d.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),'msg':(e[-1] if e else (L[-1] if L else 'unknown error'))[:240]},open('site/data/status.json','w'))"
             test -f site/data/us.json || python pipeline/build_data.py --demo --out site/data/us.json
           fi
-      - name: Weekly list
-        run: |
-          python pipeline/weekly.py ${{ inputs.weekly && '--force' || '' }} || echo "::warning::Weekly list failed, keeping the previous one"
-      - name: Commit weekly list (only when it changed)
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/data/weekly.json
-          if ! git diff --cached --quiet; then
-            git commit -m "data: weekly long and short lists $(date -u +%Y-%m-%d)"
-            git pull --rebase --autostash -q origin main || git rebase --abort || true
-            git push || true
-          fi
       - name: Commit data (end-of-day and manual runs only, to keep the repo small)
-        if: (github.event_name == 'workflow_dispatch' && !inputs.intraday) || github.event.schedule == '45 21 * * 1-5' || endsWith(github.event.schedule, '* * 0')
+        if: (github.event_name == 'workflow_dispatch' && !inputs.intraday) || github.event.schedule == '45 21 * * 1-5'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

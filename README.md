@@ -146,7 +146,7 @@ Yahoo's terms restrict data to personal use. If you publish the site publicly or
 ```
 pipeline/build_data.py      data job (live + --demo)
 pipeline/views.py           group scores, money flow by company size, chart setups
-pipeline/weekly.py          Sunday list: freezes the week's long and short names into site/data/weekly.json
+pipeline/weekly.py          not in use: made the old weekly list (the page and the Sunday run were removed in January 2027)
 pipeline/etfs.py            industry-group ETF list, performance and holdings
 pipeline/members.py         S&P 500 / Nasdaq 100 / Russell 2000 members (SPY holdings, Wikipedia, iShares IWM) and their breadth counts
 pipeline/extras.py          earnings, economic calendar, news, put/call, distribution days
@@ -159,7 +159,7 @@ site/decide.js              decision box, section takeaways, "data as of" stamps
 site/ideas.js               "Today's trade ideas": rule-based swing setups with entry, stop, targets and size
 site/edu.js                 Education library (saves to the repo through the GitHub API with your token)
 site/journal.js             trade journal (browser storage, R multiples, expectancy, CSV import/export)
-site/data/weekly.json       this week's frozen long and short lists
+site/data/weekly.json       not in use: the last weekly list
 site/data/us.json           generated data (demo data until the job runs)
 .github/workflows/update-data.yml
 ```
@@ -168,7 +168,7 @@ site/data/us.json           generated data (demo data until the job runs)
 
 Two read-only checks, run every weekday morning. They print what is wrong and change nothing.
 
-* `python audit/data.py`: data is from the last finished session, no broken numbers, breadth counts match the stock rows, index members, weekly list and calendar are in place, and about 160 prices match a separate Yahoo request.
+* `python audit/data.py`: data is from the last finished session, no broken numbers, breadth counts match the stock rows, index members and calendar are in place, and about 160 prices match a separate Yahoo request.
 * `node audit/pages.js <site url> <output folder>`: opens every page on a desktop and a phone screen, presses every view switch, and reports script errors, broken values, empty tables, dead links and text that doesn't fit. Saves a screenshot of each page.
 
 ## Ideas for the next version
