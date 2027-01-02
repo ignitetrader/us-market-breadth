@@ -36,7 +36,7 @@ window.BPPlan = plan;
 // (A falling 200 SMA is not asked for: it turns down months late, and in a five-year test it did not pick better shorts.)
 const downtrend = s => !s.a50 && !s.a200 && s.pl?.f50 !== 0 && (s.pl?.e150 == null || s.px < s.pl.e150);
 window.BPDown = downtrend;
-const SHORT_RS = 50;               // highest RS a short may have
+const SHORT_RS = 30;               // highest RS a short may have
 window.BPShortRS = SHORT_RS;
 /* Pullback short, the mirror of a pullback buy: a downtrend that rallied at least 2 ATR off its low into a falling 50 SMA or 20 EMA
    in the last 3 sessions and closed back under it. The stop sits just above that average, so the risk is small. */
@@ -76,7 +76,7 @@ window.BPShortPlan = shortPlan;
 
 /* One verdict per stock, long OR short, judged the same way on both sides.
    Long:  strong (above a rising 200-day, RS 70+), above the 50-day, a long setup, group in the top half.
-   Short: RS 50 or lower in a downtrend (below the 50 SMA, 150 EMA and 200 SMA, 50 SMA falling), a short setup, group in the bottom half.
+   Short: RS 30 or lower in a downtrend (below the 50 SMA, 150 EMA and 200 SMA, 50 SMA falling), a short setup, group in the bottom half.
    Size follows the market bias (see signals): full size with the bias, small against it.
    Returns {lv, v, why, plan}. lv: good (long setup), short (short setup), sw (short watch), neu (wait), bad (avoid). */
 // 1-month return as a 1-99 percentile against all stocks (cached per data load)

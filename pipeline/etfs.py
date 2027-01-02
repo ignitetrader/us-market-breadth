@@ -28,14 +28,21 @@ ETF_GROUPS = [
     ("Commodities, bonds & crypto", [("GLD", "Gold"), ("SLV", "Silver"), ("USO", "Crude oil"),
                                      ("CPER", "Copper"), ("UNG", "Natural gas"),
                                      ("DBA", "Agriculture"), ("UUP", "US dollar"), ("TLT", "20+ year Treasuries"),
-                                     ("IBIT", "Bitcoin")]),
+                                     ("IBIT", "Bitcoin"), ("ETHA", "Ether")]),
 ]
 ALL = [(s, n, g) for g, items in ETF_GROUPS for s, n in items]
 
 
+BARS: dict[str, pd.DataFrame] = {}      # daily high, low and close per fund, filled by the loader, for the trade levels
+
+
 def load_etfs_yahoo() -> dict[str, pd.Series]:
     import yfinance as yf
-    df = yf.download([s for s, _, _ in ALL], period="2y", interval="1d", auto_adjust=True, progress=False)["Close"]
+    raw = yf.download([s for s, _, _ in ALL], period="2y", interval="1d", auto_adjust=True, progress=False)
+    df = raw["Close"]
+    for s, _, _ in ALL:
+        if s in df:
+            BARS[s] = pd.DataFrame({"h": raw["High"][s], "l": raw["Low"][s], "c": df[s]}).dropna()
     return {s: df[s].dropna() for s, _, _ in ALL if s in df and df[s].notna().sum() > 5}
 
 
@@ -50,6 +57,21 @@ def make_demo_etfs(px: dict[str, pd.DataFrame], seed: int = 21) -> dict[str, pd.
         basket = ret.mean(axis=1) if s in ("SPY", "RSP") else ret[cols].mean(axis=1) + tilt
         out[s] = 100 * (1 + basket).cumprod()
     return out
+
+
+def levels(b: pd.DataFrame | None) -> dict:
+    """Averages, ATR and recent highs and lows, under the same names as a stock's `pl`, for the workflow's ETF tile."""
+    if b is None or len(b) < 200:
+        return {}
+    h, l, c = b["h"], b["l"], b["c"]
+    ema = lambda n: c.ewm(span=n, adjust=False).mean()  # noqa: E731
+    pc = c.shift(1)
+    atr = pd.concat([h - l, (h - pc).abs(), (l - pc).abs()], axis=1).max(axis=1).tail(14).mean()
+    e9, e20, s50 = ema(9), ema(20), c.rolling(50).mean()
+    v = {"hi": h.iloc[-1], "lo": l.iloc[-1], "hi3": h.tail(3).max(), "lo3": l.tail(3).min(), "hi15": h.tail(15).max(), "lo15": l.tail(15).min(),
+         "atr": atr, "m10": e9.iloc[-1], "m20": e20.iloc[-1], "e20": e20.iloc[-1], "m50": s50.iloc[-1], "e150": ema(150).iloc[-1], "m200": c.tail(200).mean()}
+    return {"adr": round(float((h / l - 1).tail(20).mean() * 100), 2),
+            "pl": {**{k: round(float(x), 2) for k, x in v.items()}, "f20": int(e20.iloc[-1] < e20.iloc[-6]), "f50": int(s50.iloc[-1] < s50.iloc[-11])}}
 
 
 def etf_snapshot(closes: dict[str, pd.Series]) -> list[dict]:
@@ -73,6 +95,7 @@ def etf_snapshot(closes: dict[str, pd.Series]) -> list[dict]:
             "a20": bool(last > c.ewm(span=20, adjust=False).mean().iloc[-1]), "a50": bool(last > c.tail(50).mean()),
             "a200": bool(last > c.tail(200).mean()) if len(c) >= 200 else None,
             "spark": [round(float(v), 2) for v in c.tail(126)],
+            **levels(BARS.get(sym)),
             "_score": sum(w * (r(n) or 0) for w, n in ((0.4, 63), (0.2, 126), (0.2, 189), (0.2, 252))),
         })
     if rows:

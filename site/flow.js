@@ -73,7 +73,7 @@ window.BPFlow = () => {
   const bL = grounds(false), bS = grounds(true);
   const flat = bx => bx.flatMap(b => b.subs.map(u => ({label: u.full, kind: u.kind, stocks: u.stocks})));
   const gL = flat(bL), gS = flat(bS);
-  // the RS rule for steps 7 to 9: longs need RS 80+, shorts 50 or lower in a downtrend (BPDown in ideas.js). Up to 10 points short of that is "on deck": listed greyed out, never a setup
+  // the RS rule for steps 7 to 9: longs need RS 80+, shorts 30 or lower in a downtrend (BPDown in ideas.js). Up to 10 points short of that is "on deck": listed greyed out, never a setup
   const RS_L = 80, RS_S = window.BPShortRS, DECK = 10, rsTxt = sh => sh ? `RS ${RS_S} or lower` : `RS ${RS_L}+`, deckTxt = sh => sh ? `RS ${RS_S + 1} to ${RS_S + DECK}` : `RS ${RS_L - DECK} to ${RS_L - 1}`;
   const rsOk = (s, sh) => s.rs != null && (sh ? s.rs <= RS_S && window.BPDown(s) : s.rs >= RS_L), onDeck = (s, sh) => s.rs != null && !rsOk(s, sh) && (sh ? s.rs > RS_S && s.rs <= RS_S + DECK && window.BPDown(s) : s.rs >= RS_L - DECK);
   const ord = {good: 0, short: 0, sw: 1, neu: 2, bad: 3};
@@ -167,12 +167,33 @@ window.BPFlow = () => {
     return `${against ? `<p class="fl-warn">Against today's bias: ${sh ? sm : lm}.</p>` : ''}
       ${head(7, 'Where to hunt', `${sh ? 'Weakest' : 'Strongest'} groups first. <span class="fl-key"><i class="${sh ? 'k-sh' : 'k-up'}"></i>${sh ? 'short' : 'buy'} setup today<i class="k-dk"></i>on deck</span>`, `<span class="fl-btn"><button class="btn sm" type="button" data-tv="${sh ? 'S' : 'L'}" title="Download these names as a TradingView watchlist">TradingView ⬇</button><button class="btn sm" type="button" data-cp="${sh ? 'S' : 'L'}" title="Copy the tickers, comma-separated">Copy</button></span>`)}
       <p class="note hu-o">${wk ? `Only names on this week's ${sh ? 'short' : 'long'} list. ` : ''}Each stock shows once, in the first box that holds it: Liquid mega caps, then AI, then Technology, then Other. Other holds any other stock priced at $${PX_MIN} or more that trades $20M+ a day and has an average daily range (ADR) of ${ADR_MIN}% or more, by sector. Names need ${rsTxt(sh)}${sh ? ' and a downtrend: below the 50 SMA, 150 EMA and 200 SMA, with the 50 SMA falling' : ''}. Greyed-out names are on deck (${deckTxt(sh)}): close, but left out of steps 8 and 9.</p>
-      <div class="hu-g">${hunt}</div>
+      <div class="hu-g">${hunt}${etfTile(sh)}</div>
       ${head(8, 'Is the price right?', `${sh ? 'Weak' : 'Strong'} names from step 7: ${rsTxt(sh)}, ${sh ? 'in a downtrend' : 'above the 50-day'}.`, '<a class="fl-btn" href="#pullbacks">Pullback watchlist →</a>')}
       <div class="pc-g">${pc('zone', `In the ${name}`, sh ? 'Short when it turns down' : 'Buy when it turns up', 'ok')}${pc('near', 'Close', 'Set the alert and wait', 'mid')}${pc('ext', sh ? 'Flushed' : 'Extended', sh ? 'Too late to short here' : "Don't chase these", 'no')}${P.under.length ? pc('under', sh ? 'Above its 20 EMA' : 'Below its 20 EMA', sh ? "Short only once it's back below" : "Buy only once it's back above", 'mid') : ''}</div>
       ${head(9, sh ? 'Short setups to act on' : 'Buy setups to act on', `${sh ? sm : lm}. Shares come from your sizer.`, X.total + nextTk.length ? '<button class="btn sm fl-btn wf-tv" type="button" title="Download every setup and the Next up names as a TradingView watchlist">All setups ⬇</button>' : '')}
       ${X.go.length ? `<p class="ld-key"><span><i class="r"></i>risk to the stop</span><span><i class="ok"></i>order is still good</span><span><i class="t"></i>${sh ? 'too low, skip' : 'too high, skip'} (ends at 2R)</span><span><u></u>price now</span></p><div class="su-g">${X.go.map((z, i) => setupCard(z, sh, i)).join('')}</div>${X.go.length > 6 ? `<button class="btn wf-all" type="button" aria-expanded="false">Show all ${X.go.length}</button>` : ''}`
         : `<p class="note">No liquid ${sh ? 'short' : 'buy'} setup today${X.near.length ? '. Closest:' : '. No setup means no trade.'}</p>${X.near.length ? `<ul class="wf-mega">${X.near.map(z => `<li><a href="${tv(z.s.t)}" target="_blank" rel="noopener"><b>${esc(z.s.t)}</b></a> <span class="vt ${z.v.lv}">${esc(z.v.v)}</span> <small>RS ${z.s.rs} · ${esc(z.v.why)}</small></li>`).join('')}</ul>` : ''}`}${X.deck.length ? `<details class="fl-next"><summary>On deck: ${X.deck.length} more ${sh ? 'short' : 'buy'} setup${X.deck.length > 1 ? 's' : ''} at ${deckTxt(sh)}</summary><p class="note">The pattern is there but the RS is not. Wait for ${rsTxt(sh)}.</p><div class="chips">${X.deck.map(z => chip(z.s, sh)).join('')}</div></details>` : ''}${sh ? nextList : ''}`; };
+
+  // ---- the ETF tile of step 7: funds picked by trend, not by the stocks' RS rule (an index fund rarely has an extreme RS).
+  // long = above the 50 SMA, 150 EMA and 200 SMA with the 50 SMA rising; short = the mirror. A setup is a pullback to the 50 SMA or 20 EMA that turned back.
+  const CLS = [['Index', g => g === 'Broad market'], ['Sectors', g => g === 'Sectors'], ['Commodities', (g, y) => /^Commod/.test(g) && !/^(IBIT|ETHA|TLT|UUP)$/.test(y)], ['Crypto', (g, y) => /^(IBIT|ETHA)$/.test(y)], ['Bonds & dollar', (g, y) => /^(TLT|UUP)$/.test(y)], ['Industries & themes', () => true]];
+  const etfPlan = (e, sh) => { const p = e.pl, k = sh ? 1 : -1;   // k flips the long rule into the short one
+    if (sh ? p.hi3 - p.lo15 < 2 * p.atr : p.hi15 - p.lo3 < 2 * p.atr) return null;
+    for (const [nm, m, f] of [['50 SMA', p.m50, p.f50], ['20 EMA', p.e20, p.f20]]) {
+      const far = k * (m - e.last), tip = k * ((sh ? p.hi3 : p.lo3) - m);
+      if (f !== (sh ? 1 : 0) || tip < -0.25 * p.atr || far <= 0 || far > 1.5 * p.atr) continue;
+      const entry = (sh ? p.lo : p.hi) * (1 - k * 0.001), stop = sh ? Math.max(m + 0.25 * p.atr, p.hi * 1.001) : Math.min(m - 0.25 * p.atr, p.lo * 0.999), risk = 100 * k * (stop - entry) / entry;
+      if (risk > 0 && risk <= 8) return {nm, entry, stop, risk};
+    } return null; };
+  const etfs = sh => (D.etfs ?? []).filter(e => e.pl && (sh ? e.last < Math.min(e.pl.m50, e.pl.e150, e.pl.m200) && e.pl.f50 === 1 : e.last > Math.max(e.pl.m50, e.pl.e150, e.pl.m200) && e.pl.f50 === 0))
+    .map(e => { const x = {px: e.last, adr: e.adr, pl: e.pl}; return {e, cls: CLS.find(([, f]) => f(e.grp, e.sym))[0], p: etfPlan(e, sh), c: sh ? window.BPFlush(x) : window.BPChase(x)}; })
+    .sort((a, b) => !a.p - !b.p || (sh ? a.e.rs - b.e.rs : b.e.rs - a.e.rs));
+  const ES = {L: {zone: 'In buy zone', near: 'Close', ext: 'Extended', under: 'Below 20 EMA'}, S: {zone: 'In short zone', near: 'Close', ext: 'Flushed', under: 'Above 20 EMA'}};
+  const etfTile = sh => { const a = eS[sh ? 'S' : 'L']; if (!(D.etfs ?? []).some(e => e.pl)) return '';
+    const li = ({e, p, c}) => `<li${p ? ` class="${sh ? 'sh' : 'up'}"` : ''}><a href="${tv(e.sym)}" target="_blank" rel="noopener" title="${esc(e.name)} · now ${$f(e.last)} · RS ${e.rs} among the funds">${esc(e.sym)}</a><span>${esc(e.name)}</span><small>${p ? `${sh ? 'Short below' : 'Buy above'} ${$f(p.entry)}, stop ${$f(p.stop)}` : `${ES[sh ? 'S' : 'L'][c?.state] ?? ''}${c && c.state !== 'zone' ? `, alert ${$f(c.alert)}` : ''}`}</small></li>`;
+    return `<div class="hu wide"><div class="hu-h"><b>ETFs to ${sh ? 'short' : 'buy'}</b><a href="#etfs">Open →</a></div><p class="note">Funds in ${sh ? 'a downtrend: below the 50 SMA, 150 EMA and 200 SMA, with the 50 SMA falling' : 'an uptrend: above the 50 SMA, 150 EMA and 200 SMA, with the 50 SMA rising'}. Highlighted = ${sh ? 'bounced into' : 'pulled back to'} its 50 SMA or 20 EMA and turned ${sh ? 'down' : 'up'}.</p>
+      <div class="et-g">${CLS.map(([n]) => { const r = a.filter(z => z.cls === n); return `<div><b>${esc(n)}</b>${r.length ? `<ul>${r.slice(0, 6).map(li).join('')}</ul>${r.length > 6 ? `<details class="hu-m"><summary>${r.length - 6} more</summary><ul>${r.slice(6).map(li).join('')}</ul></details>` : ''}` : `<p class="note">None in ${sh ? 'a downtrend' : 'an uptrend'}.</p>`}</div>`; }).join('')}</div></div>`; };
+  const eS = {L: etfs(false), S: etfs(true)};
 
   const bigSide = side === 'long' ? 'Work the long side' : side === 'short' ? 'Work the short side' : 'Both sides, half size';
   const go = [evSoon.length ? 'Open nothing new until the event has passed.' : `Longs ${lm}, shorts ${sm}${agree ? '' : ', then halve it: health disagrees'}.`,
@@ -199,7 +220,7 @@ window.BPFlow = () => {
   box.querySelectorAll('.wf-all').forEach(b => b.onclick = () => { const open = b.getAttribute('aria-expanded') !== 'true', p = b.closest('[data-pane]');
     p.querySelectorAll('.wf-more').forEach(r => { r.hidden = !open; }); b.setAttribute('aria-expanded', open); b.textContent = open ? 'Show the first 6' : `Show all ${p.querySelectorAll('.su').length}`; });
   box.querySelectorAll('[data-xm]').forEach(b => b.onclick = () => { const x = b.previousElementSibling, open = x.hidden; x.hidden = !open; b.setAttribute('aria-expanded', open); b.textContent = open ? 'Show fewer' : `+${x.children.length} more`; });
-  box.querySelectorAll('[data-tv]').forEach(b => b.onclick = e => { const sh = b.dataset.tv === 'S', txt = pathTV(sh ? bS : bL, sh);
+  box.querySelectorAll('[data-tv]').forEach(b => b.onclick = e => { const sh = b.dataset.tv === 'S', fund = eS[sh ? 'S' : 'L'].map(z => z.e.sym), txt = [pathTV(sh ? bS : bL, sh), fund.length ? '###ETFs,' + fund.join(',') : ''].filter(Boolean).join(',');
     if (!txt) return B().toast('No names on this path today.'); B().saveFile(txt, sh ? 'Short path' : 'Long path', 'txt', e.currentTarget); });
   box.querySelectorAll('[data-cp]').forEach(b => b.onclick = async () => { const sh = b.dataset.cp === 'S';
     const t = [...new Set((sh ? bS : bL).flatMap(x => rowsOf(x, sh).flatMap(r => r.p.filter(s => rsOk(s, sh)).map(s => s.t))))].join(',');
