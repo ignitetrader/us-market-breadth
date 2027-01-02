@@ -95,7 +95,7 @@ window.BPVerdict = s => {
   if (rs >= 70 && ch?.state === 'ext') return {lv: 'neu', v: 'Wait', ext: true, why: `extended, ${ch.x10 > 2 ? `${fmt(ch.x10, 1)} ADR above its 9 EMA` : `${fmt(ch.x20, 1)} ADR above its 20 EMA`}: don't chase, set an alert at ${$f(ch.alert)}`};
   if (rs >= 70 && ch && pl && pl.entry > ch.max) return {lv: 'neu', v: 'Wait', ext: true, why: `its breakout price ${$f(pl.entry)} is already extended: don't chase it, set an alert at ${$f(ch.alert)}`};
   if (rs >= 70 && pl && gr <= n / 2) return {lv: 'good', v: 'Buy setup' + sizeTxt(G.lm), plan: pl,
-    why: `${pl.type.toLowerCase()} above ${$f(pl.entry)}, stop ${$f(pl.stop)} (${fmt(pl.risk, 1)}%)`};
+    why: `${pl.type.toLowerCase().replace("ema", "EMA")} above ${$f(pl.entry)}, stop ${$f(pl.stop)} (${fmt(pl.risk, 1)}%)`};
   if (rs >= 70) return {lv: 'neu', v: 'Wait', why: pl ? 'setup, but its group is weak' : 'strong, no setup yet'};
   return {lv: 'neu', v: 'Wait', why: `middling RS ${rs}: no edge either side`};
 };
