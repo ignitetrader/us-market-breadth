@@ -53,12 +53,12 @@ window.BPFlow = () => {
   const isMega = s => (s.cap ?? 0) >= cap && (s.dv ?? 0) >= dvm, liquid = s => (s.dv ?? 0) >= 20;
   const megaBy = {}; for (const s of S) if (isMega(s) && s.ind) (megaBy[s.ind] ??= []).push(s);
   const TD = window.BPThemeDefs ?? {};
-  const ADR_MIN = 5, otherBy = {};   // Other: $20M+ a day and an average daily range of 5% or more, whatever the sector; names the boxes before it hold drop out below
-  for (const s of S) if (liquid(s) && (s.adr ?? 0) >= ADR_MIN && !window.BPDupClass?.has(s.t)) (otherBy[s.sec || 'No sector'] ??= []).push(s);
+  const ADR_MIN = 5, PX_MIN = 5, otherBy = {};   // Other: $5+ a share, $20M+ a day and an average daily range of 5% or more, whatever the sector; names the boxes before it hold drop out below
+  for (const s of S) if (liquid(s) && (s.px ?? 0) >= PX_MIN && (s.adr ?? 0) >= ADR_MIN && !window.BPDupClass?.has(s.t)) (otherBy[s.sec || 'No sector'] ??= []).push(s);
   const BOX = [{k: 'mega', title: 'Liquid mega caps', href: '#ideas', subs: Object.entries(megaBy).map(([label, st]) => ({label, stocks: st}))}]
     .concat(['ai', 'tech'].filter(k => TD[k]).map(k => ({k, title: TD[k].name, href: '#' + k,
       subs: TD[k].layers.map(L => ({label: L.k, stocks: L.t.split(' ').map(t => byT.get(t)).filter(s => s && liquid(s))}))})))
-    .concat({k: 'other', title: 'Other', note: `$20M+ a day, ADR ${ADR_MIN}%+`, subs: Object.entries(otherBy).map(([label, st]) => ({label, stocks: st}))});
+    .concat({k: 'other', title: 'Other', note: `$${PX_MIN}+, $20M+ a day, ADR ${ADR_MIN}%+`, subs: Object.entries(otherBy).map(([label, st]) => ({label, stocks: st}))});
   const medRS = a => { const b = a.map(s => s.rs).filter(x => x != null).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 50; };
   for (const b of BOX) if (b.k !== 'other') for (const u of b.subs) u.rs = medRS(u.stocks);   // the whole sub-group's RS, before the overlap is taken out
   // a stock in several boxes counts once, in the first that holds it: liquid mega caps, then AI, then Technology, then Other
@@ -162,7 +162,7 @@ window.BPFlow = () => {
     const against = side === (sh ? 'long' : 'short');
     return `${against ? `<p class="fl-warn">Against today's bias: ${sh ? sm : lm}.</p>` : ''}
       ${head(7, 'Where to hunt', `${sh ? 'Weakest' : 'Strongest'} groups first. <span class="fl-key"><i class="${sh ? 'k-sh' : 'k-up'}"></i>${sh ? 'short' : 'buy'} setup today</span>`, `<span class="fl-btn"><button class="btn sm" type="button" data-tv="${sh ? 'S' : 'L'}" title="Download these names as a TradingView watchlist">TradingView ⬇</button><button class="btn sm" type="button" data-cp="${sh ? 'S' : 'L'}" title="Copy the tickers, comma-separated">Copy</button></span>`)}
-      <p class="note hu-o">${wk ? `Only names on this week's ${sh ? 'short' : 'long'} list. ` : ''}Each stock shows once, in the first box that holds it: Liquid mega caps, then AI, then Technology, then Other. Other holds any other stock that trades $20M+ a day and has an average daily range (ADR) of ${ADR_MIN}% or more, by sector. Steps 8 and 9 use only these names.</p>
+      <p class="note hu-o">${wk ? `Only names on this week's ${sh ? 'short' : 'long'} list. ` : ''}Each stock shows once, in the first box that holds it: Liquid mega caps, then AI, then Technology, then Other. Other holds any other stock priced at $${PX_MIN} or more that trades $20M+ a day and has an average daily range (ADR) of ${ADR_MIN}% or more, by sector. Steps 8 and 9 use only these names.</p>
       <div class="hu-g">${hunt}</div>
       ${head(8, 'Is the price right?', sh ? 'Weak names from step 7: RS 40 or lower, below the 50-day.' : 'Strong names from step 7: RS 70+, above the 50-day.', '<a class="fl-btn" href="#pullbacks">Pullback watchlist →</a>')}
       <div class="pc-g">${pc('zone', `In the ${name}`, sh ? 'Short when it turns down' : 'Buy when it turns up', 'ok')}${pc('near', 'Close', 'Set the alert and wait', 'mid')}${pc('ext', sh ? 'Flushed' : 'Extended', sh ? 'Too late to short here' : "Don't chase these", 'no')}${P.under.length ? pc('under', sh ? 'Above its 20-day' : 'Below its 20-day', sh ? "Short only once it's back below" : "Buy only once it's back above", 'mid') : ''}</div>
