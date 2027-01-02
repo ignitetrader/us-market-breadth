@@ -1,10 +1,12 @@
 // Opens every page of the site on a desktop and a phone screen and reports anything broken.
-// Usage: node audit/pages.js <base url> <output dir>     (needs playwright and Chrome)
+// Usage: node audit/pages.js <base url> <output dir>     (needs playwright and Chrome). Add ?m=in to the url for the India pages:
+// those are also checked for wording that only fits the US (S&P 500, SPY, dollar prices, ...).
 const path = require('path'), fs = require('fs'), cp = require('child_process');
 let pw; try { pw = require('playwright'); } catch { pw = require(path.join(cp.execSync('npm root -g').toString().trim(), 'playwright')); }
 const base = process.argv[2] || 'https://ignitetrader.github.io/us-market-breadth/', out = process.argv[3] || '/tmp/site-audit';
 const SIZES = {desktop: {width: 1440, height: 900}, phone: {width: 390, height: 844}};
-const BAD = /\b(NaN|undefined|Infinity|Invalid Date)\b|\[object |(?<![\w])null(?![\w])/;
+const BAD = /\b(NaN|undefined|Infinity|Invalid Date)\b|\[object |\$\{|(?<![\w])null(?![\w])/;
+const US_ONLY = /[?&]m=in\b/.test(base) ? /S&P|Nasdaq(?! 100 \(US)|NYSE|NASDAQ|\bSPY\b|\bQQQ\b|\bRSP\b|Russell|NYMO|NAMO|US stocks|NVDA|AAPL|\$\d/ : null;
 (async () => {
   fs.mkdirSync(out, {recursive: true});
   const proxy = process.env.HTTPS_PROXY && !/localhost|127\.0\.0\.1/.test(base) ? {server: process.env.HTTPS_PROXY} : undefined;
@@ -22,22 +24,24 @@ const BAD = /\b(NaN|undefined|Infinity|Invalid Date)\b|\[object |(?<![\w])null(?
     for (const id of nav.filter(x => x !== 'all')) {
       at = id;
       await page.evaluate(h => { location.hash = h; }, id); await page.waitForTimeout(350);
-      const r = await page.evaluate(({bad}) => {
-        const re = new RegExp(bad), vis = e => e.checkVisibility(), W = document.documentElement.clientWidth;
+      const r = await page.evaluate(({bad, us}) => {
+        const re = new RegExp(bad), ru = us && new RegExp(us), foreign = [], vis = e => e.checkVisibility(), W = document.documentElement.clientWidth;
         const secs = [...document.querySelectorAll('section.band')].filter(vis);
         const text = [], wide = [], empty = [];
         for (const s of secs) {
           const w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT); let n;
-          while ((n = w.nextNode())) if (re.test(n.data) && vis(n.parentElement) && !/^(SCRIPT|STYLE)$/.test(n.parentElement.tagName)) text.push(n.parentElement.outerHTML.slice(0, 160));
+          while ((n = w.nextNode())) { if (ru && ru.test(n.data) && vis(n.parentElement) && !n.parentElement.closest('#education, #news, script, style')) foreign.push(n.data.trim().slice(0, 110));
+            if (re.test(n.data) && vis(n.parentElement) && !/^(SCRIPT|STYLE)$/.test(n.parentElement.tagName)) text.push(n.parentElement.outerHTML.slice(0, 160)); }
           for (const e of s.querySelectorAll('[d],[points],[x],[y],[width],[height]')) for (const a of ['d', 'points', 'x', 'y', 'width', 'height']) if (/NaN|undefined/.test(e.getAttribute(a) || '')) text.push(`<${e.tagName} ${a}=NaN> in #${s.id}`);
           for (const t of s.querySelectorAll('tbody')) if (vis(t) && !t.rows.length) empty.push(t.id || t.closest('[id]')?.id);
         }
         if (document.documentElement.scrollWidth > W + 1)
           for (const e of document.querySelectorAll('body *')) { const b = e.getBoundingClientRect(); if (b.right > W + 1 && vis(e)) { let p = e.parentElement, clip = false; for (; p; p = p.parentElement) if (/auto|scroll|hidden/.test(getComputedStyle(p).overflowX)) { clip = true; break; } if (!clip) wide.push(`${e.tagName}.${e.className}`.slice(0, 80)); } }
-        return {secs: secs.map(s => s.id), chars: secs.reduce((a, s) => a + s.innerText.length, 0), text: [...new Set(text)].slice(0, 5), wide: [...new Set(wide)].slice(0, 5), over: document.documentElement.scrollWidth - W, empty,
+        return {secs: secs.map(s => s.id), chars: secs.reduce((a, s) => a + s.innerText.length, 0), text: [...new Set(text)].slice(0, 5), foreign: [...new Set(foreign)].slice(0, 12), wide: [...new Set(wide)].slice(0, 5), over: document.documentElement.scrollWidth - W, empty,
           anchors: [...document.querySelectorAll('a[href^="#"]')].map(a => a.getAttribute('href').slice(1)),
           ext: secs.flatMap(s => [...s.querySelectorAll('a[href^="http"]')].map(a => a.href))};
-      }, {bad: BAD.source});
+      }, {bad: BAD.source, us: US_ONLY?.source});
+      r.foreign.forEach(t => add(`${size} ${id}`, 'US wording on the India site: ' + t));
       const spill = await page.evaluate(() => [...document.querySelectorAll('section.band *')].filter(e => !e.children.length && e.textContent.trim() && e.clientWidth && e.scrollWidth > e.clientWidth + 4 && e.checkVisibility() && getComputedStyle(e).overflowX === 'visible' && getComputedStyle(e).display !== 'inline' && !e.closest('svg')).slice(0, 5).map(e => `"${e.textContent.trim().slice(0, 40)}" (${e.tagName}.${e.className}) ${e.scrollWidth}px in ${e.clientWidth}px`));
       spill.forEach(t => add(`${size} ${id}`, 'text spills out of its box: ' + t));
       if (!r.secs.length || r.chars < 150) add(`${size} ${id}`, `page looks empty (${r.chars} characters, sections: ${r.secs})`);

@@ -9,7 +9,7 @@ window.BPFlow = () => {
   const box = $('#wf'); if (!box) return;
   const {D, S, H, esc, fmt, sgn, sig, upcoming, dWk, tv, store} = B(), G = sig(); if (!G) return;
   const L = H.at(-1), side = G.side, M = window.BPMoneySum ?? {};
-  const $f = v => '$' + fmt(v, 2);
+  const $f = v => MKT.cur + fmt(v, 2);
   const byT = new Map(S.map(s => [s.t, s])), byI = {};
   for (const s of S) if (s.ind) (byI[s.ind] ??= []).push(s);
   const V = new Map(S.map(s => [s.t, window.BPVerdict(s)]));
@@ -21,7 +21,7 @@ window.BPFlow = () => {
   // ---- 2. health: breadth, stages, highs/lows and the index trend must agree with the bias
   const tot = (L.s1 ?? 0) + (L.s2 ?? 0) + (L.s3 ?? 0) + (L.s4 ?? 0), s2 = tot ? 100 * L.s2 / tot : null, s4 = tot ? 100 * L.s4 / tot : null;
   const IX = s => (D.indices ?? []).find(i => i.sym === s);
-  const ixUp = ['SPY', 'QQQ'].map(IX).filter(Boolean), up = ixUp.filter(i => i.a50 && i.a200).length, dn = ixUp.filter(i => !i.a50 && !i.a200).length;
+  const ixUp = [MKT.spy, MKT.qqq].map(IX).filter(Boolean), up = ixUp.filter(i => i.a50 && i.a200).length, dn = ixUp.filter(i => !i.a50 && !i.a200).length;
   const pts = [s2 != null && s4 != null ? (s2 > s4 ? 1 : s4 > s2 ? -1 : 0) : 0, L.nh52 > L.nl52 ? 1 : L.nl52 > L.nh52 ? -1 : 0, (L.p50 ?? 50) >= 55 ? 1 : (L.p50 ?? 50) <= 40 ? -1 : 0, up === ixUp.length && up ? 1 : dn === ixUp.length && dn ? -1 : 0];
   const hs = pts.reduce((a, b) => a + b, 0), healthLv = hs >= 2 ? 'good' : hs <= -2 ? 'bad' : 'neu';
   const agree = side === 'both' || (side === 'long' && healthLv !== 'bad') || (side === 'short' && healthLv !== 'good');
@@ -48,16 +48,16 @@ window.BPFlow = () => {
   const callTag = k => TH[k] ? `<span class="wf-sec ${TH[k].lv === 'good' ? 'up' : TH[k].lv === 'bad' ? 'dn' : 'imp'}">${esc(TH[k].name)}: ${esc(TH[k].call)}</span>` : '';
 
   // ---- 7. where to hunt: liquid names from the Themes section (liquid mega caps, AI, technology) by sub-group, then Other: every other liquid stock that moves enough, by sector
-  const cap = +store.get('mega.cap', '200'), dvm = +store.get('mega.dv', D.mode === 'demo' ? '250' : '1000');
-  const isMega = s => (s.cap ?? 0) >= cap && (s.dv ?? 0) >= dvm, liquid = s => (s.dv ?? 0) >= 20;
+  const cap = +store.get('mega.cap', MKT.megaCap), dvm = +store.get('mega.dv', D.mode === 'demo' ? MKT.megaDvDemo : MKT.megaDv);
+  const isMega = s => (s.cap ?? 0) >= cap && (s.dv ?? 0) >= dvm, liquid = s => (s.dv ?? 0) >= MKT.dvMin;
   const megaBy = {}; for (const s of S) if (isMega(s) && s.ind) (megaBy[s.ind] ??= []).push(s);
   const TD = window.BPThemeDefs ?? {};
-  const ADR_MIN = 5, PX_MIN = 5, otherBy = {};   // Other: $5+ a share, $20M+ a day and an average daily range of 5% or more, whatever the sector; names the boxes before it hold drop out below
+  const ADR_MIN = MKT.adrMin, PX_MIN = MKT.pxMin, otherBy = {};   // Other: $5+ a share, $20M+ a day and an average daily range of 5% or more, whatever the sector; names the boxes before it hold drop out below
   for (const s of S) if (liquid(s) && (s.px ?? 0) >= PX_MIN && (s.adr ?? 0) >= ADR_MIN && !window.BPDupClass?.has(s.t)) (otherBy[s.sec || 'No sector'] ??= []).push(s);
   const BOX = [{k: 'mega', title: 'Liquid mega caps', href: '#ideas', subs: Object.entries(megaBy).map(([label, st]) => ({label, stocks: st}))}]
     .concat(['ai', 'tech'].filter(k => TD[k]).map(k => ({k, title: TD[k].name, href: '#' + k,
       subs: TD[k].layers.map(L => ({label: L.k, stocks: L.t.split(' ').map(t => byT.get(t)).filter(s => s && liquid(s))}))})))
-    .concat({k: 'other', title: 'Other', note: `$${PX_MIN}+, $20M+ a day, ADR ${ADR_MIN}%+`, subs: Object.entries(otherBy).map(([label, st]) => ({label, stocks: st}))});
+    .concat({k: 'other', title: 'Other', note: `${MKT.cur}${PX_MIN}+, ${MKT.dvMinTxt} a day, ADR ${ADR_MIN}%+`, subs: Object.entries(otherBy).map(([label, st]) => ({label, stocks: st}))});
   const medRS = a => { const b = a.map(s => s.rs).filter(x => x != null).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 50; };
   for (const b of BOX) if (b.k !== 'other') for (const u of b.subs) u.rs = medRS(u.stocks);   // the whole sub-group's RS, before the overlap is taken out
   // a stock in several boxes counts once, in the first that holds it: liquid mega caps, then AI, then Technology, then Other
@@ -73,7 +73,7 @@ window.BPFlow = () => {
   const RS_L = 80, RS_S = window.BPShortRS, DECK = 10, rsTxt = sh => sh ? `RS ${RS_S} or lower` : `RS ${RS_L}+`, deckTxt = sh => sh ? `RS ${RS_S + 1} to ${RS_S + DECK}` : `RS ${RS_L - DECK} to ${RS_L - 1}`;
   const rsOk = (s, sh) => s.rs != null && (sh ? s.rs <= RS_S && window.BPDown(s) : s.rs >= RS_L), onDeck = (s, sh) => s.rs != null && !rsOk(s, sh) && (sh ? s.rs > RS_S && s.rs <= RS_S + DECK && window.BPDown(s) : s.rs >= RS_L - DECK);
   const ord = {good: 0, short: 0, sw: 1, neu: 2, bad: 3};
-  const picks = (st, sh) => st.filter(s => (rsOk(s, sh) || onDeck(s, sh)) && (s.dv ?? 0) >= 20 && (sh ? !s.a50 && V.get(s.t).lv !== 'good' : s.a50 && !['short', 'sw'].includes(V.get(s.t).lv)))
+  const picks = (st, sh) => st.filter(s => (rsOk(s, sh) || onDeck(s, sh)) && (s.dv ?? 0) >= MKT.dvMin && (sh ? !s.a50 && V.get(s.t).lv !== 'good' : s.a50 && !['short', 'sw'].includes(V.get(s.t).lv)))
     .sort((a, b) => onDeck(a, sh) - onDeck(b, sh) || (ord[V.get(a.t).lv] ?? 2) - (ord[V.get(b.t).lv] ?? 2) || (sh ? a.rs - b.rs : b.rs - a.rs));
   const chip = (s, sh) => { const v = V.get(s.t), dk = onDeck(s, sh); return `<a class="chip ${dk ? 'dk' : v.lv === 'good' ? 'h6' : v.lv === 'short' ? 'sh sv' : v.lv === 'sw' ? 'sh' : ''}" href="${tv(s.t)}" target="_blank" rel="noopener" title="${dk ? `On deck, needs ${rsTxt(sh)} · ` : ''}${esc(s.n)} · RS ${s.rs}${s.rsp ? ` (provisional: listed ${s.age} sessions ago)` : ''} · ${esc(v.v)}: ${esc(v.why)}">${esc(s.t)}<span class="r">${s.rs}</span></a>`; };
   // every name that qualifies is listed: the first five of a sub-group show (all of them for mega caps), the rest sit behind "more"
@@ -86,11 +86,11 @@ window.BPFlow = () => {
     const from = new Map();
     for (const g of list) for (const s of g.stocks) if (!from.has(s.t)) from.set(s.t, g.label);
     const want = sh ? 'short' : 'good';
-    const all = [...from].map(([t, f]) => ({s: byT.get(t), f, v: V.get(t)})).filter(z => z.s && z.v.lv === want && z.v.plan && (z.s.dv ?? 0) >= 20 && !earnSoon(z.s))
+    const all = [...from].map(([t, f]) => ({s: byT.get(t), f, v: V.get(t)})).filter(z => z.s && z.v.lv === want && z.v.plan && (z.s.dv ?? 0) >= MKT.dvMin && !earnSoon(z.s))
       .sort((a, b) => sh ? a.s.rs - b.s.rs : b.s.rs - a.s.rs);
     const go = all.filter(z => rsOk(z.s, sh)), deck = all.filter(z => onDeck(z.s, sh)), total = go.length;
     const near = go.length ? [] : [...from].map(([t, f]) => ({s: byT.get(t), f, v: V.get(t)}))
-      .filter(z => z.s && rsOk(z.s, sh) && (z.s.dv ?? 0) >= 20 && (sh ? z.v.lv === 'sw' : z.v.lv === 'neu' && z.s.a50)).sort((a, b) => sh ? a.s.rs - b.s.rs : b.s.rs - a.s.rs).slice(0, 5);
+      .filter(z => z.s && rsOk(z.s, sh) && (z.s.dv ?? 0) >= MKT.dvMin && (sh ? z.v.lv === 'sw' : z.v.lv === 'neu' && z.s.a50)).sort((a, b) => sh ? a.s.rs - b.s.rs : b.s.rs - a.s.rs).slice(0, 5);
     return {go, deck, near, total};
   };
   const acct = +($('#sz-acct')?.value ?? 0), riskP = +($('#sz-risk')?.value ?? 0), capP = +($('#sz-cap')?.value ?? 100);
@@ -101,7 +101,7 @@ window.BPFlow = () => {
   const nextTk = [];
   const nextUp = (() => { const seen = new Set(), out = [];
     for (const g of gS) for (const s of g.stocks) { if (seen.has(s.t)) continue; seen.add(s.t); const v = V.get(s.t);
-      if (v.lv === 'sw' && s.rs <= RS_S && (s.dv ?? 0) >= 20 && !earnSoon(s)) out.push({s, v, g: g.label}); }
+      if (v.lv === 'sw' && s.rs <= RS_S && (s.dv ?? 0) >= MKT.dvMin && !earnSoon(s)) out.push({s, v, g: g.label}); }
     const lvl = ({s, v}) => { const p = s.pl;
       if (s.x50 != null && s.x50 <= -4) return p?.m20 ? `oversold: short a failed bounce near the 20 EMA ${$f(p.m20)}` : 'oversold: wait for a bounce, then short the failure';
       if (v.plan) return `${window.BPLcType(v.plan.type)} below ${$f(v.plan.entry)} once its group weakens`;
@@ -112,7 +112,7 @@ window.BPFlow = () => {
   // ---- 8. price check: the pullback watchlist rule applied to the step 7 names on the right side of their trend
   const priceCheck = (list, sh) => { const seen = new Set(), by = {zone: [], near: [], ext: [], under: []};
     for (const g of list) for (const s of g.stocks) { if (seen.has(s.t)) continue; seen.add(s.t);
-      if (!rsOk(s, sh) || (s.dv ?? 0) < 20 || !s.a50 !== sh) continue;
+      if (!rsOk(s, sh) || (s.dv ?? 0) < MKT.dvMin || !s.a50 !== sh) continue;
       const c = sh ? window.BPFlush(s) : window.BPChase(s); if (c) by[c.state].push({s, c}); }
     for (const k in by) by[k].sort((a, b) => sh ? a.s.rs - b.s.rs : b.s.rs - a.s.rs); return by; };
   const nextList = nextUp ? `<details class="fl-next"><summary>Next up: ${nextTk.length} short watches</summary><p class="note">Not an entry yet. Set alerts at these levels.</p><ul class="wf-mega">${nextUp}</ul></details>` : '';
@@ -162,7 +162,7 @@ window.BPFlow = () => {
     const against = side === (sh ? 'long' : 'short');
     return `${against ? `<p class="fl-warn">Against today's bias: ${sh ? sm : lm}.</p>` : ''}
       ${head(7, 'Where to hunt', `${sh ? 'Weakest' : 'Strongest'} groups first. <span class="fl-key"><i class="${sh ? 'k-sh' : 'k-up'}"></i>${sh ? 'short' : 'buy'} setup today<i class="k-dk"></i>on deck</span>`, `<span class="fl-btn"><button class="btn sm" type="button" data-tv="${sh ? 'S' : 'L'}" title="Download these names as a TradingView watchlist">TradingView ⬇</button><button class="btn sm" type="button" data-cp="${sh ? 'S' : 'L'}" title="Copy the tickers, comma-separated">Copy</button></span>`)}
-      <p class="note hu-o">Each stock shows once, in the first box that holds it: Liquid mega caps, then AI, then Technology, then Other. Other holds any other stock priced at $${PX_MIN} or more that trades $20M+ a day and has an average daily range (ADR) of ${ADR_MIN}% or more, by sector. Names need ${rsTxt(sh)}${sh ? ' and a downtrend: below the 50 SMA, 150 EMA and 200 SMA, with the 50 SMA falling' : ''}. Greyed-out names are on deck (${deckTxt(sh)}): close, but left out of steps 8 and 9.</p>
+      <p class="note hu-o">Each stock shows once, in the first box that holds it: Liquid mega caps, then ${['ai', 'tech'].filter(k => TD[k]).map(k => esc(TD[k].name)).join(', then ')}, then Other. Other holds any other stock priced at ${MKT.cur}${PX_MIN} or more that trades ${MKT.dvMinTxt} a day and has an average daily range (ADR) of ${ADR_MIN}% or more, by sector. Names need ${rsTxt(sh)}${sh ? ' and a downtrend: below the 50 SMA, 150 EMA and 200 SMA, with the 50 SMA falling' : ''}. Greyed-out names are on deck (${deckTxt(sh)}): close, but left out of steps 8 and 9.</p>
       <div class="hu-g">${etfTile(sh)}${hunt}</div>
       ${head(8, 'Is the price right?', `${sh ? 'Weak' : 'Strong'} names from step 7: ${rsTxt(sh)}, ${sh ? 'in a downtrend' : 'above the 50-day'}.`, '<a class="fl-btn" href="#pullbacks">Pullback watchlist →</a>')}
       <div class="pc-g">${pc('zone', `In the ${name}`, sh ? 'Short when it turns down' : 'Buy when it turns up', 'ok')}${pc('near', 'Close', 'Set the alert and wait', 'mid')}${pc('ext', sh ? 'Flushed' : 'Extended', sh ? 'Too late to short here' : "Don't chase these", 'no')}${P.under.length ? pc('under', sh ? 'Above its 20 EMA' : 'Below its 20 EMA', sh ? "Short only once it's back below" : "Buy only once it's back above", 'mid') : ''}</div>
@@ -172,7 +172,7 @@ window.BPFlow = () => {
 
   // ---- the ETF tile, first in step 7: funds picked by trend, not by the stocks' RS rule (an index fund rarely has an extreme RS).
   // long = above the 50 SMA, 150 EMA and 200 SMA with the 50 SMA rising; short = the mirror. A setup is a pullback to the 50 SMA or 20 EMA that turned back.
-  const CLS = [['Index', g => g === 'Broad market'], ['Sectors', g => g === 'Sectors'], ['Commodities', (g, y) => /^Commod/.test(g) && !/^(IBIT|ETHA|TLT|UUP)$/.test(y)], ['Crypto', (g, y) => /^(IBIT|ETHA)$/.test(y)], ['Bonds & dollar', (g, y) => /^(TLT|UUP)$/.test(y)], ['Industries & themes', () => true]];
+  const CLS = MKT.etfClass;
   const etfPlan = (e, sh) => { const p = e.pl, k = sh ? 1 : -1;   // k flips the long rule into the short one
     if (sh ? p.hi3 - p.lo15 < 2 * p.atr : p.hi15 - p.lo3 < 2 * p.atr) return null;
     for (const [nm, m, f] of [['50 SMA', p.m50, p.f50], ['20 EMA', p.e20, p.f20]]) {

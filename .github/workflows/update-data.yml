@@ -77,6 +77,8 @@ jobs:
           git diff --cached --quiet || git commit -m "data: refresh $(date -u +%Y-%m-%dT%H:%MZ)"
           git pull --rebase -q origin main || true   # Education edits from the website may have landed meanwhile
           git push || true
+      - name: Keep the newest India data
+        run: python pipeline/keep_newer.py in.json status-in.json
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

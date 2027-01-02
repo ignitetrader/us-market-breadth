@@ -35,11 +35,11 @@ const HERO = {
       viz: `<ol class="dy">${all.map(cell).join('')}</ol>`, wide: true};
   },
   indexes() {
-    const {D, fmt} = B(), I = s => (D.indices ?? []).find(i => i.sym === s), sp = I('^GSPC'), vx = I('^VIX'); if (!sp) return null;
+    const {D, fmt} = B(), I = s => (D.indices ?? []).find(i => i.sym === s), sp = I(MKT.spx), vx = I(MKT.vix); if (!sp) return null;
     const [big, lv] = sp.a50 && sp.a200 ? ['Uptrend', 'good'] : sp.a200 ? ['Pullback', 'neu'] : sp.a50 ? ['Rebound', 'neu'] : ['Downtrend', 'bad'];
-    const vw = !vx ? '' : vx.last < 15 ? 'calm' : vx.last < 25 ? 'normal' : vx.last < 30 ? 'stressed' : 'panic';
-    return {lv: lv === 'good' && vx?.last >= 25 ? 'neu' : lv, k: 'S&P 500', big, sub: `${sp.d52 < 1 ? 'At its high' : `${fmt(sp.d52)}% off its high`}${vx ? `. VIX ${fmt(vx.last)}, ${vw}` : ''}.`,
-      viz: `<span class="dk-lbl">S&amp;P 500, last 6 months</span>${area(sp.spark?.slice(-126), lv)}`};
+    const vw = !vx ? '' : vx.last < MKT.vixCuts[0] ? 'calm' : vx.last < MKT.vixCuts[1] ? 'normal' : vx.last < MKT.vixCuts[2] ? 'stressed' : 'panic';
+    return {lv: lv === 'good' && vx?.last >= MKT.vixCuts[1] ? 'neu' : lv, k: MKT.nSpx, big, sub: `${sp.d52 < 1 ? 'At its high' : `${fmt(sp.d52)}% off its high`}${vx ? `. ${MKT.nVix} ${fmt(vx.last)}, ${vw}` : ''}.`,
+      viz: `<span class="dk-lbl">${esc(MKT.nSpx)}, last 6 months</span>${area(sp.spark?.slice(-126), lv)}`};
   },
   history() {
     const {H, fmt} = B(), L = H.at(-1); if (L.a20 == null) return null; const pc = (a, b) => 100 * a / Math.max(1, a + b), p20 = pc(L.a20, L.b20), p50 = pc(L.a50, L.b50);
@@ -66,11 +66,11 @@ const HERO = {
     return {lv: 'good', k: 'Strongest group', big: esc(g[0].g), sub: `Weakest: ${esc(w?.g ?? '–')}. Buy from the strong end, short from the weak end.`, viz: '<div class="gm" id="gm"></div><div class="gm-key"><span>Each tile is a group, sized by number of stocks. Share above the 50-day:</span><i aria-hidden="true"></i><span>0% to 100%</span></div>', wide: true};
   },
   etfs() {
-    const {D, sgn} = B(), E = (D.etfs ?? []).filter(e => e.vs != null && e.sym !== 'SPY').sort((a, b) => b.vs - a.vs); if (!E.length) return null;
+    const {D, sgn} = B(), E = (D.etfs ?? []).filter(e => e.vs != null && e.sym !== MKT.spy).sort((a, b) => b.vs - a.vs); if (!E.length) return null;
     const n = E.filter(e => e.vs > 0).length, mx = Math.max(...E.map(e => Math.abs(e.vs))), f = n / E.length;
     const bars = E.map((e, i) => { const h = 46 * Math.abs(e.vs) / mx, w = 400 / E.length; return `<rect x="${(i * w + 0.8).toFixed(1)}" y="${(e.vs > 0 ? 50 - h : 50).toFixed(1)}" width="${(w - 1.6).toFixed(1)}" height="${Math.max(1, h).toFixed(1)}" fill="${e.vs > 0 ? 'var(--up)' : 'var(--dn)'}"><title>${esc(e.sym)} ${esc(e.name ?? '')}: ${sgn(e.vs)} points</title></rect>`; }).join('');
-    return {lv: f >= 0.5 ? 'good' : f < 0.3 ? 'bad' : 'neu', k: 'Funds beating the S&P 500', big: `${n} of ${E.length}`, sub: `Over 3 months. Best: ${esc(E[0].sym)} (${sgn(E[0].vs)} points). Worst: ${esc(E.at(-1).sym)} (${sgn(E.at(-1).vs)}).`,
-      viz: `<span class="dk-lbl">3 months against SPY, best to worst</span><svg class="hx-area" style="height:104px" viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="Every fund against SPY over 3 months">${bars}</svg>`};
+    return {lv: f >= 0.5 ? 'good' : f < 0.3 ? 'bad' : 'neu', k: `Funds beating the ${MKT.nSpx}`, big: `${n} of ${E.length}`, sub: `Over 3 months. Best: ${esc(E[0].sym)} (${sgn(E[0].vs)} points). Worst: ${esc(E.at(-1).sym)} (${sgn(E.at(-1).vs)}).`,
+      viz: `<span class="dk-lbl">3 months against ${MKT.spy}, best to worst</span><svg class="hx-area" style="height:104px" viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="Every fund against ${MKT.spy} over 3 months">${bars}</svg>`};
   },
   ai: () => theme('ai'), tech: () => theme('tech'), food: () => theme('food'), rest: () => theme('rest'),
   ideas() {

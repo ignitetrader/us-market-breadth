@@ -1,0 +1,102 @@
+# Rebuilds site/data/in.json (NSE) and deploys the same site. The US data is left as it is.
+# GitHub's own timer is unreliable, so this also wakes after every US run and rebuilds only if an NSE close is missing (india_due.py).
+# For exact times, start it from cron-job.org: see "Reliable updates" in the README.
+name: Update India data and deploy
+
+on:
+  schedule:
+    # NSE trades 9:15 AM to 3:30 PM in India = 03:45 to 10:00 UTC all year
+    - cron: "17,47 4-9 * * 1-5"
+    # After the close, then again once NSE's own daily report is out (about 11:15 UTC)
+    - cron: "13,43 10-13 * * 1-5"
+  workflow_run:
+    workflows: ["Update data and deploy"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      intraday:
+        description: "Market-hours refresh (deploy only, don't commit the data file)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write     # commit refreshed data
+  pages: write
+  id-token: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - id: due
+        run: python3 pipeline/india_due.py "${{ github.event_name }}" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.due == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # one deploy at a time, shared with the US workflow
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
+      - name: Price cache
+        uses: actions/cache@v4
+        with:
+          path: pipeline/.cache/india
+          key: india-${{ github.run_id }}
+          restore-keys: india-
+      # If a source fails, the last good file stays. The failure shows on the India pages and marks the run failed.
+      - name: Build data
+        id: data
+        run: |
+          set -o pipefail
+          if (cd pipeline && python build_india.py --out ../site/data/in.json.new) 2>&1 | tee /tmp/build.log; then
+            mv site/data/in.json.new site/data/in.json
+            python -c "import json,datetime as d;json.dump({'ok':True,'at':d.datetime.now(d.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')},open('site/data/status-in.json','w'))"
+          else
+            echo "::warning::India data build failed, keeping previous data"
+            echo "failed=1" >> "$GITHUB_OUTPUT"
+            python -c "import json,datetime as d,re;L=open('/tmp/build.log',errors='ignore').read().splitlines();e=[x for x in L if re.search(r'(Error|Exception)\b',x)];json.dump({'ok':False,'at':d.datetime.now(d.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),'msg':(e[-1] if e else (L[-1] if L else 'unknown error'))[:240]},open('site/data/status-in.json','w'))"
+          fi
+          # Commit outside market hours only, to keep the repo small
+          t=$(date -u +%H%M); if [ "$(date -u +%u)" -le 5 ] && [ "$t" -ge 0345 ] && [ "$t" -lt 1010 ]; then echo "open=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Commit data
+        if: steps.data.outputs.open != '1' && !inputs.intraday
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/in.json site/data/status-in.json
+          git diff --cached --quiet || git commit -m "data: refresh India $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase -q origin main || true
+          git push || true
+      - name: Keep the newest US data
+        run: python pipeline/keep_newer.py us.json status.json
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      # GitHub emails you when the India pages had to keep old data. The site still deploys.
+      - if: steps.data.outputs.failed == '1'
+        run: |
+          echo "::error::India data build failed; the India pages still show the previous data. See the 'Build data' step."
+          exit 1

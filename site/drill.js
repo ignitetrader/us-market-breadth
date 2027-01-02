@@ -13,7 +13,7 @@ window.BPNameRow = (s, v, sh, note) => {
   const {esc, fmt, tv, rsBadge} = B(), c = sh ? window.BPFlush?.(s) : window.BPChase?.(s), setup = v.plan && v.lv === (sh ? 'short' : 'good');
   const [t, lv] = PX[sh ? 'short' : 'long'][c?.state] ?? [s.a50 ? 'Above 50-day' : 'Below 50-day', 'neu'];
   return `<li class="${setup ? (sh ? 'on sh' : 'on') : ''}"><a href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)}">${esc(s.t)}</a><span class="ht-g">${esc(note)}</span>${rsBadge(s.rs)}<span class="ht-p ${lv}">${t}</span>` +
-    `<span class="ht-do" title="${esc(v.why ?? '')}">${setup ? `<b>${sh ? 'Short below' : 'Buy above'} $${fmt(v.plan.entry, 2)}</b> stop $${fmt(v.plan.stop, 2)}` : c && c.state !== 'zone' && c.alert != null ? `Alert at $${fmt(c.alert, 2)}` : c ? 'Wait for a setup' : 'No setup'}</span></li>`;
+    `<span class="ht-do" title="${esc(v.why ?? '')}">${setup ? `<b>${sh ? 'Short below' : 'Buy above'} ${MKT.cur}${fmt(v.plan.entry, 2)}</b> stop ${MKT.cur}${fmt(v.plan.stop, 2)}` : c && c.state !== 'zone' && c.alert != null ? `Alert at ${MKT.cur}${fmt(c.alert, 2)}` : c ? 'Wait for a setup' : 'No setup'}</span></li>`;
 };
 
 // {title, chart, rows: [{s, w}], extra} for a drill key, or null when no stock inside it is tracked here

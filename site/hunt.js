@@ -5,7 +5,7 @@
    Each step only shows what is left after the one before it. */
 const B = () => window.BP;
 const $ = s => document.querySelector(s);
-const SEC_FUND = {'Communication Services': 'XLC', 'Information Technology': 'XLK', Industrials: 'XLI', 'Health Care': 'XLV', Energy: 'XLE', Utilities: 'XLU', 'Real Estate': 'XLRE', Materials: 'XLB', 'Consumer Discretionary': 'XLY', 'Consumer Staples': 'XLP', Financials: 'XLF'};
+const SEC_FUND = MKT.secFund;
 const SHOW = 8;
 const st = {short: null, sec: null, grp: null, all: false};   // short: null until the market bias sets the side
 
@@ -26,7 +26,7 @@ function pickGroups(G, secs, sh, max = 6) {
 }
 const ord = {good: 0, short: 0, sw: 1, neu: 2, bad: 3};
 function names(gs, sh) {
-  return gs.flatMap(g => g.a.map(s => ({s, g: g.g}))).filter(({s}) => s.rs != null && (s.dv ?? 0) >= 20 && (sh ? !s.a50 && s.rs <= 50 : s.a50 && s.rs >= 50))
+  return gs.flatMap(g => g.a.map(s => ({s, g: g.g}))).filter(({s}) => s.rs != null && (s.dv ?? 0) >= MKT.dvMin && (sh ? !s.a50 && s.rs <= 50 : s.a50 && s.rs >= 50))
     .map(z => ({...z, v: window.BPVerdict(z.s)})).filter(z => sh ? z.v.lv !== 'good' : !['short', 'sw'].includes(z.v.lv))
     .sort((a, b) => (ord[a.v.lv] ?? 2) - (ord[b.v.lv] ?? 2) || (sh ? a.s.rs - b.s.rs : b.s.rs - a.s.rs));
 }

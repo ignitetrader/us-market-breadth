@@ -1,12 +1,12 @@
 {
 /* Trade journal: kept in localStorage, never sent anywhere. */
-const KEY = 'bp.journal';
+const KEY = MKT.store + 'journal';
 const $ = s => document.querySelector(s);
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? []; } catch { return []; } };
 const save = rows => localStorage.setItem(KEY, JSON.stringify(rows));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const n2 = v => v == null || isNaN(v) ? '–' : Number(v).toFixed(2);
-const money = v => (v < 0 ? '−$' : '$') + Math.abs(Math.round(v)).toLocaleString('en-US');
+const money = v => (v < 0 ? '−' : '') + MKT.cur + Math.abs(Math.round(v)).toLocaleString(MKT.loc);
 const COLS = ['id', 'd', 't', 'setup', 'entry', 'stop', 'sh', 'exit', 'xd', 'g', 'notes'];
 
 const calc = r => {

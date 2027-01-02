@@ -33,8 +33,8 @@ window.BPFlush = s => {
 };
 window.BPMinShort = (s, plan) => { const c = window.BPFlush(s); return !plan?.short || !s.pl?.atr ? null : Math.max(plan.entry - RAN * s.pl.atr, c?.min ?? 0); };
 
-const isLeader = s => (s.rs ?? 0) >= 80 && s.a50 && s.a200 && s.u200 !== false && (s.dv ?? 0) >= 20;
-const isLaggard = s => s.rs != null && s.rs <= 30 && !s.a50 && !s.a200 && s.u200 === false && (s.dv ?? 0) >= 20;
+const isLeader = s => (s.rs ?? 0) >= 80 && s.a50 && s.a200 && s.u200 !== false && (s.dv ?? 0) >= MKT.dvMin;
+const isLaggard = s => s.rs != null && s.rs <= 30 && !s.a50 && !s.a200 && s.u200 === false && (s.dv ?? 0) >= MKT.dvMin;
 const LAB = {long: {zone: 'In buy zone', near: 'Close', ext: 'Extended', under: 'Below 20 EMA'}, short: {zone: 'In short zone', near: 'Close', ext: 'Flushed', under: 'Above 20 EMA'}};
 
 /* Market side: is the move itself stretched, and how many leaders (or laggards, for shorts) have already run? */
@@ -45,7 +45,7 @@ window.BPChaseMkt = (side = 'long') => {
   return {side, all, total: all.length, ext: n('ext'), zone: n('zone'), near: n('near'), under: n('under'), pct, hot, nymo: L.nymo, p20: L.p20};
 };
 const mktWhy = (M, fmt, sgn) => { const sh = M.side === 'short';
-  return [(sh ? (M.nymo ?? 0) <= -OB : (M.nymo ?? 0) >= OB) ? `NYMO is ${sgn(M.nymo, 0)} (${sh ? `oversold from -${OB}` : `overbought from +${OB}`})` : '',
+  return [(sh ? (M.nymo ?? 0) <= -OB : (M.nymo ?? 0) >= OB) ? `${MKT.osc.a} is ${sgn(M.nymo, 0)} (${sh ? `oversold from -${OB}` : `overbought from +${OB}`})` : '',
     (sh ? (M.p20 ?? 50) <= 100 - P20HOT : (M.p20 ?? 0) >= P20HOT) ? `${sh ? 'only ' : ''}${fmt(M.p20, 0)}% of stocks are above their 20 EMA` : ''].filter(Boolean).join(' and '); };
 /* The sides worth showing today: the bias side, or both when the market is two-sided */
 window.BPChaseSides = () => { const d = B().sig()?.side; return d === 'short' ? ['short'] : d === 'both' ? ['long', 'short'] : ['long']; };
@@ -73,8 +73,8 @@ const check = () => {
   const {S, esc, fmt, dWk, tv, sig} = B(), out = $('#pb-out'), q = $('#pb-q').value.trim().toUpperCase().replace(/^.*:/, '');
   if (!q) { out.innerHTML = ''; return; }
   const s = S.find(x => x.t.toUpperCase() === q);
-  if (!s) { out.innerHTML = `<p class="note">No data for ${esc(q)}. ${/^[A-Z.]{1,6}$/.test(q) ? 'The site covers US stocks worth $1B+ that trade $20M+ a day, not funds (ETFs) or smaller stocks. If this one is bigger than that, it is missing from our list, so check its chart directly' : 'Type a US ticker such as AAPL'}.</p>`; return; }
-  const sh = curSide() === 'short', c = sh ? window.BPFlush(s) : window.BPChase(s), v = window.BPVerdict(s), M = window.BPChaseMkt(curSide()), G = sig(), $f = x => '$' + fmt(x, 2), L = [], add = (lv, k, t) => L.push(`<li><i class="lg ${lv}"></i><b>${k}</b><span>${t}</span></li>`);
+  if (!s) { out.innerHTML = `<p class="note">No data for ${esc(q)}. ${MKT.tickRe.test(q) ? MKT.covers + ', not funds (ETFs) or smaller stocks. If this one is bigger than that, it is missing from our list, so check its chart directly' : MKT.tickEg}.</p>`; return; }
+  const sh = curSide() === 'short', c = sh ? window.BPFlush(s) : window.BPChase(s), v = window.BPVerdict(s), M = window.BPChaseMkt(curSide()), G = sig(), $f = x => MKT.cur + fmt(x, 2), L = [], add = (lv, k, t) => L.push(`<li><i class="lg ${lv}"></i><b>${k}</b><span>${t}</span></li>`);
   const rs = s.rs ?? 50, earn = s.ed != null && s.ed >= 0 && s.ed <= 7;
   const fit = sh ? !s.a50 && !s.a200 && rs <= (s.u200 === false ? 40 : 30) : s.a50 && s.a200 && s.u200 !== false && rs >= 70;
   const clash = sh ? s.a50 && s.a200 || rs >= 50 : !s.a50 || !s.a200 || rs < 50;

@@ -53,6 +53,11 @@ UNIVERSES = {
 HISTORY_DAYS = 1000         # max sessions of breadth history to publish (the main view shows up to 1 year)
 MIN_DOLLAR_VOL = 20e6       # liquidity filter: median 50-day $ volume
 WIN_1M, WIN_3M, WIN_6M, WIN_52W = 21, 63, 126, 252
+# Money units and cut-offs. These are the US values (dollars); build_india.py sets its own (rupees).
+DV_UNIT, CAP_UNIT = 1e6, 1e9    # `dv` is stored in $ millions, `cap` in $ billions
+GRADE_DV = 1e8                  # setup grades only for stocks trading this much a day
+PLAN_DV = 2e7                   # short-side trade levels only for weak stocks trading this much a day
+YSYM = lambda t: t.replace(".", "-")   # noqa: E731  site ticker -> Yahoo symbol: BRK.B -> BRK-B
 
 
 # --------------------------------------------------------------------------
@@ -305,7 +310,7 @@ def load_prices_yahoo(tickers: list[str], period: str = "3y", batch: int = 150) 
     """Return dict of wide DataFrames (date x ticker): open/high/low/close/volume."""
     import yfinance as yf
 
-    ysym = {t: t.replace(".", "-") for t in tickers}         # BRK.B -> BRK-B
+    ysym = {t: YSYM(t) for t in tickers}
     back = {v: k for k, v in ysym.items()}
     parts = {f: [] for f in ("Open", "High", "Low", "Close", "Volume")}
     syms = list(ysym.values())
@@ -722,7 +727,7 @@ def ema(c, n: int, min_periods: int = 0):
 def setup_grades(close: pd.DataFrame, low: pd.DataFrame, vol: pd.DataFrame, dv20: pd.Series) -> dict:
     """A+/A/B/C/D setup grade per liquid stock (9/20 EMA, 50 and 200 SMA, accumulation days).
     Stored only for stocks trading $100M+ a day, which covers every liquid mega cap."""
-    keep = dv20[dv20 >= 1e8].index
+    keep = dv20[dv20 >= GRADE_DV].index
     if len(keep) == 0 or len(close) < 210:
         return {}
     c, lo, v = close[keep], low[keep], vol[keep]
@@ -995,10 +1000,10 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             "h6m": bool(nobs[t] > WIN_6M * 0.9 and today_hi[t] > ph6[t]),
             "h52": bool(nobs[t] > WIN_52W * 0.9 and today_hi[t] > ph52[t]),
             "age": int(nobs[t]),
-            "cap": round(float(m["cap"]) / 1e9, 2) if "cap" in m and pd.notna(m["cap"]) and m["cap"] > 0 else None,
+            "cap": round(float(m["cap"]) / CAP_UNIT, 2) if "cap" in m and pd.notna(m["cap"]) and m["cap"] > 0 else None,
             **({"ex": m["exch"]} if "exch" in m and isinstance(m["exch"], str) else {}),
-            "dv": round(float(dv20[t]) / 1e6, 1) if pd.notna(dv20[t]) else None,
-            "dv10": round(float(dv10[t]) / 1e6, 1) if pd.notna(dv10[t]) else None,
+            "dv": round(float(dv20[t]) / DV_UNIT, 1) if pd.notna(dv20[t]) else None,
+            "dv10": round(float(dv10[t]) / DV_UNIT, 1) if pd.notna(dv10[t]) else None,
             "a20": bool(a20s[t]),
             "sd": setup.get(t, {}).get("sd"), "sw": setup.get(t, {}).get("sw", False),
             "rs": None if pd.isna(rs[t]) else int(rs[t]),
@@ -1014,7 +1019,7 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
             stocks[-1]["mb"] = bursts[t]
         if t in grades:
             stocks[-1]["sp"] = grades[t]
-        if (pd.notna(rs[t]) and rs[t] >= 60 and last[t] > ma50[t]) or t in setup or (pd.notna(dv20[t]) and dv20[t] >= 2e7 and (last[t] < ma50[t] or (pd.notna(rs[t]) and rs[t] <= 40))):
+        if (pd.notna(rs[t]) and rs[t] >= 60 and last[t] > ma50[t]) or t in setup or (pd.notna(dv20[t]) and dv20[t] >= PLAN_DV and (last[t] < ma50[t] or (pd.notna(rs[t]) and rs[t] <= 40))):
             stocks[-1]["pl"] = {"hi": r2(high.iloc[-1][t]), "lo": r2(low.iloc[-1][t]), "hi10": r2(hi10[t]), "lo10": r2(lo10[t]),
                                 "lo5": r2(lo5[t]), "atr": r2(atr14[t]), "m20": r2(ma20[t]), "m50": r2(ma50[t]),
                                 "vdu": r2(vdu[t]), "vtd": r2(vtd[t]), "m10": r2(e9[t]),
@@ -1040,6 +1045,31 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
         "history": history,
         "stocks": stocks,
     }
+
+
+def write_json(data: dict, out: Path) -> None:
+    """Write the site's data file. NaN and infinity are not valid JSON, so they become null."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    bad = []
+
+    def clean(o, path="data"):
+        """Replace NaN/inf (not valid JSON) with null so one bad value can't block the whole update."""
+        if isinstance(o, dict):
+            return {k: clean(v, f"{path}.{k}") for k, v in o.items()}
+        if isinstance(o, (list, tuple)):
+            return [clean(v, path) for v in o]
+        if isinstance(o, (float, np.floating)) and not math.isfinite(float(o)):
+            if len(bad) < 5:
+                bad.append(path)
+            return None
+        return o
+    data = clean(data)
+    if bad:
+        print(f"[json] replaced non-finite values with null, e.g. {', '.join(sorted(set(bad)))}")
+    out.write_text(json.dumps(data, separators=(",", ":"), allow_nan=False,
+                              default=lambda o: None))
+    print(f"[done] {out}  stocks={data['universe']} history={len(data['history'])} "
+          f"asOf={data['asOf']} size={out.stat().st_size / 1024:.0f} KB")
 
 
 def main() -> None:
@@ -1137,28 +1167,7 @@ def main() -> None:
         "source": source,
         "generatedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     })
-    out = Path(a.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    bad = []
-
-    def clean(o, path="data"):
-        """Replace NaN/inf (not valid JSON) with null so one bad value can't block the whole update."""
-        if isinstance(o, dict):
-            return {k: clean(v, f"{path}.{k}") for k, v in o.items()}
-        if isinstance(o, (list, tuple)):
-            return [clean(v, path) for v in o]
-        if isinstance(o, (float, np.floating)) and not math.isfinite(float(o)):
-            if len(bad) < 5:
-                bad.append(path)
-            return None
-        return o
-    data = clean(data)
-    if bad:
-        print(f"[json] replaced non-finite values with null, e.g. {', '.join(sorted(set(bad)))}")
-    out.write_text(json.dumps(data, separators=(",", ":"), allow_nan=False,
-                              default=lambda o: None))
-    print(f"[done] {out}  stocks={data['universe']} history={len(data['history'])} "
-          f"asOf={data['asOf']} size={out.stat().st_size / 1024:.0f} KB")
+    write_json(data, Path(a.out))
 
 
 if __name__ == "__main__":

@@ -88,10 +88,11 @@ const sizeTxt = m => m >= 1 ? '' : m >= 0.5 ? ', half size' : ', small';
 window.BPVerdict = s => {
   const {D, fmt, dWk, sig} = B(), G = sig() ?? {lm: 0.5, sm: 0.5};
   const g = D.rotation?.groups ?? [], n = g.length || 1, gr = g.find(x => x.g === s.ind)?.rank ?? Math.ceil(n / 2);
-  const earn = s.ed != null && s.ed >= 0 && s.ed <= 7, $f = v => '$' + fmt(v, 2);
+  const earn = s.ed != null && s.ed >= 0 && s.ed <= 7, $f = v => MKT.cur + fmt(v, 2);
   const rs = s.rs ?? 50, strong = s.a200 && s.u200 !== false && rs >= 50, weak = (!s.a200 && s.u200 === false) || rs <= 30 || (rs <= SHORT_RS && downtrend(s));
   if (weak && !strong) {
     const sp = shortPlan(s), can = rs <= SHORT_RS && downtrend(s);
+    if (can && !MKT.shortOk(s)) return {lv: 'bad', v: 'Avoid', why: 'weak and in a downtrend, but it has no futures or options on NSE, so it cannot be held short overnight'};
     if (earn) return {lv: 'neu', v: 'Wait', why: `weak, but earnings ${dWk(s.e)}: gaps make stops unreliable`};
     if (s.x50 != null && s.x50 <= -4) return {lv: 'sw', v: 'Short watch', why: `oversold (${fmt(s.x50, 1)} ATR below its 50-day): wait for a bounce into the 20 EMA, then short the failure`};
     const fl = window.BPFlush?.(s);
@@ -125,19 +126,19 @@ const GRADES = [['A+', 'The best of the best', 'Best longs: momentum plus big-fu
   ['B', 'Consolidating but holding', 'Pulling back to the 50-day: wait for either side'], ['C', 'Developing downtrend', 'No longs; short failed rallies'], ['D', 'Bear den', 'Best shorts: below every average']];
 window.BPGrades = () => {
   const {D, S, esc, fmt, tv, store} = B(), box = $('#gr-cards'); if (!box) return;
-  const cap = +store.get('mega.cap', '200'), dv = +store.get('mega.dv', D.mode === 'demo' ? '250' : '1000');
+  const cap = +store.get('mega.cap', MKT.megaCap), dv = +store.get('mega.dv', D.mode === 'demo' ? MKT.megaDvDemo : MKT.megaDv);
   const mega = S.filter(s => (s.cap ?? 0) >= cap && (s.dv ?? 0) >= dv);
   const by = Object.fromEntries(GRADES.map(([g]) => [g, []])); let none = 0;
   for (const s of mega) { if (!s.sp) { none++; continue; } by[s.sp.g]?.push({s, vd: window.BPVerdict(s)}); }
   const vr = {good: 0, short: 0, sw: 1, neu: 2, bad: 3};
-  const dvTxt = dv >= 1000 ? `$${dv / 1000}B` : `$${dv}M`;
-  $('#gr-scope').innerHTML = `<b>${mega.length}</b> liquid mega caps: $${cap}B+ market value and ${dvTxt}+ traded a day.${none ? ` ${none} without enough history are not graded.` : ''}`;
+  const dvTxt = MKT.dvTxt(dv);
+  $('#gr-scope').innerHTML = `<b>${mega.length}</b> liquid mega caps: ${MKT.capTxt(cap)}+ market value and ${dvTxt}+ traded a day.${none ? ` ${none} without enough history are not graded.` : ''}`;
   box.innerHTML = GRADES.map(([g, title, sub]) => {
     const bear = g === 'C' || g === 'D', a = by[g].sort((x, y) => vr[x.vd.lv] - vr[y.vd.lv] || (bear ? (x.s.rs ?? 0) - (y.s.rs ?? 0) : (y.s.rs ?? 0) - (x.s.rs ?? 0)));
     const cls = {'A+': 'gap', A: 'ga', B: 'gb', C: 'gc', D: 'gd'}[g];
     return `<section class="gcard ${cls}"><header><b class="gl">${g}</b><div><h3>${esc(title)}</h3><small>${esc(sub)}</small><small>${a.length} ${a.length === 1 ? 'stock' : 'stocks'}${a.length ? ` · <button class="gcopy" type="button" data-g="${g}" title="Download the ${g} names as a TradingView list">Download</button>` : ''}</small></div></header>` +
       (a.length ? `<ul>${a.map(({s, vd}) => `<li><details><summary class="gtop"><b>${esc(s.t)}</b><span class="gpx ${(s.c1 ?? 0) >= 0 ? 'pos' : 'neg'}">${(s.c1 ?? 0) >= 0 ? '+' : ''}${fmt(s.c1, 1)}%</span><span class="vt ${vd.lv}">${esc(vd.v.split(',')[0].replace('Turnaround watch', 'Turnaround'))}</span></summary>` +
-        `<p class="gwhy">${esc(vd.why[0].toUpperCase() + vd.why.slice(1))}.</p><p class="gnote">${esc(s.n)} · $${fmt(s.px, 2)} · RS ${s.rs ?? '–'} · ${esc(s.sp.note)}${s.sp.acc ? ` · ${s.sp.acc} heavy-volume up day${s.sp.acc > 1 ? 's' : ''}` : ''}</p><a href="${tv(s.t)}" target="_blank" rel="noopener">Chart ↗</a></details></li>`).join('')}</ul>` : '<p class="note gempty">None today.</p>') + '</section>';
+        `<p class="gwhy">${esc(vd.why[0].toUpperCase() + vd.why.slice(1))}.</p><p class="gnote">${esc(s.n)} · ${MKT.cur}${fmt(s.px, 2)} · RS ${s.rs ?? '–'} · ${esc(s.sp.note)}${s.sp.acc ? ` · ${s.sp.acc} heavy-volume up day${s.sp.acc > 1 ? 's' : ''}` : ''}</p><a href="${tv(s.t)}" target="_blank" rel="noopener">Chart ↗</a></details></li>`).join('')}</ul>` : '<p class="note gempty">None today.</p>') + '</section>';
   }).join('');
   const n = g => by[g].length;
   const sorted = g => by[g].slice().sort((x, y) => vr[x.vd.lv] - vr[y.vd.lv] || ((g === 'C' || g === 'D') ? (x.s.rs ?? 0) - (y.s.rs ?? 0) : (y.s.rs ?? 0) - (x.s.rs ?? 0))).map(x => x.s.t);
@@ -155,8 +156,8 @@ window.BPMega = () => {
   const g = D.rotation?.groups ?? [], byG = new Map(g.map(x => [x.g, x])), n = g.length;
   if (!window.__megaInit) {
     window.__megaInit = true;
-    $('#mega-cap').value = store.get('mega.cap', '200');
-    $('#mega-dv').value = store.get('mega.dv', D.mode === 'demo' ? '250' : '1000');
+    $('#mega-cap').value = store.get('mega.cap', MKT.megaCap);
+    $('#mega-dv').value = store.get('mega.dv', D.mode === 'demo' ? MKT.megaDvDemo : MKT.megaDv);
     ['#mega-cap', '#mega-dv'].forEach(q => $(q).addEventListener('input', () => {
       store.set('mega.cap', $('#mega-cap').value); store.set('mega.dv', $('#mega-dv').value); window.BPMega(); window.BPGrades?.(); window.BPAI?.(); }));
   }
@@ -166,8 +167,8 @@ window.BPMega = () => {
     const vd = window.BPVerdict(s);
     return {...s, gr: x?.rank ?? null, gn: n, gs: x?.score ?? null, gmv: x?.prev != null ? x.prev - x.rank : 0, gh: x?.hist ?? [], vd, vds: {good: 4, short: 3, neu: 2, bad: 1}[vd.lv]};
   });
-  const dvTxt = dv >= 1000 ? `$${dv / 1000}B` : `$${dv}M`;
-  $('#mega-count').innerHTML = `<b>${rows.length}</b> stocks worth $${cap}B+ trading ${dvTxt}+ a day.${rows.length < 10 && dv > 250 ? ' Loosen the daily-volume filter to see more.' : ''}`;
+  const dvTxt = MKT.dvTxt(dv);
+  $('#mega-count').innerHTML = `<b>${rows.length}</b> stocks worth ${MKT.capTxt(cap)}+ trading ${dvTxt}+ a day.${rows.length < 10 && dv > MKT.megaLoose ? ' Loosen the daily-volume filter to see more.' : ''}`;
   B().table('mega-tbl', rows, ['t', 'vds', 'ind', 'grp', 'gs', 'gtr', 'px', 'c1', 'r20', 'r63', 'rs', 'vars', 'trd', 'x50', 'adr', 'rv', 'd52', 'ed'], 'gs');
   const inds = {};
   for (const r of rows) (inds[r.ind] ??= {g: byG.get(r.ind), a: []}).a.push(r);
@@ -202,7 +203,7 @@ window.BPMonitor = (nShow) => {
     box('Quarter trend', `${last.u25q} / ${last.d25q}`, last.u25q > last.d25q ? 'up 25% beats down 25%: bull phase' : 'down 25% beats up 25%: bear phase', last.u25q > last.d25q ? 'pos' : 'neg');
   const rows = H.slice(-nShow).map((x, j) => ({x, i: H.length - nShow + j})).reverse();
   const big = x => x.n && x.up4 >= 0.04 * x.n;
-  const th = ['Date', 'Up 4%', 'Down 4%', '5-day ratio', '10-day ratio', 'Up 25% qtr', 'Down 25% qtr', 'Up 25% mo', 'Down 25% mo', 'Up 50% mo', 'Down 50% mo', 'Up 13% 34d', 'Down 13% 34d', '% above 40d', 'S&P 500'];
+  const th = ['Date', 'Up 4%', 'Down 4%', '5-day ratio', '10-day ratio', 'Up 25% qtr', 'Down 25% qtr', 'Up 25% mo', 'Down 25% mo', 'Up 50% mo', 'Down 50% mo', 'Up 13% 34d', 'Down 13% 34d', '% above 40d', MKT.nSpx];
   $('#mm-tbl').innerHTML = `<table><thead><tr>${th.map((h, k) => `<th class="${k ? 'num' : ''}" style="cursor:default">${h}</th>`).join('')}</tr></thead><tbody>` + rows.map(({x, i}) => {
     const a = mmRatio(H, i, 5), b = mmRatio(H, i, 10), [u4, d4] = pair(x.up4, x.dn4), [uq, dq] = pair(x.u25q, x.d25q), [um, dm] = pair(x.thUp, x.thDn), [u5, d5] = pair(x.up50, x.d50m), [u13, d13] = pair(x.u13, x.d13);
     const t = x.t40 <= 20 ? 'g' : x.t40 >= 80 ? 'r' : '';

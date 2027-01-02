@@ -5,7 +5,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const fmt = (v, d = 1) => v == null || isNaN(v) ? '–' : Number(v).toFixed(d);
 const sgn = (v, d = 1) => v == null ? '–' : (v > 0 ? '+' : '') + Number(v).toFixed(d);
 const pctCls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
-const money = v => '$' + Math.round(v).toLocaleString('en-US');
+const money = v => MKT.cur + Math.round(v).toLocaleString(MKT.loc);
 const REG = [
   {k:'Broad strength', c:'var(--up)', min:65},
   {k:'Constructive', c:'var(--up2)', min:50},
@@ -16,14 +16,14 @@ const regColor = s => REG.find(r => s >= r.min).c;
 const parseD = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const dShort = s => parseD(s).toLocaleDateString('en-US', {month:'short', day:'numeric'});
 const dLong = s => parseD(s).toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', year:'numeric'});
-const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bp.' + k)) ?? d; } catch { return d; } },
-                set(k, v) { try { localStorage.setItem('bp.' + k, JSON.stringify(v)); } catch {} } };
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(MKT.store + k)) ?? d; } catch { return d; } },
+                set(k, v) { try { localStorage.setItem(MKT.store + k, JSON.stringify(v)); } catch {} } };
 
 let D, H, S, range = store.get('range', 126);
 
 /* ---------- loading with real progress ---------- */
 async function load() {
-  const res = await fetch('data/us.json', {cache: 'no-cache'});
+  const res = await fetch('data/' + MKT.file, {cache: 'no-cache'});
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const reader = res.body?.getReader?.();
   if (!reader) return res.json();
@@ -46,22 +46,22 @@ function hero() {
   const dir = Math.abs(ch) < 2 ? 'holding steady' : ch > 0 ? `up ${fmt(ch, 0)} points in a week` : `down ${fmt(-ch, 0)} points in a week`;
   $('#title').textContent = `${last.regime}: breadth scores ${fmt(last.score, 0)} of 100, ${dir}`;
   const net52 = last.nh52 - last.nl52;
-  $('#lede').textContent = `${fmt(last.p50, 0)}% of ${D.universe.toLocaleString()} liquid US stocks trade above their 50-day average and ${fmt(last.p200, 0)}% above their 200-day. ` +
+  $('#lede').textContent = `${fmt(last.p50, 0)}% of ${D.universe.toLocaleString()} ${MKT.liquidName} trade above their 50-day average and ${fmt(last.p200, 0)}% above their 200-day. ` +
     `${last.nh52} made 52-week highs against ${last.nl52} ${last.nl52 === 1 ? 'low' : 'lows'} (${sgn(net52, 0)} net). Session of ${dLong(last.d)}.`;
-  const et = new Date(new Date().toLocaleString('en-US', {timeZone: 'America/New_York'})), mins = et.getHours() * 60 + et.getMinutes();
+  const et = new Date(new Date().toLocaleString('en-US', {timeZone: MKT.tz})), mins = et.getHours() * 60 + et.getMinutes();
   const etD = `${et.getFullYear()}-${String(et.getMonth() + 1).padStart(2, '0')}-${String(et.getDate()).padStart(2, '0')}`;
-  const isOpen = et.getDay() > 0 && et.getDay() < 6 && !(window.NYSE_HOLIDAYS ?? []).some(h => h[0] === etD) && mins >= 570 && mins < 960;
+  const isOpen = et.getDay() > 0 && et.getDay() < 6 && !(window.NYSE_HOLIDAYS ?? []).some(h => h[0] === etD) && mins >= MKT.open && mins < MKT.close;
   const ago = Math.round((Date.now() - new Date(D.generatedAt)) / 60000);
   $('#meta').innerHTML = `Market ${isOpen ? 'open' : 'closed'} · <span class="refr" title="Data built ${esc(new Date(D.generatedAt).toLocaleString())}">Refreshed <b>${esc(new Date(D.generatedAt).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'}))}</b> (${ago < 1 ? 'just now' : ago < 90 ? ago + ' min ago' : ago < 2880 ? Math.round(ago / 60) + ' h ago' : Math.round(ago / 1440) + ' d ago'})</span> · prices to ${esc(dLong(D.asOf))} · ${D.mode !== 'live' ? '<span class="tag">Demo data</span>' : isOpen && ago > 60 ? `<span class="tag stale" title="The 30-minute refresh has not run or failed since ${esc(new Date(D.generatedAt).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}))}. Check the Actions tab on GitHub.">Not refreshing</span>` : '<span class="tag live">Live data</span>'}`;
   $('#src').textContent = `Source: ${D.source}. Built ${new Date(D.generatedAt).toLocaleString()}.`;
   const so = D.extras?.sources ?? {};
-  $('#src2').textContent = `Earnings: ${so.earnings ?? 'not loaded'}. Economic calendar: ${so.econ ?? 'not loaded'}. News: ${so.news ?? 'not loaded (needs free Finnhub key)'}. Put/call: Cboe daily statistics. Distribution days: computed from index price and volume.`;
+  $('#src2').textContent = `Earnings: ${so.earnings ?? 'not loaded'}. Economic calendar: ${so.econ ?? 'not loaded'}. News: ${so.news ?? 'not loaded (needs free Finnhub key)'}.${MKT.id === 'us' ? ' Put/call: Cboe daily statistics.' : ''} Distribution days: computed from index price and volume.`;
 }
 
 /* ---------- data-update failure banner (status.json is written by every workflow run) ---------- */
 async function buildStatus() {
   try {
-    const r = await fetch('data/status.json?t=' + Date.now()); if (!r.ok) return;
+    const r = await fetch(`data/${MKT.statusFile}?t=` + Date.now()); if (!r.ok) return;
     const st = await r.json(), el = $('#buildfail'); if (!el) return;
     if (st.ok === false) {
       el.hidden = false;
@@ -180,32 +180,32 @@ function drawStgFig() {
 /* ---------- market breadth today (index cards, breadth and momentum bars) ---------- */
 let bxSel = store.get('bx.sel', 'all');
 function breadthToday() {
-  const NAMES = {all: 'All stocks', spx: 'S&P 500', ndx: 'Nasdaq 100', rut: 'Russell 2000'};
+  const NAMES = {all: 'All stocks', spx: MKT.nSpx, ndx: MKT.nNdx, rut: MKT.nRut};
   const BX = D.bx ?? {};
   if (bxSel !== 'all' && !BX[bxSel]) bxSel = 'all';
   const L = bxSel === 'all' ? H.at(-1) : BX[bxSel];
   const I = Object.fromEntries((D.indices ?? []).map(i => [i.sym, i]));
-  const cards = [['spx', '^GSPC'], ['ndx', '^NDX'], ['rut', '^RUT']];
+  const cards = [['spx', MKT.spx], ['ndx', MKT.ndx], ['rut', MKT.rut]];
   const idxCards = cards.map(([k, sym]) => {
     const e = I[sym], ok = !!BX[k];
     const sub = ok ? `${BX[k].n.toLocaleString()} stocks` : 'members not available';
     const body = !e || e.last == null ? '<div class="bx-px">–</div>' : (() => {
       const ch = e.c1 == null ? null : e.last - e.last / (1 + e.c1 / 100), c = (e.c1 ?? 0) >= 0 ? 'bx-up' : 'bx-dn';
-      return `<div class="bx-px">${e.last.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div><div class="bx-ch ${c}"><span>${ch == null ? '' : (ch >= 0 ? '+' : '') + ch.toFixed(2)}</span><span>${e.c1 == null ? '' : (e.c1 >= 0 ? '+' : '') + e.c1.toFixed(2) + '%'}</span></div>`;
+      return `<div class="bx-px">${e.last.toLocaleString(MKT.loc, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div><div class="bx-ch ${c}"><span>${ch == null ? '' : (ch >= 0 ? '+' : '') + ch.toFixed(2)}</span><span>${e.c1 == null ? '' : (e.c1 >= 0 ? '+' : '') + e.c1.toFixed(2) + '%'}</span></div>`;
     })();
     return `<div class="bx-ic static"><span class="bx-nm"><b>${NAMES[k]}</b><small>${sub}</small></span>${body}</div>`;
   }).join('');
   if ($('#idx-cards')) $('#idx-cards').innerHTML = idxCards;   // index cards live in Indexes & VIX
-  const MK = D.mkts ?? [], MKC = {VIX: '#16a34a', SPY: '#111827', QQQ: '#1d4ed8', IWM: '#0ea5e9', KOSPI: '#0f766e', BTCUSD: '#f7931a', GOLD: '#c9a227', SILVER: '#9ca3af', OILUSD: '#1f2937'};
+  const MK = D.mkts ?? [], MKC = MKT.cards;
   if ($('#mk-cards')) $('#mk-cards').innerHTML = MK.length ? MK.map(m => {
     const up = (m.c1 ?? 0) >= 0, c = up ? 'bx-up' : 'bx-dn', dp = m.last >= 1000 ? 0 : 2;
     return `<div class="mk-c" title="${esc(m.name)}${m.at ? ' · ' + m.at : ''}"><div class="mk-h"><i style="background:${MKC[m.lab] ?? 'var(--neu-d)'}">${esc(m.lab[0])}</i><b>${esc(m.lab)}</b></div>` +
-      `<div class="mk-px">${m.last.toLocaleString('en-US', {minimumFractionDigits: dp, maximumFractionDigits: dp})}</div>` +
-      `<div class="bx-ch ${c}"><span>${(m.ch >= 0 ? '+' : '') + m.ch.toLocaleString('en-US', {minimumFractionDigits: dp, maximumFractionDigits: dp})}</span><span>${(up ? '+' : '') + m.c1.toFixed(2)}%</span></div></div>`;
+      `<div class="mk-px">${m.last.toLocaleString(MKT.loc, {minimumFractionDigits: dp, maximumFractionDigits: dp})}</div>` +
+      `<div class="bx-ch ${c}"><span>${(m.ch >= 0 ? '+' : '') + m.ch.toLocaleString(MKT.loc, {minimumFractionDigits: dp, maximumFractionDigits: dp})}</span><span>${(up ? '+' : '') + m.c1.toFixed(2)}%</span></div></div>`;
   }).join('') : '<div class="empty">Market cards appear after the next data run.</div>';
   // Market breadth keeps a small switch to show breadth for one index's stocks
   $('#bx-idx').innerHTML = `<div class="seg" role="group" aria-label="Breadth for">${['all', ...cards.map(c => c[0])].map(k => `<button type="button" data-k="${k}" aria-pressed="${bxSel === k}"${k === 'all' || BX[k] ? '' : ' disabled'}>${NAMES[k]}</button>`).join('')}</div>`;
-  $('#bx-scope').innerHTML = `Breadth below: <b>${NAMES[bxSel]}</b>${bxSel === 'all' ? ` (${(H.at(-1).n ?? D.universe).toLocaleString()} US stocks above $1B)` : ` members (${L.n.toLocaleString()} of ${L.members.toLocaleString()} with prices${/^proxy/.test(D.bxSrc?.[bxSel] ?? '') ? '; approximated as US stocks ranked 1,001 to 3,000 by market cap, the rule Russell uses' : ''})`}` +
+  $('#bx-scope').innerHTML = `Breadth below: <b>${NAMES[bxSel]}</b>${bxSel === 'all' ? ` (${(H.at(-1).n ?? D.universe).toLocaleString()} ${MKT.bigCap})` : ` members (${L.n.toLocaleString()} of ${L.members.toLocaleString()} with prices${/^proxy/.test(D.bxSrc?.[bxSel] ?? '') ? '; approximated as US stocks ranked 1,001 to 3,000 by market cap, the rule Russell uses' : ''})`}` +
     '';
   $$('#bx-idx [data-k], #bx-scope [data-k]').forEach(b => b.onclick = () => { bxSel = bxSel === b.dataset.k ? 'all' : b.dataset.k; store.set('bx.sel', bxSel); breadthToday(); });
   const bar = (title, u, d, lu, ld) => {
@@ -248,26 +248,26 @@ function signals() {
   add('New highs vs lows', L.nh52 > L.nl52 ? 'good' : L.nh52 === L.nl52 ? 'warn' : 'bad',
     `${L.nh52} stocks at 52-week highs, ${L.nl52} at 52-week lows.`,
     {v: `${L.nh52} : ${L.nl52}`, w: 'highs : lows', p: L.nh52 / Math.max(1, L.nh52 + L.nl52)});
-  const sp = idx('^GSPC');
-  if (sp) add('S&P 500 trend', sp.a50 && sp.a200 ? 'good' : sp.a200 ? 'warn' : 'bad',
+  const sp = idx(MKT.spx);
+  if (sp) add(`${MKT.nSpx} trend`, sp.a50 && sp.a200 ? 'good' : sp.a200 ? 'warn' : 'bad',
     `${sp.a50 ? 'Above' : 'Below'} its 50-day and ${sp.a200 ? 'above' : 'below'} its 200-day average, ${fmt(sp.d52)}% off its 52-week high.`,
     {v: sp.a50 && sp.a200 ? 'Uptrend' : sp.a200 ? 'Pullback' : sp.a50 ? 'Rebound' : 'Downtrend', w: `${fmt(sp.d52)}% off high`, p: sp.a50 && sp.a200 ? 0.83 : sp.a200 ? 0.5 : sp.a50 ? 0.25 : 0.12});
-  const rsp = idx('RSP'), spy = idx('SPY');
+  const rsp = idx(MKT.rsp), spy = idx(MKT.spy);
   if (sp && rsp && spy) {
     const gap = rsp.r20 - spy.r20, narrow = sp.d52 <= 3 && L.p50 < 55;
     add('Broad or narrow', narrow ? 'bad' : gap < -2 ? 'warn' : 'good',
       narrow ? `The index is near its high but only ${fmt(L.p50, 0)}% of stocks are above their 50-day: a narrow rally.` :
-      `Equal-weight S&P ${gap >= 0 ? 'leads' : 'trails'} the regular one by ${fmt(Math.abs(gap))} points over 20 sessions${gap < -2 ? ': big stocks are doing the lifting' : ': the average stock is keeping up'}.`,
+      `Equal-weight ${MKT.nSpxShort} ${gap >= 0 ? 'leads' : 'trails'} the regular one by ${fmt(Math.abs(gap))} points over 20 sessions${gap < -2 ? ': big stocks are doing the lifting' : ': the average stock is keeping up'}.`,
       {v: narrow ? 'Narrow' : gap < -2 ? 'Top-heavy' : 'Broad', w: `equal-weight ${sgn(gap)} pts`, p: narrow ? 0.17 : at(gap, -8, -5, -2, 4)});
   }
-  const ddc = X().dist?.['^GSPC']?.count;
+  const ddc = X().dist?.[MKT.spx]?.count;
   if (ddc != null) add('Big-money selling', ddc <= 3 ? 'good' : ddc <= 5 ? 'warn' : 'bad',
-    `${ddc} distribution days on the S&P 500 in the last 25 sessions${ddc <= 3 ? ': normal' : ddc <= 5 ? ': building up' : ': heavy, often seen before corrections'}.`,
+    `${ddc} distribution days on the ${MKT.nSpx} in the last 25 sessions${ddc <= 3 ? ': normal' : ddc <= 5 ? ': building up' : ': heavy, often seen before corrections'}.`,
     {v: `${ddc} ${ddc === 1 ? 'day' : 'days'}`, w: ddc <= 3 ? 'normal selling' : ddc <= 5 ? 'building up' : 'heavy selling', p: at(ddc, 9, 5.5, 3.5, 0)});
-  const vix = idx('^VIX');
-  if (vix) add('Fear gauge (VIX)', vix.last < 25 ? 'good' : vix.last < 30 ? 'warn' : 'bad',
-    `${fmt(vix.last)}: ${vix.last < 15 ? 'calm' : vix.last < 25 ? 'normal' : vix.last < 30 ? 'stressed' : 'panic'}.`,
-    {v: fmt(vix.last), w: vix.last < 15 ? 'calm' : vix.last < 25 ? 'normal' : vix.last < 30 ? 'stressed' : 'panic', p: at(vix.last, 45, 30, 25, 10)});
+  const vix = idx(MKT.vix), [v1, v2, v3, vHi, vLo] = MKT.vixCuts;
+  if (vix) add(MKT.nVixCheck, vix.last < v2 ? 'good' : vix.last < v3 ? 'warn' : 'bad',
+    `${fmt(vix.last)}: ${vix.last < v1 ? 'calm' : vix.last < v2 ? 'normal' : vix.last < v3 ? 'stressed' : 'panic'}.`,
+    {v: fmt(vix.last), w: vix.last < v1 ? 'calm' : vix.last < v2 ? 'normal' : vix.last < v3 ? 'stressed' : 'panic', p: at(vix.last, vHi, v3, v2, vLo)});
   const hh = H.slice(-10), u10 = hh.reduce((a, x) => a + (x.up4 ?? 0), 0), d10 = hh.reduce((a, x) => a + (x.dn4 ?? 0), 0);
   if (L.up4 != null) { const r = d10 ? u10 / d10 : (u10 ? 99 : 1);
     add('Breakout odds', r >= 2 ? 'good' : r > 0.5 ? 'warn' : 'bad',
@@ -305,11 +305,11 @@ function indexes() {
   if (!I.length) { $('#idx-tbl').innerHTML = '<div class="empty">Index data was not available in this build.</div>'; return; }
   const yes = (b, inv) => `<span class="dot" style="background:${b !== !!inv ? 'var(--up)' : 'var(--dn)'}"></span>${b ? 'Yes' : 'No'}`;
   $('#idx-tbl').innerHTML = `<table><thead><tr><th style="cursor:default">Index</th><th class="num" style="cursor:default">Last</th><th class="num" style="cursor:default">Day</th><th class="num" style="cursor:default">1 month</th><th class="num" style="cursor:default">3 months</th><th class="num" style="cursor:default">Off high</th><th style="cursor:default">Above 50d</th><th style="cursor:default">Above 200d</th><th style="cursor:default">6 months</th></tr></thead><tbody>` +
-    I.map(i => { const v = i.sym === '^VIX', sp = i.spark.slice(i.sym === 'BTC-USD' ? -183 : -126); return `${i.sym === 'BTC-USD' ? '<tr class="idx-sep"><td colspan="9"><span class="pin">Crypto &amp; commodities</span></td></tr>' : ''}<tr><td>${esc(i.name)}</td><td class="num">${esc(i.last.toLocaleString('en-US', {maximumFractionDigits: 2}))}</td>` +
+    I.map(i => { const v = i.sym === MKT.vix, sp = i.spark.slice(i.sym === MKT.sepLong ? -183 : -126); return `${i.sym === MKT.sep ? '<tr class="idx-sep"><td colspan="9"><span class="pin">' + esc(MKT.sepName) + '</span></td></tr>' : ''}<tr><td>${esc(i.name)}</td><td class="num">${esc(i.last.toLocaleString(MKT.loc, {maximumFractionDigits: 2}))}</td>` +
       ['c1', 'r20', 'r63'].map(k => `<td class="num"><span class="${v ? pctCls(-i[k]) : pctCls(i[k])}">${sgn(i[k])}%</span></td>`).join('') +
       `<td class="num">${v ? '–' : fmt(i.d52) + '%'}</td><td>${yes(i.a50, v)}</td><td>${yes(i.a200, v)}</td><td>${spark(sp, v ? sp.at(-1) <= sp[0] : sp.at(-1) >= sp[0])}</td></tr>`; }).join('') + '</tbody></table>';
-  const sp = idx('^GSPC'), rsp = idx('RSP'), vix = idx('^VIX');
-  if (sp) $('#idx-title').textContent = `S&P 500 is ${sp.d52 < 1 ? 'at' : fmt(sp.d52) + '% below'} its 52-week high` + (vix ? `, with the VIX at ${fmt(vix.last)} (${vix.last < 15 ? 'calm' : vix.last < 25 ? 'normal' : vix.last < 30 ? 'stressed' : 'panic'})` : '');
+  const sp = idx(MKT.spx), rsp = idx(MKT.rsp), vix = idx(MKT.vix);
+  if (sp) $('#idx-title').textContent = `${MKT.nSpx} is ${sp.d52 < 1 ? 'at' : fmt(sp.d52) + '% below'} its 52-week high` + (vix ? `, with ${MKT.id === 'us' ? 'the VIX' : MKT.nVix} at ${fmt(vix.last)} (${vix.last < MKT.vixCuts[0] ? 'calm' : vix.last < MKT.vixCuts[1] ? 'normal' : vix.last < MKT.vixCuts[2] ? 'stressed' : 'panic'})` : '');
 }
 
 /* ---------- sectors ---------- */
@@ -328,7 +328,7 @@ function sectors() {
 }
 
 /* ---------- table helper ---------- */
-const tv = t => `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(t)}`;
+const tv = t => `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(MKT.tv(t))}`;
 const rsBadge = v => v == null ? '–' : `<span class="rs" style="background:${v >= 80 ? 'var(--up)' : v >= 50 ? 'var(--up2)' : v >= 30 ? 'var(--mid)' : 'var(--dn)'}">${v}</span>`;
 // where the price sits against its zone (green band); the dot is the price now
 const zoneBar = s => { const {lo, hi} = s.ch, w = (hi - lo) || 1, a = lo - w, b = hi + 2 * w, at = v => Math.min(98, Math.max(2, 100 * (v - a) / (b - a)));
@@ -354,7 +354,7 @@ const COL = {
   mbq: {h: '2LYNCH', num: 1, f: s => `<span class="lynch">${s.mb.chk.map((ok, i) => `<i class="${ok ? 'ok' : ''}" title="${['Not up 2 days in a row', 'Linear prior move or flat base', 'Young move (≤2 earlier bursts in 30 days)', 'Prior day down or narrow', 'Tight base on drying volume', 'Closed near the high/low'][i]}: ${ok ? 'pass' : 'fail'}">${'2LYNCH'[i]}</i>`).join('')}</span> <b>${s.mb.n}</b>/6`},
   mbvr: {h: 'Volume vs avg', num: 1, f: s => s.mbvr == null ? '–' : `<span class="${s.mbvr >= 1.5 ? 'pos' : ''}">${fmt(s.mbvr, 1)}×</span>`},
   mbti: {h: 'TI65', num: 1, f: s => s.mbti == null ? '–' : `<span class="${s.mb.d === 'up' ? (s.mbti >= 1.05 ? 'pos' : '') : (s.mbti <= 0.95 ? 'neg' : '')}">${fmt(s.mbti, 2)}</span>`},
-  mbplan: {h: 'Plan (next day)', f: s => `${s.mb.d === 'up' ? 'Buy above' : 'Short / puts below'} <b>$${fmt(s.mbe, 2)}</b>, stop $${fmt(s.mbs, 2)} <small class="note">(${fmt(s.mbr, 1)}%)</small>`},
+  mbplan: {h: 'Plan (next day)', f: s => `${s.mb.d === 'up' ? 'Buy above' : 'Short / puts below'} <b>${MKT.cur}${fmt(s.mbe, 2)}</b>, stop ${MKT.cur}${fmt(s.mbs, 2)} <small class="note">(${fmt(s.mbr, 1)}%)</small>`},
   grp: {h: 'Group rank', num: 1, f: s => s.gr == null ? '–' : `<b>#${s.gr}</b> <small class="note">of ${s.gn}</small>${s.gmv ? ` <span class="${s.gmv > 0 ? 'pos' : 'neg'}">${s.gmv > 0 ? '▲' : '▼'}${Math.abs(s.gmv)}</span>` : ''}`},
   gs: {h: 'Group score', num: 1, f: s => s.gs == null ? '–' : `<span class="gsb"><i style="width:${s.gs}%;background:${s.gs >= 70 ? 'var(--up)' : s.gs >= 40 ? 'var(--neu)' : 'var(--dn)'}"></i></span>${fmt(s.gs, 0)}`},
   gtr: {h: 'Group, 13 wks', f: s => s.gh?.length > 1 ? spark(s.gh, s.gh.at(-1) >= s.gh[0]) : '–'},
@@ -362,12 +362,12 @@ const COL = {
   x50: {h: 'ATR over 50d', num: 1, f: s => s.x50 == null ? '–' : `<span class="${s.x50 > 4 ? 'neg' : ''}">${fmt(s.x50, 1)}</span>`},
   cx: {h: 'ADR over 9 EMA', num: 1, f: s => `<span class="${s.cx > 2 ? 'neg' : ''}">${fmt(s.cx, 1)}</span>`},
   cx20: {h: 'ADR over 20 EMA', num: 1, f: s => `<span class="${s.cx20 > 3 ? 'neg' : ''}">${fmt(s.cx20, 1)}</span>`},
-  czone: {h: 'Buy zone', num: 1, f: s => !s.ch ? '–' : `<span style="white-space:nowrap">$${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>${zoneBar(s)}`},
+  czone: {h: 'Buy zone', num: 1, f: s => !s.ch ? '–' : `<span style="white-space:nowrap">${MKT.cur}${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>${zoneBar(s)}`},
   cgo: {h: 'Drop to alert', num: 1, f: s => fmt(s.cgo, 1) + '%'},
   crisk: {h: 'Stop distance', num: 1, f: s => s.crisk <= 0 ? '–' : `<span class="${s.crisk > 8 ? 'neg' : ''}">${fmt(s.crisk, 1)}%</span>`},
   sx: {h: 'ADR vs 9 EMA', num: 1, f: s => `<span class="${s.cx < -2 ? 'neg' : ''}">${fmt(s.cx, 1)}</span>`},
   sx20: {h: 'ADR vs 20 EMA', num: 1, f: s => `<span class="${s.cx20 < -3 ? 'neg' : ''}">${fmt(s.cx20, 1)}</span>`},
-  szone: {h: 'Short zone', num: 1, f: s => !s.ch ? '–' : `<span style="white-space:nowrap">$${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>${zoneBar(s)}`},
+  szone: {h: 'Short zone', num: 1, f: s => !s.ch ? '–' : `<span style="white-space:nowrap">${MKT.cur}${fmt(s.ch.lo, 2)}–${fmt(s.ch.hi, 2)}</span>${zoneBar(s)}`},
   sgo: {h: 'Bounce to alert', num: 1, f: s => fmt(s.cgo, 1) + '%'},
   cvd: {h: '5d volume vs avg', num: 1, f: s => s.cvd == null ? '–' : `<span class="${s.cvd < 0.8 ? 'pos' : ''}">${fmt(s.cvd, 1)}×</span>`},
   ed: {h: 'Earnings', f: s => s.ed != null && s.ed >= 0 ? (s.ed <= 14 ? `<span class="ebadge">${esc(dShort(s.e))} · ${s.ed}d</span>` : esc(dShort(s.e))) : ''},
@@ -438,13 +438,13 @@ const etfName = e => canDrill(e) ? window.BPDrillBtn(e.sym) : `<a href="${tv(e.s
 function etfs() {
   const E = D.etfs ?? [], per = $('#etf-per').value;
   if (!E.length) { $('#etf-body').innerHTML = '<div class="empty">ETF data was not available in this build.</div>'; return; }
-  const spy = E.find(e => e.sym === 'SPY'), HF = D.etfHold?.funds ?? {};
+  const spy = E.find(e => e.sym === MKT.spy), HF = D.etfHold?.funds ?? {};
   // the headline describes the list on screen: industry funds (not commodities/bonds), or only funds with holdings in Stocks by RS
   const pool = etfView === 'hold' ? E.filter(e => HF[e.sym]) : E.filter(e => !['Broad market', 'Sectors', 'Commodities, bonds & crypto'].includes(e.grp));
   const best = [...pool].filter(e => e[per] != null).sort((a, b) => b[per] - a[per])[0];
-  const beat = E.filter(e => e.vs != null && e.vs > 0 && e.sym !== 'SPY').length;
+  const beat = E.filter(e => e.vs != null && e.vs > 0 && e.sym !== MKT.spy).length;
   const what = etfView === 'hold' ? `the ${pool.length} funds with holdings` : 'industry ETFs';
-  $('#etf-title').textContent = best ? `${best.sym} (${best.name}) leads ${what} ${per === 'rs' ? 'on RS rating' : `over ${PER[per]}, ${sgn(best[per])}%`}; ${beat} of ${E.length - 1} funds beat SPY over 3 months` : 'Industry group ETFs';
+  $('#etf-title').textContent = best ? `${best.sym} (${best.name}) leads ${what} ${per === 'rs' ? 'on RS rating' : `over ${PER[per]}, ${sgn(best[per])}%`}; ${beat} of ${E.length - 1} funds beat ${MKT.spy} over 3 months` : 'Industry group ETFs';
   const dots = e => `<span class="tdots" title="Above 20 EMA / 50 SMA / 200 SMA">${[e.a20, e.a50, e.a200].map(b => `<i style="background:${b == null ? 'var(--g0)' : b ? 'var(--up)' : 'var(--dn)'}"></i>`).join('')}</span>`;
   const pc = v => v == null ? '–' : `<span class="${pctCls(v)}">${sgn(v)}%</span>`;
   $('#etf-minrs-l').hidden = $('#etf-find-l').hidden = $('#etf-open-l').hidden = $('#etf-legend').hidden = etfView !== 'hold';
@@ -457,22 +457,22 @@ function etfs() {
     }
     const mx = Math.max(1, ...rows.map(e => Math.abs(e[per]))), z = rows.some(e => e[per] < 0) ? 50 : 0, sc = z ? 50 : 100;
     const sp = spy?.[per];
-    $('#etf-body').innerHTML = rows.map(e => { const w = sc * Math.abs(e[per]) / mx; return `<div class="ebar"${drill(e)}><span class="n">${etfName(e)} <small>${esc(e.name)}</small></span><div class="t">${z ? `<b style="left:50%"></b>` : ''}${sp != null && e.sym !== 'SPY' ? `<b style="left:${z + sc * sp / mx}%;background:var(--acc)" title="SPY"></b>` : ''}<i style="${e[per] >= 0 ? `left:${z}%` : `left:${z - w}%`};width:${w}%;background:${e.sym === 'SPY' || e.sym === 'QQQ' ? 'var(--acc)' : e[per] >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></div><span class="v ${pctCls(e[per])}">${sgn(e[per])}%</span></div>`; }).join('') +
-      `<p class="note" style="margin-top:8px">Orange tick = SPY's return over the same period. SPY and QQQ bars are orange.</p>`;
+    $('#etf-body').innerHTML = rows.map(e => { const w = sc * Math.abs(e[per]) / mx; return `<div class="ebar"${drill(e)}><span class="n">${etfName(e)} <small>${esc(e.name)}</small></span><div class="t">${z ? `<b style="left:50%"></b>` : ''}${sp != null && e.sym !== MKT.spy ? `<b style="left:${z + sc * sp / mx}%;background:var(--acc)" title="${MKT.spy}"></b>` : ''}<i style="${e[per] >= 0 ? `left:${z}%` : `left:${z - w}%`};width:${w}%;background:${e.sym === MKT.spy || e.sym === MKT.qqq ? 'var(--acc)' : e[per] >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></div><span class="v ${pctCls(e[per])}">${sgn(e[per])}%</span></div>`; }).join('') +
+      `<p class="note" style="margin-top:8px">Orange tick = ${MKT.spy}'s return over the same period. ${MKT.spy} and ${MKT.qqq} bars are orange.</p>`;
     return;
   }
   const groups = [...new Set(E.map(e => e.grp))];
   // compact table: Day, 1M and 3M always; the period you pick is added (and highlighted) if it isn't one of them
   const PC = [['c1', 'Day'], ['r5', '1W'], ['r20', '1M'], ['r63', '3M'], ['r126', '6M'], ['ytd', 'YTD']].filter(([k]) => ['c1', 'r20', 'r63'].includes(k) || k === per);
-  const rot = e => { if (e.sym === 'SPY' || spy?.r20 == null || e.r20 == null || e.vs == null) return ''; const x = e.vs, y = e.r20 - spy.r20;
+  const rot = e => { if (e.sym === MKT.spy || spy?.r20 == null || e.r20 == null || e.vs == null) return ''; const x = e.vs, y = e.r20 - spy.r20;
     const q = x >= 0 ? (y >= 0 ? ['Leading', 'q-lead'] : ['Weakening', 'q-weak']) : (y >= 0 ? ['Improving', 'q-imp'] : ['Lagging', 'q-lag']);
-    return `<span class="mm-q ${q[1]}" title="3M ${sgn(x)} pts and 1M ${sgn(y)} pts vs SPY">${q[0]}</span>`; };
+    return `<span class="mm-q ${q[1]}" title="3M ${sgn(x)} pts and 1M ${sgn(y)} pts vs ${MKT.spy}">${q[0]}</span>`; };
   const nC = 6 + PC.length;
   $('#etf-body').innerHTML = `<div class="scroll"><table class="etf"><thead><tr><th style="cursor:default">ETF</th><th class="num" style="cursor:default">Last</th>` +
     PC.map(([k, h]) => `<th class="num${k === per ? ' sortcol' : ''}" style="cursor:default"${k === per ? ' title="Rows in each group are sorted by this column"' : ''}>${h}${k === per ? ' ▼' : ''}</th>`).join('') +
-    `<th class="num" style="cursor:default">vs SPY 3M</th><th style="cursor:default">Rotation</th><th style="cursor:default">Trend</th><th class="num${per === 'rs' ? ' sortcol' : ''}" style="cursor:default">RS${per === 'rs' ? ' ▼' : ''}</th><th style="cursor:default">6 months</th></tr></thead><tbody>` +
+    `<th class="num" style="cursor:default">vs ${MKT.id === 'us' ? 'SPY' : 'Nifty'} 3M</th><th style="cursor:default">Rotation</th><th style="cursor:default">Trend</th><th class="num${per === 'rs' ? ' sortcol' : ''}" style="cursor:default">RS${per === 'rs' ? ' ▼' : ''}</th><th style="cursor:default">6 months</th></tr></thead><tbody>` +
     groups.map(g => `<tr class="gh"><td colspan="${nC + 1}"><span class="pin">${esc(g)}</span></td></tr>` + E.filter(e => e.grp === g).sort((a, b) => g === 'Broad market' ? 0 : (b[per] ?? -1e9) - (a[per] ?? -1e9)).map(e =>
-      `<tr class="${e.sym === 'SPY' || e.sym === 'QQQ' ? 'spy' : ''}"${drill(e)}><td class="nm">${etfName(e)}<small>${esc(e.name)}</small></td><td class="num">${fmt(e.last, 2)}</td>` +
+      `<tr class="${e.sym === MKT.spy || e.sym === MKT.qqq ? 'spy' : ''}"${drill(e)}><td class="nm">${etfName(e)}<small>${esc(e.name)}</small></td><td class="num">${fmt(e.last, 2)}</td>` +
       PC.map(([k]) => `<td class="num${k === per ? ' sortcol' : ''}">${pc(e[k])}</td>`).join('') +
       `<td class="num">${pc(e.vs)}</td><td>${rot(e)}</td><td>${dots(e)}</td><td class="num${per === 'rs' ? ' sortcol' : ''}">${rsBadge(e.rs)}</td><td>${spark(e.spark, e.spark.at(-1) >= e.spark[0])}</td></tr>`).join('')).join('') + '</tbody></table></div>' +
     `<p class="note" style="margin-top:8px">The numbers never change with the Period buttons: they only re-sort the funds inside each group, best first, by the highlighted column (Broad market keeps its fixed order).</p>`;
@@ -502,7 +502,7 @@ function etfHoldings(E, per) {
       <span class="who" style="grid-column:auto;margin:0">${at3} of ${tracked.length} at 3-month highs</span>
       <span class="ret ${per === 'rs' ? '' : pctCls(e[per])}">${per === 'rs' ? 'RS ' + e.rs : sgn(e[per]) + '%'}</span>
     </summary><div class="chips">${chips || `<span class="note">No holdings with RS ${minRs}+.</span>`}${hidden ? `<span class="note" style="align-self:center">+${hidden} below RS ${minRs}</span>` : ''}${untr ? `<span class="note" style="align-self:center"> · ${untr} not tracked here (small or foreign)</span>` : ''}</div></details>`;
-  }).join('') + `<p class="note" style="margin-top:8px">${find ? `${rows.length} ETF${rows.length === 1 ? '' : 's'} hold ${esc(find)}. ` : ''}${(() => { const miss = E.filter(e => !HF[e.sym] && e.grp !== 'Commodities, bonds & crypto').map(e => e.sym), ca = Object.keys(D.etfHold?.cached ?? {});
+  }).join('') + `<p class="note" style="margin-top:8px">${find ? `${rows.length} ETF${rows.length === 1 ? '' : 's'} hold ${esc(find)}. ` : ''}${(() => { const miss = E.filter(e => !HF[e.sym] && e.grp !== MKT.comGroup).map(e => e.sym), ca = Object.keys(D.etfHold?.cached ?? {});
     return (miss.length ? `Holdings not available today for ${miss.join(', ')}, so they're not listed. ` : '') + (ca.length ? `Holdings for ${ca.join(', ')} are from the last good download (they change slowly). ` : ''); })()}ETFs are ordered by the selected period. Bond, commodity and crypto funds hold no stocks, so they're left out here.</p>`;
 }
 
@@ -536,10 +536,10 @@ function upcoming(n = 10) {  // one row per event, next n trading days
 }
 function events() {
   const ec = upcoming(), lastTd = tradingDaysAhead(10).at(-1);
-  const hol = (window.NYSE_HOLIDAYS ?? []).filter(([d]) => daysTo(d) >= 0 && d <= lastTd).map(([d, t]) => ({d, ev: t, why: 'NYSE schedule', hol: true}));
+  const hol = (window.NYSE_HOLIDAYS ?? []).filter(([d]) => daysTo(d) >= 0 && d <= lastTd).map(([d, t]) => ({d, ev: t, why: `${MKT.exName} schedule`, hol: true}));
   const rows = [...ec, ...hol].sort((a, b) => a.d.localeCompare(b.d));
   $('#econ').innerHTML = rows.length ? rows.map(e => `<li class="${e.imp === 'High' ? 'hi' : ''}${e.hol ? ' hol' : ''}"><time>${esc(dWk(e.d))}</time><span>${esc(e.ev)} ${impTag(e.imp)}<small>${esc(e.why)}${e.hol ? '' : ' · ' + whenTxt(e.d)}</small></span></li>`).join('')
-    : `<li><span></span><span>No Fed decisions or major US data in the next 10 trading days.</span></li>`;
+    : `<li><span></span><span>${MKT.noEvents}</span></li>`;
   if (ec.length && (D.extras?.sources?.econ ?? '').startsWith('demo')) $('#econ').insertAdjacentHTML('beforeend', '<li><span></span><span class="note">Sample data-release dates for the demo. Fed dates are the real schedule; live releases come from FRED.</span></li>');
   $('#econ-title').textContent = 'Economic calendar';
   const byDay = {};
@@ -560,8 +560,8 @@ function idxExtras() {
   const ddTxt = n => n == null ? '–' : n <= 3 ? 'normal' : n <= 5 ? 'caution' : 'heavy selling';
   const box = (lbl, v, note, cls, w = '') => `<div class="rd ${w}"><span>${esc(lbl)}</span><b>${esc(v)}</b><em class="${cls}">${esc(note)}</em></div>`;
   $('#idx-extra').innerHTML =
-    box('S&P 500 distribution days', dd['^GSPC']?.count ?? '–', `last 25 sessions: ${ddTxt(dd['^GSPC']?.count)}`, dd['^GSPC']?.count > 5 ? 'neg' : dd['^GSPC']?.count <= 3 ? 'pos' : '') +
-    box('Nasdaq distribution days', dd['^IXIC']?.count ?? '–', `last 25 sessions: ${ddTxt(dd['^IXIC']?.count)}`, dd['^IXIC']?.count > 5 ? 'neg' : dd['^IXIC']?.count <= 3 ? 'pos' : '');
+    box(`${MKT.nSpx} distribution days`, dd[MKT.spx]?.count ?? '–', `last 25 sessions: ${ddTxt(dd[MKT.spx]?.count)}`, dd[MKT.spx]?.count > 5 ? 'neg' : dd[MKT.spx]?.count <= 3 ? 'pos' : '') +
+    box(`${MKT.nDist2} distribution days`, dd[MKT.dist2]?.count ?? '–', `last 25 sessions: ${ddTxt(dd[MKT.dist2]?.count)}`, dd[MKT.dist2]?.count > 5 ? 'neg' : dd[MKT.dist2]?.count <= 3 ? 'pos' : '');
 }
 function news() {
   const n = X().news;
@@ -599,11 +599,11 @@ function shortList() {
   const mx = +$('#sh-max').value, sec = $('#sh-sec').value, dn200 = $('#sh-200').checked, onlySet = $('#sh-set').checked;
   $('#sh-v').textContent = mx;
   const g = D.rotation?.groups ?? [], byG = new Map(g.map(x => [x.g, x])), n = g.length;
-  const rows = S.filter(s => s.rs != null && s.rs <= mx && !s.a50 && (s.dv ?? 0) >= 20 && (!sec || s.sec === sec) && (!dn200 || (!s.a200 && s.u200 === false)))
+  const rows = S.filter(s => s.rs != null && s.rs <= mx && !s.a50 && (s.dv ?? 0) >= MKT.dvMin && (!sec || s.sec === sec) && (!dn200 || (!s.a200 && s.u200 === false)))
     .map(s => { const vd = window.BPVerdict(s), x = byG.get(s.ind); return {...s, vd, vds: {short: 4, sw: 3, neu: 2, bad: 1, good: 0}[vd.lv] ?? 1, gr: x?.rank ?? null, gn: n}; })
     .filter(s => !onlySet || s.vd.lv === 'short');
   const nSet = rows.filter(s => s.vd.lv === 'short').length;
-  $('#sh-count').innerHTML = `<b>${rows.length}</b> weak stocks (RS ${mx} or lower, below the 50-day${dn200 ? ', below a falling 200-day' : ''}, $20M+ a day); <b>${nSet}</b> have a short setup today.`;
+  $('#sh-count').innerHTML = `<b>${rows.length}</b> weak stocks (RS ${mx} or lower, below the 50-day${dn200 ? ', below a falling 200-day' : ''}, ${MKT.dvMinTxt} a day); <b>${nSet}</b> have a short setup today.`;
   table('sh-tbl', rows, ['t', 'vds', 'ind', 'grp', 'px', 'c1', 'rs', 'trd', 'r20', 'r63', 'x50', 'adr', 'rv', 'ed'], 'vds');
 }
 function rsList() {
@@ -640,6 +640,7 @@ const toast = m => { const t = $('#toast'); t.textContent = m; t.style.display =
 /* Download a file (TradingView .txt watchlist or .csv). Falls back to the clipboard where downloads are blocked (preview windows). */
 const FILE_NAMES = {sh: 'Short setups', lead: 'Industry groups', etf: 'ETFs', rs: 'RS leaders', nh: 'New highs', mom: 'Momentum', log: 'Session log'};
 async function saveFile(text, name, ext, btn) {
+  if (ext === 'txt') text = MKT.tvList(text);
   const fn = `${name.replace(/[^\w+ -]/g, '').trim().replace(/\s+/g, '-')}_${todayStr()}.${ext}`;
   const n = ext === 'txt' ? text.split(',').filter(x => x && !x.startsWith('###')).length : text.split('\n').length - 1;
   try {
@@ -674,12 +675,12 @@ function sizer(from) {
   }
   const riskAmt = acct * riskP / 100, byRisk = Math.floor(riskAmt / per), byCap = Math.floor(acct * capP / 100 / entry);
   const sh = Math.max(0, Math.min(byRisk, byCap)), val = sh * entry, R = per;
-  $('#sz-shares').textContent = sh.toLocaleString('en-US');
+  $('#sz-shares').textContent = sh.toLocaleString(MKT.loc);
   const tgt = k => fmt(side === 'long' ? entry + k * R : entry - k * R, 2);
-  out.innerHTML = [['Position value', money(val)], ['% of account', fmt(100 * val / acct) + '%'], ['Dollars at risk', money(sh * per)], ['Risk per share', '$' + fmt(per, 2)],
+  out.innerHTML = [['Position value', money(val)], ['% of account', fmt(100 * val / acct) + '%'], [MKT.id === 'us' ? 'Dollars at risk' : 'Rupees at risk', money(sh * per)], ['Risk per share', MKT.cur + fmt(per, 2)],
     ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
-  $('#sz-ld').innerHTML = [['Stop', stop, 'r'], ['Entry', entry, 'e'], ['1R', +tgt(1), 't'], ['2R', +tgt(2), 't'], ['3R', +tgt(3), 't']].map(([l, v, c]) => `<li class="${c}"><span>${l}</span><b>$${fmt(v, 2)}</b><small>${l === 'Entry' ? '' : `${v === stop ? '−' : '+'}${money(Math.abs(v - entry) * sh).replace('-', '')}`}</small></li>`).join('');
-  $('#sz-why').textContent = byCap < byRisk ? `Capped by the ${capP}% capital limit; risk alone would allow ${byRisk.toLocaleString()} shares.` : `Set by your ${riskP}% risk: ${money(riskAmt)} divided by $${fmt(per, 2)} per share.`;
+  $('#sz-ld').innerHTML = [['Stop', stop, 'r'], ['Entry', entry, 'e'], ['1R', +tgt(1), 't'], ['2R', +tgt(2), 't'], ['3R', +tgt(3), 't']].map(([l, v, c]) => `<li class="${c}"><span>${l}</span><b>${MKT.cur}${fmt(v, 2)}</b><small>${l === 'Entry' ? '' : `${v === stop ? '−' : '+'}${money(Math.abs(v - entry) * sh).replace('-', '')}`}</small></li>`).join('');
+  $('#sz-why').textContent = byCap < byRisk ? `Capped by the ${capP}% capital limit; risk alone would allow ${byRisk.toLocaleString()} shares.` : `Set by your ${riskP}% risk: ${money(riskAmt)} divided by ${MKT.cur}${fmt(per, 2)} per share.`;
   store.set('sz', {entry, stop, acct, riskP, capP, side});
 }
 
@@ -771,6 +772,6 @@ load().then(data => {
   const h0 = location.hash.slice(1);
   if (!(h0 && goTo(h0) !== false)) setView(store.get('view', 'main'));
 }).catch(err => {
-  $('#loading').textContent = `Could not load data/us.json (${err.message}). Run "python pipeline/build_data.py --demo" to create it.`;
+  $('#loading').textContent = `Could not load data/${MKT.file} (${err.message}). ${MKT.id === 'us' ? 'Run "python pipeline/build_data.py --demo" to create it.' : 'It is written by pipeline/build_india.py. Use the switch at the top to go back to the US.'}`;
 });
 }

@@ -13,7 +13,8 @@
 <body>
 <header class="top">
   <div class="wrap row1">
-    <div class="brand"><i></i>Breadth Pulse <span style="color:var(--mute);font-weight:400">US</span></div>
+    <div class="brand"><i></i>Breadth Pulse <span style="color:var(--mute);font-weight:400" class="brand-m">US</span></div>
+    <div class="seg mktsw" id="mktsw" role="group" aria-label="Market"><button type="button" data-m="us" aria-pressed="true">US</button><button type="button" data-m="in" aria-pressed="false">INDIA</button></div>
     <span class="meta" id="meta"></span>
   </div>
 </header>
@@ -875,6 +876,7 @@
 </div>
 </div>
 <div class="toast" id="toast"></div>
+<script src="market.js"></script>
 <script src="app.js"></script>
 <script src="views.js"></script>
 <script src="chase.js"></script>

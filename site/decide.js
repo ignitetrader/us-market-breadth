@@ -40,11 +40,11 @@ const T = {
   trend() { const {H, fmt, sgn} = B(), L = H.at(-1), W = H.at(-6) ?? H[0], ch = L.score - W.score;
     return [L.score >= 50 && ch >= 0 ? 'good' : L.score < 35 || ch < -10 ? 'bad' : 'neu',
       `Breadth is ${fmt(L.score, 0)} (${L.regime.toLowerCase()}) and ${Math.abs(ch) < 2 ? 'flat' : ch > 0 ? 'rising' : 'falling'} (${sgn(ch, 0)} in a week). ${L.score >= 50 && ch >= 0 ? 'Most stocks are taking part.' : ch > 0 ? 'Improving, but not yet strong.' : 'Participation is weakening.'}`]; },
-  indexes() { const {D, fmt} = B(), sp = D.indices?.find(i => i.sym === '^GSPC'), vx = D.indices?.find(i => i.sym === '^VIX'); if (!sp) return null;
-    const lv = sp.a50 && sp.a200 && (!vx || vx.last < 25) ? 'good' : !sp.a200 || (vx && vx.last >= 30) ? 'bad' : 'neu';
+  indexes() { const {D, fmt} = B(), sp = D.indices?.find(i => i.sym === MKT.spx), vx = D.indices?.find(i => i.sym === MKT.vix); if (!sp) return null;
+    const lv = sp.a50 && sp.a200 && (!vx || vx.last < MKT.vixCuts[1]) ? 'good' : !sp.a200 || (vx && vx.last >= MKT.vixCuts[2]) ? 'bad' : 'neu';
     const tr = sp.a50 && sp.a200 ? ['an uptrend', 'good'] : sp.a200 ? ['a pullback in an uptrend', 'neu'] : sp.a50 ? ['a rebound inside a downtrend', 'neu'] : ['a downtrend', 'bad'];
-    const vw = vx ? (vx.last < 15 ? ['calm', 'good'] : vx.last < 25 ? ['normal', 'good'] : vx.last < 30 ? ['stressed', 'bad'] : ['panic', 'bad']) : null;
-    return [lv, `S&P 500 is ${sp.a50 && sp.a200 ? 'above its 50 and 200-day: an uptrend' : sp.a200 ? 'above its 200-day but below its 50-day: a pullback in an uptrend' : sp.a50 ? 'back above its 50-day but still below its 200-day: a rebound inside a downtrend' : 'below its 50 and 200-day: a downtrend'}${vx ? `; VIX ${fmt(vx.last, 1)} is ${vw[0]}` : ''}.`,
+    const vw = vx ? (vx.last < MKT.vixCuts[0] ? ['calm', 'good'] : vx.last < MKT.vixCuts[1] ? ['normal', 'good'] : vx.last < MKT.vixCuts[2] ? ['stressed', 'bad'] : ['panic', 'bad']) : null;
+    return [lv, `${MKT.nSpx} is ${sp.a50 && sp.a200 ? 'above its 50 and 200-day: an uptrend' : sp.a200 ? 'above its 200-day but below its 50-day: a pullback in an uptrend' : sp.a50 ? 'back above its 50-day but still below its 200-day: a rebound inside a downtrend' : 'below its 50 and 200-day: a downtrend'}${vx ? `; ${MKT.nVix} ${fmt(vx.last, 1)} is ${vw[0]}` : ''}.`,
       [[': ', tr[0], tr[1]], ...(vw ? [[' is ', vw[0], vw[1]]] : [])]]; },
   events() { const {upcoming, dWk} = B(), u = upcoming(), hi = u.filter(e => e.imp === 'High');
     return hi.length ? ['neu', `${hi.length} high-impact event${hi.length > 1 ? 's' : ''} ahead: ${hi.slice(0, 3).map(e => `${e.ev.replace(' (FOMC)', '')} ${dWk(e.d)}`).join(', ')}${hi.length > 3 ? ' and more' : ''}. Expect bigger swings around these days.`]
@@ -61,9 +61,9 @@ const T = {
     const ls = a => a.length ? a.join(', ') : 'none';
     return [M.lv, `${M.risk}. Leading (longs): ${ls(M.lead)}. Improving (early longs): ${ls(M.imp)}. Lagging (shorts): ${ls(M.lag)}.`,
       [['', M.risk, M.lv], ['. ', 'Leading (longs)', 'good'], ['. ', 'Improving (early longs)', 'imp'], ['. ', 'Lagging (shorts)', 'bad']]]; },
-  etfs() { const {D, fmt, sgn} = B(), E = (D.etfs ?? []).filter(e => e.vs != null && e.sym !== 'SPY'); if (!E.length) return null;
+  etfs() { const {D, fmt, sgn} = B(), E = (D.etfs ?? []).filter(e => e.vs != null && e.sym !== MKT.spy); if (!E.length) return null;
     const beat = E.filter(e => e.vs > 0).length, top = [...E].sort((a, b) => b.vs - a.vs)[0];
-    return [beat / E.length >= 0.5 ? 'good' : beat / E.length < 0.3 ? 'bad' : 'neu', `${beat} of ${E.length} ETFs beat SPY over 3 months. Strongest: ${top.sym} (${sgn(top.vs)} pts vs SPY).`]; },
+    return [beat / E.length >= 0.5 ? 'good' : beat / E.length < 0.3 ? 'bad' : 'neu', `${beat} of ${E.length} ETFs beat ${MKT.spy} over 3 months. Strongest: ${top.sym} (${sgn(top.vs)} pts vs ${MKT.spy}).`]; },
   themes() { const T = window.BPThemesSum; if (!T?.L1) return null;
     const b = T.best, l = T.L1, sl = T.slip;
     const txt = `Leader: ${l.g} (#${l.now}, ${l.hold.toLowerCase()}). ${b ? `Riser to watch: ${b.g} (${b.ago} → ${b.now}, ${b.steam.toLowerCase()})` : 'No group is rising from the middle'}.${sl ? ` Slipping: ${sl.g} (${sl.ago} → ${sl.now}).` : ''}`;
@@ -85,7 +85,7 @@ const T = {
     return [Ms.some(M => M.hot) ? 'neu' : Ms.every(M => M.zone >= M.ext) ? 'good' : 'neu', Ms.map(M => M.side === 'short'
       ? `Of ${M.total} weak stocks, ${M.zone} are in the short zone, ${M.near} are close and ${M.ext} (${fmt(M.pct, 0)}%) have flushed too far to short.${M.hot ? ' The selloff is stretched too, so wait for bounces.' : ''}`
       : `Of ${M.total} leaders, ${M.zone} are in the buy zone, ${M.near} are close and ${M.ext} (${fmt(M.pct, 0)}%) are too extended to buy.${M.hot ? ' The market rally is stretched too, so stick to the buy zone.' : ''}`).join(' ')]; },
-  shorts() { const {S, sig} = B(), w = S.filter(s => s.rs != null && s.rs <= 30 && !s.a50 && (s.dv ?? 0) >= 20 && !s.a200 && s.u200 === false), set = w.filter(s => window.BPVerdict(s).lv === 'short').length, G = sig();
+  shorts() { const {S, sig} = B(), w = S.filter(s => s.rs != null && s.rs <= 30 && !s.a50 && (s.dv ?? 0) >= MKT.dvMin && !s.a200 && s.u200 === false), set = w.filter(s => window.BPVerdict(s).lv === 'short').length, G = sig();
     return [G?.side === 'short' ? 'bad' : G?.side === 'both' ? 'neu' : 'good', `${w.length} weak stocks in Stage 4 downtrends, ${set} with a short entry today. Market bias: ${G?.env?.[0] ?? '–'}${G?.side === 'long' ? ', so keep shorts small' : G?.side === 'short' ? ', so this is where to press' : ', so half size'}.${G?.wash ? ' The market is washed out: wait for bounces to fail.' : ''}`]; },
   'near-highs'() { const {S, fmt} = B(), n = S.filter(s => s.d52 != null && s.d52 <= 5).length, pc = 100 * n / S.length;
     return [pc >= 15 ? 'good' : pc < 5 ? 'bad' : 'neu', `${n} stocks (${fmt(pc, 0)}%) are within 5% of a 52-week high. ${pc >= 15 ? 'Plenty of breakout candidates for longs.' : pc < 5 ? 'Few stocks near highs: long breakouts are scarce, the short side has more to work with.' : 'A moderate number of long candidates.'}`]; },
@@ -104,8 +104,8 @@ const T = {
     return [p >= 60 ? 'good' : p <= 25 ? 'bad' : 'neu', `Today's breadth score is higher than ${fmt(p, 0)}% of the ${H.length} sessions on record.`]; },
   'h-charts'() { const {H, fmt} = B(), L = H.at(-1), M = H.at(-64) ?? H[0]; if (!L.spx || !L.rut || !M.spx || !M.rut) return null;
     const pc = k => L[k] && M[k] ? 100 * (L[k] / M[k] - 1) : null, a = pc('spx'), n = pc('ndx'), b = pc('rut'), f = v => (v >= 0 ? '+' : '') + fmt(v) + '%';
-    const lead = n == null ? '' : n > a ? ' Nasdaq is ahead of the S&P 500, so tech and growth lead.' : ' Nasdaq trails the S&P 500, so tech and growth are lagging.';
-    return [b > a && (n == null || n >= a) ? 'good' : b < a && n != null && n < a ? 'bad' : 'neu', `Over 3 months: S&P 500 ${f(a)}${n == null ? '' : `, Nasdaq ${f(n)}`}, Russell 2000 ${f(b)}. Small caps are ${b > a ? 'leading (broad market)' : 'lagging (narrow market)'}.${lead}`]; },
+    const lead = n == null ? '' : n > a ? MKT.ndxLeads : MKT.ndxTrails;
+    return [b > a && (n == null || n >= a) ? 'good' : b < a && n != null && n < a ? 'bad' : 'neu', `Over 3 months: ${MKT.nSpx} ${f(a)}${n == null ? '' : `, ${MKT.nNdxShort} ${f(n)}`}, ${MKT.nRut} ${f(b)}. Small caps are ${b > a ? 'leading (broad market)' : 'lagging (narrow market)'}.${lead}`]; },
   'h-sectors'() { return T.sectors(); },
   history() { const {H, fmt} = B(), L = H.at(-1); if (L.a20 == null) return null; const t20 = L.a20 + L.b20, t50 = L.a50 + L.b50, p20 = t20 ? 100 * L.a20 / t20 : 0, p50 = t50 ? 100 * L.a50 / t50 : 0;
     const st = p20 >= 80 || p50 >= 80 ? 'overbought: rallies often pause here' : p20 <= 20 || p50 <= 20 ? 'washed out: watch for the 20 EMA line to turn up' : p20 > p50 ? 'short-term breadth is improving' : 'short-term breadth is weaker than medium-term';

@@ -936,3 +936,12 @@ section:not(.has-hx) .phead.lean>div:first-child{display:block}section:not(.has-
 :is(#idx-tbl,#sec-tbl) tr>:first-child:not([colspan]){min-width:36vw;max-width:36vw;white-space:normal}
 :is(#r-top7,#r-ranktbl) tr>:nth-child(2){max-width:34vw;white-space:normal}
 }
+/* US | INDIA switch in the top bar */
+.mktsw{flex:none}.mktsw button{min-height:32px;padding:0 12px;font-size:13px;font-weight:600;letter-spacing:.02em}
+@media(max-width:600px){.mktsw button{min-height:36px;padding:0 11px}.top .meta{flex-basis:100%}}
+/* NSE symbols run to 10 letters, US ones to 5 */
+[data-market=in] .et-g li{grid-template-columns:max-content minmax(0,1fr)}[data-market=in] .et-g li small{grid-column:1/-1}
+[data-market=in] .ht-ns li{column-gap:10px}[data-market=in] .gtop b{font-size:14px;overflow-wrap:anywhere}[data-market=in] .hv-map b{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media(min-width:801px){[data-market=in] .ht-ns li{grid-template-columns:7.4em minmax(0,1fr) auto 9.6em 17em}}
+@media(min-width:801px) and (max-width:1240px){[data-market=in] .ht-ns li{grid-template-columns:7.4em minmax(0,1fr) auto 9.6em}}
+@media(max-width:600px){[data-market=in] .pth ol{grid-template-columns:1fr 1.2fr}[data-market=in] .pth li:nth-child(3){grid-column:1/-1}}

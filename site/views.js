@@ -1,6 +1,6 @@
 {
 /* NYSE full-day holidays and early closes (verify at nyse.com) */
-window.NYSE_HOLIDAYS = [
+window.NYSE_HOLIDAYS = MKT.holidays ?? [
   ['2026-11-26', 'Thanksgiving: market closed'], ['2026-11-27', 'Early close 1:00 pm ET'],
   ['2026-12-24', 'Christmas Eve: early close 1:00 pm ET'], ['2026-12-25', 'Christmas: market closed'],
   ['2027-01-01', "New Year's Day: market closed"], ['2027-01-18', 'Martin Luther King Jr. Day: market closed'],
@@ -41,14 +41,14 @@ V.rot = () => {
 
   // ---- the read
   const ix = s => (D.etfs ?? []).find(e => e.sym === s) ?? (D.indices ?? []).find(i => i.sym === s);
-  const spx = (D.indices ?? []).find(i => i.sym === '^GSPC');
+  const spx = (D.indices ?? []).find(i => i.sym === MKT.spx);
   const lead = top[0] ? stats(top[0].g) : null;
   $('#r-title').textContent = top[0] ? `${top[0].g} leads the market's industry groups` : 'Sector rotation';
   $('#r-readtext').innerHTML = `<p>${fmt(L.p50, 0)}% of stocks are above their 50-day average. ${L.nh1m} made 1-month highs against ${L.nl1m} lows; ${L.nh6m} made 6-month highs against ${L.nl6m} lows.</p>` +
     (top[0] ? `<p>The strongest group is <b>${esc(top[0].g)}</b> (score ${fmt(top[0].score, 0)}, ${top[0].weeks} week${top[0].weeks === 1 ? '' : 's'} in the top ${TOP}), with ${lead.lead} of ${lead.n} stocks rated RS 80+. ` +
       `${top.filter(g => g.prev == null || g.prev > TOP).length} of today's top ${TOP} are new this week.</p>` : '') +
-    (spx ? `<p>The S&amp;P 500 is ${spx.d52 < 0.5 ? 'at' : fmt(spx.d52) + '% below'} its 52-week high.</p>` : '');
-  $('#r-strip').innerHTML = ['SPY', 'QQQ', 'DIA', 'IWM', 'MDY', 'RSP'].map(s => ix(s)).filter(Boolean).map(e =>
+    (spx ? `<p>The ${esc(MKT.nSpx)} is ${spx.d52 < 0.5 ? 'at' : fmt(spx.d52) + '% below'} its 52-week high.</p>` : '');
+  $('#r-strip').innerHTML = MKT.strip.map(s => ix(s)).filter(Boolean).map(e =>
     `<span><b>${esc(e.sym)}</b> ${esc(e.name)} <span class="${pctCls(e.c1)}">${sgn(e.c1)}%</span></span>`).join('');
 
   // ---- top 7
@@ -83,7 +83,7 @@ V.rot = () => {
   // ---- strongest in top 7
   const strongLists = top.map(g => ({g, a: [...(byG[g.g] ?? [])].filter(s => s.rs != null).sort((a, b) => b.rs - a.rs).slice(0, 6)}));
   const pc = v => `<span class="${pctCls(v)}">${sgn(v)}%</span>`;
-  $('#r-strongtbl').innerHTML = strongLists.map(({g, a}) => `<div class="card"><h3><span class="rk" style="width:22px;height:22px;font-size:11px;margin-right:6px">${g.rank}</span>${esc(g.g)}</h3><table><thead><tr><th style="cursor:default">Stock</th><th class="num" style="cursor:default">RS</th><th class="num" style="cursor:default">1D</th><th class="num" style="cursor:default">1W</th><th class="num" style="cursor:default">From high</th><th class="num" style="cursor:default">$M/day</th></tr></thead><tbody>` +
+  $('#r-strongtbl').innerHTML = strongLists.map(({g, a}) => `<div class="card"><h3><span class="rk" style="width:22px;height:22px;font-size:11px;margin-right:6px">${g.rank}</span>${esc(g.g)}</h3><table><thead><tr><th style="cursor:default">Stock</th><th class="num" style="cursor:default">RS</th><th class="num" style="cursor:default">1D</th><th class="num" style="cursor:default">1W</th><th class="num" style="cursor:default">From high</th><th class="num" style="cursor:default">${MKT.dvCol}</th></tr></thead><tbody>` +
     a.map(s => `<tr><td><a href="${tv(s.t)}" target="_blank" rel="noopener" title="${esc(s.n)}">${esc(s.t)}</a></td><td class="num">${rsBadge(s.rs)}</td><td class="num">${pc(s.c1)}</td><td class="num">${pc(s.r5)}</td><td class="num">−${fmt(s.d52)}%</td><td class="num">${s.dv == null ? '–' : Math.round(s.dv).toLocaleString()}</td></tr>`).join('') + '</tbody></table></div>').join('');
 
   // ---- setups
@@ -168,10 +168,10 @@ V.hist = () => {
   $('#h-mo').hidden = !hasMo;
   if (hasMo) {
     draws.push(
-      line($('#mo-osc'), [{name: 'NYMO', c: '#3b7dd8', f: rr => rr.map(r => r.nymo ?? null), w: 1.8}, {name: 'NAMO', c: '#d9468f', f: rr => rr.map(r => r.namo ?? null), w: 1.5}],
+      line($('#mo-osc'), [{name: MKT.osc.a, c: '#3b7dd8', f: rr => rr.map(r => r.nymo ?? null), w: 1.8}, {name: MKT.osc.b, c: '#d9468f', f: rr => rr.map(r => r.namo ?? null), w: 1.5}],
         {zero: true, refs: () => [{v: 80, c: '#c93424'}, {v: 60, c: '#ee8fa8'}, {v: -60, c: '#7cc0a3'}, {v: -80, c: '#0b7d55'}]}),
-      line($('#mo-sum'), [{name: 'NYSI', c: '#3b7dd8', f: rr => rr.map(r => r.nysi ?? null), w: 1.8}, {name: 'NASI', c: '#d9468f', f: rr => rr.map(r => r.nasi ?? null), w: 1.5}]),
-      line($('#mo-px'), [{name: 'S&P 500', c: '#3b7dd8', f: norm('spx'), w: 1.8}, {name: 'Nasdaq 100', c: '#d9468f', f: norm('ndx'), w: 1.5}]));
+      line($('#mo-sum'), [{name: MKT.osc.as, c: '#3b7dd8', f: rr => rr.map(r => r.nysi ?? null), w: 1.8}, {name: MKT.osc.bs, c: '#d9468f', f: rr => rr.map(r => r.nasi ?? null), w: 1.5}]),
+      line($('#mo-px'), [{name: MKT.nSpx, c: '#3b7dd8', f: norm('spx'), w: 1.8}, {name: MKT.nNdx, c: '#d9468f', f: norm('ndx'), w: 1.5}]));
     const n = rows.length, at = (k, back) => rows[n - 1 - back]?.[k];
     const zone = v => v == null ? ['–', 'neu'] : v <= -100 ? ['Extreme oversold', 'good'] : v <= -80 ? ['Very oversold', 'good'] : v <= -60 ? ['Oversold', 'good']
       : v >= 80 ? ['Very overbought', 'bad'] : v >= 60 ? ['Overbought', 'bad'] : v > 20 ? ['Positive', 'good'] : v < -20 ? ['Negative', 'bad'] : ['Neutral', 'neu'];
@@ -211,23 +211,23 @@ V.hist = () => {
       notes.push(`summation ${siUp ? 'rising' : 'falling'} (${sgn(s5, 0)} over 5 sessions)`);
       return {name, v, z, d3, now, next, dv, notes, siUp};
     };
-    const R = [read('nymo', 'nysi', 'spx', 'NYMO'), read('namo', 'nasi', 'ndx', 'NAMO')].filter(Boolean);
+    const R = [read('nymo', 'nysi', 'spx', MKT.osc.a), read('namo', 'nasi', 'ndx', MKT.osc.b)].filter(Boolean);
     const score = x => x[1] === 'good' ? 1 : x[1] === 'bad' ? -1 : 0;
     const comb = k => { const t = R.reduce((a, r) => a + score(r[k]), 0); return t >= 1 ? ['Up', 'good'] : t <= -1 ? ['Down', 'bad'] : ['Mixed', 'neu']; };
     const cNow = comb('now'), cNext = comb('next');
     const gap = R.length === 2 ? R[1].v - R[0].v : null;
-    const gapTxt = gap == null ? '' : gap <= -25 ? ' Nasdaq breadth is lagging the NYSE: growth and tech are weaker.' : gap >= 25 ? ' Nasdaq breadth leads the NYSE: risk appetite is strong.' : '';
+    const gapTxt = gap == null ? '' : gap <= -25 ? MKT.osc.bWeak : gap >= 25 ? MKT.osc.bStrong : '';
     const pct = v => Math.max(0, Math.min(100, (v + 150) / 3));
     $('#mo-call').innerHTML = `<div class="mo-head">
         <div class="mm-card ${cNow[1]}"><span class="mm-k">Direction now <small>(next few days)</small></span><b>${cNow[0]}</b><p>${R.map(r => `${r.name}: ${esc(r.now[0])}.`).join(' ')}</p></div>
         <div class="mm-card ${cNext[1]}"><span class="mm-k">Next few weeks <small>(summation trend)</small></span><b>${cNext[0]}</b><p>${R.map(r => `${r.name}: ${esc(r.next[0])}.`).join(' ')}${gapTxt}</p></div>
-      </div><div class="mo-osc2">${R.map(r => `<div class="mo-g"><span class="mm-k">${r.name} <small>${r.name === 'NYMO' ? 'NYSE-listed' : 'Nasdaq-listed'}</small></span>
+      </div><div class="mo-osc2">${R.map(r => `<div class="mo-g"><span class="mm-k">${r.name} <small>${r.name === MKT.osc.a ? MKT.osc.at : MKT.osc.bt}</small></span>
         <span class="mo-v">${sgn(r.v, 0)}</span> <b>${esc(r.z[0])}</b> <span class="${r.d3 >= 0 ? 'pos' : 'neg'}">${r.d3 >= 0 ? '▲' : '▼'} ${fmt(Math.abs(r.d3), 0)} in 3 sessions</span>
         <div class="mo-scale"><i class="mo-pin" style="left:${pct(r.v)}%"></i></div><div class="mo-ticks">${[-100, -60, 0, 60, 100].map(t => `<span style="left:${pct(t)}%">${t > 0 ? '+' : ''}${t}</span>`).join('')}</div>
         <ul>${r.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`).join('')}</div>`;
-    $('#mo-title').textContent = `NYMO & NAMO: ${cNow[0] === cNext[0] ? `${cNow[0].toLowerCase()} now and for the next few weeks` : `${cNow[0].toLowerCase()} now, ${cNext[0].toLowerCase()} for the next few weeks`}`;
+    $('#mo-title').textContent = `${MKT.osc.a} & ${MKT.osc.b}: ${cNow[0] === cNext[0] ? `${cNow[0].toLowerCase()} now and for the next few weeks` : `${cNow[0].toLowerCase()} now, ${cNext[0].toLowerCase()} for the next few weeks`}`;
     const cl = v => v == null ? '' : v >= 60 ? 'ob' : v <= -60 ? 'os' : '';
-    $('#mo-tbl').innerHTML = `<table><thead><tr><th style="cursor:default">Date</th><th class="num" style="cursor:default">NYMO</th><th class="num" style="cursor:default">NAMO</th><th class="num" style="cursor:default">NYSI 5d</th><th class="num" style="cursor:default">NASI 5d</th><th class="num" style="cursor:default">S&amp;P 500</th><th class="num" style="cursor:default">Nasdaq 100</th></tr></thead><tbody>` +
+    $('#mo-tbl').innerHTML = `<table><thead><tr><th style="cursor:default">Date</th><th class="num" style="cursor:default">${MKT.osc.a}</th><th class="num" style="cursor:default">${MKT.osc.b}</th><th class="num" style="cursor:default">${MKT.osc.as} 5d</th><th class="num" style="cursor:default">${MKT.osc.bs} 5d</th><th class="num" style="cursor:default">${esc(MKT.nSpx)}</th><th class="num" style="cursor:default">${esc(MKT.nNdx)}</th></tr></thead><tbody>` +
       rows.slice(-10).reverse().map((r, i) => { const j = n - 1 - i, p5 = rows[j - 5], p1 = rows[j - 1], ch = k => p1?.[k] && r[k] ? 100 * (r[k] / p1[k] - 1) : null, d5 = k => p5?.[k] != null && r[k] != null ? r[k] - p5[k] : null;
         return `<tr><td>${esc(dShort(r.d))}</td><td class="num ${cl(r.nymo)}">${r.nymo == null ? '–' : sgn(r.nymo, 0)}</td><td class="num ${cl(r.namo)}">${r.namo == null ? '–' : sgn(r.namo, 0)}</td>` +
           ['nysi', 'nasi'].map(k => { const x = d5(k); return `<td class="num ${x == null ? '' : x >= 0 ? 'pos' : 'neg'}">${x == null ? '–' : sgn(x, 0)}</td>`; }).join('') +
@@ -269,7 +269,7 @@ V.hist = () => {
   const C = (D.etfs ?? []).filter(e => e.grp === 'Commodities, bonds & crypto');
   const trend = e => e.a50 && e.a200 ? ['Uptrend', 'pos'] : e.a50 === false && e.a200 === false ? ['Downtrend', 'neg'] : ['Mixed', ''];
   const upN = C.filter(e => trend(e)[0] === 'Uptrend').length;
-  $('#h-com-title').textContent = C.length ? `${upN} of ${C.length} commodity, bond, dollar and crypto funds are in uptrends` : 'Commodities';
+  $('#h-com-title').textContent = C.length ? `${upN} of ${C.length} ${MKT.comText} are in uptrends` : 'Commodities';
   $('#h-comtbl').innerHTML = C.length ? `<table><thead><tr>${['Asset', 'Price', 'Day', '1M', '3M', 'Off high', 'Trend', '6 months'].map((h, i) => `<th class="${i && i < 6 ? 'num' : ''}" style="cursor:default">${h}</th>`).join('')}</tr></thead><tbody>` +
     C.map(e => { const t = trend(e); return `<tr><td><a href="${tv(e.sym)}" target="_blank" rel="noopener"><b>${esc(e.sym)}</b></a> ${esc(e.name)}</td><td class="num">${fmt(e.last, 2)}</td>${['c1', 'r20', 'r63'].map(k => `<td class="num"><span class="${pctCls(e[k])}">${sgn(e[k])}%</span></td>`).join('')}<td class="num">${fmt(e.d52)}%</td><td><b class="${t[1]}">${t[0]}</b></td><td>${B().spark(e.spark, e.spark.at(-1) >= e.spark[0])}</td></tr>`; }).join('') + '</tbody></table>' : '<div class="empty">Not available in this build.</div>';
 

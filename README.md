@@ -1,6 +1,20 @@
-# Breadth Pulse: a US market breadth dashboard
+# Breadth Pulse: a US and India market breadth dashboard
 
 A free, static website that tracks how many US stocks are joining the market's move. Sections are ordered by importance, starting with a plain-English verdict, and each one has a "How to read this" guide. It shows a daily breadth score, new highs vs new lows, how many stocks sit above their moving averages, which industries cluster at new highs, a momentum scanner, a near-highs list, a relative-strength (RS) rating and a position sizer.
+
+## US and India
+
+The **US | INDIA** switch at the top loads the same pages for the other market. It keeps the page you are on and remembers your choice; `?m=in` in the address opens India directly. The journal, sizer and saved filters are kept separately for each market.
+
+* **Stocks**: NSE names that trade at least ₹25 crore a day (median of 50 sessions), about 480 of the roughly 1,150 in `pipeline/india_universe.csv` (Nifty Total Market plus other busy names). New listings that trade ₹10 crore+ a day are added on their own. Trade-for-trade names are left out.
+* **Prices**: Yahoo (`.NS`), with the newest sessions filled from NSE's own daily report, because Yahoo can be a day late. Demergers and splits Yahoo misses are adjusted (`adjust_demergers`).
+* **Settings** (`site/market.js`, the IN block): RS and indexes against the Nifty 50, India VIX, rupee thresholds, NSE hours and holidays, theme lists (Capex & defence, Banks & financials, IT & digital, Rest of market), ₹10 lakh starting account.
+* **Shorts**: only stocks with futures and options can show a short setup, because NSE does not allow overnight shorts in the cash market. Other weak names say Avoid.
+* **LMMO and SCMO** replace NYMO and NAMO. NSE is one exchange, so the split is by size: the Nifty LargeMidcap 250 and everything else.
+* **Backtest notes** on the pages come from US stocks; they have not been repeated on India.
+* **Update once a year**: NSE holidays in `site/market.js`, and the RBI, MoSPI and Budget dates in `pipeline/build_india.py` (RBI dates for 2027-28 come out in spring; the 1 February Budget date is expected, not announced).
+
+`.github/workflows/update-india.yml` builds `site/data/in.json`: during NSE hours, after the close (about 4:15 AM US Central in winter, 5:15 AM in summer) and again once NSE's report is out. Because GitHub's timer is unreliable, it also wakes after each US run and rebuilds if an NSE close is missing (`pipeline/india_due.py`). Run it by hand with `cd pipeline && python build_india.py`.
 
 ## One page, grouped sidebar
 
@@ -92,7 +106,8 @@ GitHub's own schedule is best-effort and on some repos never fires. A free outsi
    * Schedule: Custom, time zone America/New_York, days Mon-Fri, hours 9-15, minutes 7 and 37 (plus 16:07 for the close).
    * Advanced: method POST, headers `Accept: application/vnd.github+json`, `Authorization: Bearer YOUR_TOKEN`, `X-GitHub-Api-Version: 2022-11-28`, request body `{"ref":"main","inputs":{"intraday":"true"}}`.
 3. **Add the end-of-day job.** Same settings, at 16:50 Mon-Fri, with body `{"ref":"main"}` so the day's final data is committed.
-4. **Test it.** Use "Test run" in cron-job.org. A 204 response means GitHub accepted it, and a new run appears in the Actions tab.
+4. **Add India.** Same settings with `update-india.yml` in the URL and time zone Asia/Kolkata, Mon-Fri: 15:45 and 17:05 with body `{"ref":"main"}`. For market-hours updates add hours 9-15, minutes 20 and 50, with the intraday body.
+5. **Test it.** Use "Test run" in cron-job.org. A 204 response means GitHub accepted it, and a new run appears in the Actions tab.
 
 ## What each number means
 
@@ -151,6 +166,10 @@ pipeline/etfs.py            industry-group ETF list, performance and holdings
 pipeline/members.py         S&P 500 / Nasdaq 100 / Russell 2000 members (SPY holdings, Wikipedia, iShares IWM) and their breadth counts
 pipeline/extras.py          earnings, economic calendar, news, put/call, distribution days
 pipeline/requirements.txt
+pipeline/build_india.py     India data job (NSE); india_universe.csv is its stock list
+pipeline/india_due.py       says whether the India data needs a rebuild
+pipeline/keep_newer.py      before a deploy, keeps the other market's newest live data
+site/market.js              US and India settings, and the switch
 site/index.html             page structure
 site/styles.css             design (light and dark follow the system setting)
 site/app.js                 overview view: charts, tables, filters, exports, position sizer
@@ -161,7 +180,9 @@ site/edu.js                 Education library (saves to the repo through the Git
 site/journal.js             trade journal (browser storage, R multiples, expectancy, CSV import/export)
 site/data/weekly.json       not in use: the last weekly list
 site/data/us.json           generated data (demo data until the job runs)
+site/data/in.json           generated India data
 .github/workflows/update-data.yml
+.github/workflows/update-india.yml
 ```
 
 ## Site audit
@@ -169,11 +190,11 @@ site/data/us.json           generated data (demo data until the job runs)
 Two read-only checks, run every weekday morning. They print what is wrong and change nothing.
 
 * `python audit/data.py`: data is from the last finished session, no broken numbers, breadth counts match the stock rows, index members and calendar are in place, and about 160 prices match a separate Yahoo request.
-* `node audit/pages.js <site url> <output folder>`: opens every page on a desktop and a phone screen, presses every view switch, and reports script errors, broken values, empty tables, dead links and text that doesn't fit. Saves a screenshot of each page.
+* `python audit/data.py https://ignitetrader.github.io/us-market-breadth in`: the same for India; every stock and index price is also compared with NSE's own file.
+* `node audit/pages.js <site url> <output folder>`: opens every page on a desktop and a phone screen, presses every view switch, and reports script errors, broken values, empty tables, dead links and text that doesn't fit. Saves a screenshot of each page. Add `?m=in` to the address for the India pages, which are also checked for US-only wording.
 
 ## Ideas for the next version
 
-* An India or other-market page: add a universe loader (for example, NSE indices) and write `data/in.json`.
 * A breadth history archive (one JSON per day) for backtesting the regime signal.
 * Email or Telegram alerts when the regime changes or a trade idea triggers, sent from the same GitHub Action.
 * Intraday relative volume and opening-range checks (needs an intraday data feed; the free daily data can't do this).

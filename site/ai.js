@@ -5,7 +5,7 @@
 const B = () => window.BP;
 // tickers listed here are also forced into the data job's universe (pipeline/build_data.py reads this file)
 const $ = s => document.querySelector(s);
-const THEMES = {
+const THEMES = MKT.themes ?? {
   ai: {name: 'AI', title: 'AI theme', layers: [
     {k: 'Chips', d: 'GPUs, memory, chip design and the tools that make chips', t: 'NVDA AVGO AMD TSM MU ARM QCOM MRVL INTC ASML AMAT LRCX KLAC ADI MPWR ALAB CRDO SNPS CDNS TXN NXPI ON MCHP LSCC RMBS SITM AMKR TER ONTO ENTG MKSI NVMI CAMT FORM GFS SWKS MTSI SMTC POWI CBRS VICR AEIS'},
     {k: 'Networking & hardware', d: 'Data-centre switches, optics, servers, memory and storage', t: 'ANET CSCO CIEN COHR LITE FN AAOI VIAV APH TEL GLW KEYS SMCI DELL HPE IBM NTAP WDC STX SNDK CLS JBL FLEX SANM NOK P TTMI BELFB'},
@@ -45,8 +45,12 @@ let filledFor = null;
 function fillGaps() {
   const S = B()?.S; if (!S || filledFor === S) return; filledFor = S;
   const held = new Set(Object.values(THEMES).flatMap(th => th.layers.flatMap(L => L.t.split(' '))));
+  if (MKT.auto) {    // India: by industry, into any of the lists
+    for (const s of S) { const a = held.has(s.t) || (s.dv ?? 0) < MKT.dvMin ? null : MKT.auto.find(x => x[0] === s.ind), L = a && THEMES[a[1]].layers.find(x => x.k === a[2]); if (L) L.t += ' ' + s.t; }
+    return;
+  }
   for (const s of S) {
-    if (held.has(s.t) || DUP.has(s.t) || (s.dv ?? 0) < 20 || !['Information Technology', 'Communication Services'].includes(s.sec)) continue;
+    if (held.has(s.t) || DUP.has(s.t) || (s.dv ?? 0) < MKT.dvMin || !['Information Technology', 'Communication Services'].includes(s.sec)) continue;
     const k = AUTO.find(([re]) => re.test(s.ind ?? ''))?.[1] ?? (s.sec === 'Information Technology' ? 'Software' : 'Media, streaming & games'), L = THEMES.tech.layers.find(x => x.k === k);
     if (L) L.t += ' ' + s.t;
   }
@@ -54,17 +58,17 @@ function fillGaps() {
 // Rest of market: every stock trading $20M+ a day that is neither a liquid mega cap (same filter as that page) nor on a theme list, by sector.
 // DUP: second share classes of companies already listed.
 const DUP = window.BPDupClass = new Set(['GOOG', 'FOX', 'NWS', 'FWONA', 'LBTYK', 'BRK.A', 'HEI.A', 'UHAL.B', 'LLYVA']);
-const SEC_D = {'Health Care': 'Drug makers, biotech, medical devices and care providers', Industrials: 'Aerospace, machinery, transport, travel and business services', Financials: 'Banks, insurers, asset managers and payments',
+const SEC_D = MKT.secD ?? {'Health Care': 'Drug makers, biotech, medical devices and care providers', Industrials: 'Aerospace, machinery, transport, travel and business services', Financials: 'Banks, insurers, asset managers and payments',
   'Consumer Discretionary': 'Retail, cars, restaurants, housing and leisure', 'Consumer Staples': 'Drinks, household goods and grocers outside the food theme', Energy: 'Oil and gas producers, services and pipelines',
   Materials: 'Metals, mining, chemicals, packaging and building materials', 'Real Estate': 'Property owners, developers and education', Utilities: 'Power, gas and pipeline companies outside the AI list',
   Other: 'No sector in the data'};
 let restFor = '', restS = null;
 function restLayers() {
   const {S, D, store} = B() ?? {}; if (!S) return;
-  const cap = +store.get('mega.cap', '200'), dv = +store.get('mega.dv', D.mode === 'demo' ? '250' : '1000'), key = cap + '|' + dv;
+  const cap = +store.get('mega.cap', MKT.megaCap), dv = +store.get('mega.dv', D.mode === 'demo' ? MKT.megaDvDemo : MKT.megaDv), key = cap + '|' + dv;
   if (restS === S && restFor === key) return; restS = S; restFor = key;
   const held = new Set(Object.values(THEMES).filter(th => !th.auto).flatMap(th => th.layers.flatMap(L => L.t.split(' ')))), by = {};
-  for (const s of S) if ((s.dv ?? 0) >= 20 && !DUP.has(s.t) && !held.has(s.t) && !((s.cap ?? 0) >= cap && s.dv >= dv)) (by[SEC_D[s.sec] ? s.sec : 'Other'] ??= []).push(s.t);
+  for (const s of S) if ((s.dv ?? 0) >= MKT.dvMin && !DUP.has(s.t) && !held.has(s.t) && !((s.cap ?? 0) >= cap && s.dv >= dv)) (by[SEC_D[s.sec] ? s.sec : 'Other'] ??= []).push(s.t);
   THEMES.rest.layers = Object.entries(by).map(([k, a]) => ({k, d: SEC_D[k], t: a.join(' ')}));
 }
 const med = a => { const b = a.filter(x => x != null && !isNaN(x)).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : null; };
@@ -125,7 +129,7 @@ function renderTheme(key) {
   fm.hidden = !find || inTheme;
   if (find && !inTheme) fm.innerHTML = other ? `${esc(find)} is in the <button type="button" class="linkbtn" id="${key}-go">${esc(other[1].name)}</button> theme page.` : `${esc(find)} isn't in the ${esc(th.name)} theme${B().S.some(s => s.t === find) ? '' : ' or in this dashboard\'s universe'}.`;
   const own = th.auto && !other && find && !inTheme ? S.find(s => s.t === find) : null;   // say why a stock in the data is not on the Rest of market page
-  if (own) fm.innerHTML = DUP.has(find) ? `${esc(find)} is a second share class of a company already listed.` : (own.dv ?? 0) < 20 ? `${esc(find)} trades under $20M a day.` : `${esc(find)} is on the <a href="#ideas">Liquid mega caps</a> page.`;
+  if (own) fm.innerHTML = DUP.has(find) ? `${esc(find)} is a second share class of a company already listed.` : (own.dv ?? 0) < MKT.dvMin ? `${esc(find)} trades under ${MKT.dvMinOne} a day.` : `${esc(find)} is on the <a href="#ideas">Liquid mega caps</a> page.`;
   if (other) q('go').onclick = () => { const f = document.getElementById(`${other[0]}-find`); if (f) f.value = find; renderTheme(other[0]); B().goTo?.(other[0]); };
   if (!best.length) { box.innerHTML = '<p class="empty">None of this watchlist is in the data file.</p>'; return; }
   const all = best.flatMap(r => r.a), tA50 = 100 * all.filter(z => z.s.a50).length / all.length, mkA50 = 100 * S.filter(s => s.a50).length / S.length;
@@ -161,7 +165,7 @@ function renderTheme(key) {
         `<td class="num">${ma(x.s.p50, x.s.a50, null)}</td><td class="num">${ma(x.s.p200, x.s.a200, x.s.u200)}</td>` +
         `<td class="num">${x.s.d52 == null ? '–' : `<span class="${x.s.d52 <= 5 ? 'pos' : x.s.d52 >= 30 ? 'neg' : ''}">−${fmt(x.s.d52, 0)}%</span>`}</td>` +
         `<td><span class="vt ${x.v.lv}" title="${esc(x.v.why ?? '')}">${esc(x.v.v)}</span><br><small class="note ai-why">${esc(x.v.why ?? '')}</small></td></tr>`).join('') +
-      '</tbody></table></div>' + (th0.auto && list.length > 150 ? `<p><button type="button" class="btn sm" data-rall>${store.get('theme.all', false) ? 'Show the first 150' : `Show all ${list.length}`}</button></p>` : '') + '<p class="note">RS by period = the stock\'s 12, 6, 3 and 1-month return ranked against all US stocks (1 to 99). Reading left to right shows the path: rising numbers = improving, falling = slipping. <b>Improving</b>: 1M at least 15 above 12M and not fading this month (1M within 5 of 3M or higher). <b>Slipping</b>: the mirror. <b>Steady strong / weak</b>: 70+ / 30 or lower in every period. <b>RS rating</b>: the overall score the verdict uses, so a stock can have a top 1M RS but a weak rating. <b>vs 50d / 200d</b>: price above (+) or below (−) each average; ↗/↘ = 200-day rising or falling. <b>Off high</b>: % below the 52-week high. <b>Turnaround watch</b>: weak long term but strong this month and above its 50-day, so neither a short nor a buy until it clears the 200-day. Click a column to sort.</p>';
+      '</tbody></table></div>' + (th0.auto && list.length > 150 ? `<p><button type="button" class="btn sm" data-rall>${store.get('theme.all', false) ? 'Show the first 150' : `Show all ${list.length}`}</button></p>` : '') + '<p class="note">RS by period = the stock\'s 12, 6, 3 and 1-month return ranked against all ' + MKT.stocksName + ' (1 to 99). Reading left to right shows the path: rising numbers = improving, falling = slipping. <b>Improving</b>: 1M at least 15 above 12M and not fading this month (1M within 5 of 3M or higher). <b>Slipping</b>: the mirror. <b>Steady strong / weak</b>: 70+ / 30 or lower in every period. <b>RS rating</b>: the overall score the verdict uses, so a stock can have a top 1M RS but a weak rating. <b>vs 50d / 200d</b>: price above (+) or below (−) each average; ↗/↘ = 200-day rising or falling. <b>Off high</b>: % below the 52-week high. <b>Turnaround watch</b>: weak long term but strong this month and above its 50-day, so neither a short nor a buy until it clears the 200-day. Click a column to sort.</p>';
   };
   // ---- decision box: theme call, where to hunt, what to buy, watch, avoid
   const P = rsPeriods(), hot = best.filter(r => ['Leading', 'Improving'].includes(r.q[0]));
@@ -177,7 +181,7 @@ function renderTheme(key) {
   const earn = all.filter(z => z.s.ed != null && z.s.ed >= 0 && z.s.ed <= 7).sort((p, q2) => p.s.ed - q2.s.ed);
   const tk = z => `<a href="${tv(z.s.t)}" target="_blank" rel="noopener"><b>${esc(z.s.t)}</b></a> <small class="note">${esc(lay.get(z.s.t) ?? '')}</small>`;
   const li = (z, extra) => `<li>${tk(z)}<span class="ai-dx">${extra}</span></li>`;
-  const $f = v => '$' + fmt(v, 2);
+  const $f = v => MKT.cur + fmt(v, 2);
   const buyList = buys.length ? buys.map(z => li(z, `RS ${z.s.rs} · buy above <b>${$f(z.v.plan.entry)}</b>, stop ${$f(z.v.plan.stop)} (${fmt(z.v.plan.risk, 1)}%)`)).join('')
     : near.length ? near.map(z => li(z, `RS ${z.s.rs} · needs: ${esc(z.v.why)}`)).join('') : '<li class="note">No strong name is close to a setup.</li>';
   const decision = `<div class="ai-dec">
