@@ -32,8 +32,28 @@ function plan(s) {
 
 window.BPPlan = plan;
 /* ---------- short setups (stock short or buying puts) ---------- */
+// a real downtrend: below the 50 SMA, 150 EMA and 200 SMA, with the 50 SMA falling. Every short setup needs it, whatever the RS.
+// (A falling 200 SMA is not asked for: it turns down months late, and in a five-year test it did not pick better shorts.)
+const downtrend = s => !s.a50 && !s.a200 && s.pl?.f50 !== 0 && (s.pl?.e150 == null || s.px < s.pl.e150);
+window.BPDown = downtrend;
+const SHORT_RS = 50;               // highest RS a short may have
+window.BPShortRS = SHORT_RS;
+/* Pullback short, the mirror of a pullback buy: a downtrend that rallied at least 2 ATR off its low into a falling 50 SMA or 20 EMA
+   in the last 3 sessions and closed back under it. The stop sits just above that average, so the risk is small. */
+function pullShort(s) {
+  const p = s.pl; if (!downtrend(s) || !p?.atr || p.hi3 == null || p.hi3 - p.lo15 < 2 * p.atr) return null;
+  for (const [nm, m, falling] of [['50 SMA', p.m50, p.f50], ['20 EMA', p.e20, p.f20]]) {
+    if (!m || !falling || p.hi3 < m - 0.25 * p.atr || s.px >= m || s.px < m - 1.5 * p.atr) continue;
+    const entry = p.lo * 0.998, stop = Math.max(m + 0.25 * p.atr, p.hi * 1.002), risk = 100 * (stop - entry) / entry, R = stop - entry;
+    if (risk >= 1.5 && risk <= 8) return {type: `Pullback short (${nm})`, entry, stop, risk, t1: entry - 2 * R, t2: entry - 3 * R, why: `downtrend, rallied into its falling ${nm} and turned back`, short: true};
+  }
+  return null;
+}
+const lcType = t => t.toLowerCase().replace(/\b(ema|sma)\b/g, x => x.toUpperCase());
+window.BPLcType = lcType;
 function shortPlan(s) {
   const p = s.pl; if (!p) return null;
+  const pb = pullShort(s); if (pb) return pb;
   const rng = (p.hi10 - p.lo10) / s.px;
   let type, entry, stop, why;
   if (!s.a50 && !s.a200 && s.r5 > 0 && Math.abs(s.px / p.m20 - 1) <= 0.03) {
@@ -56,7 +76,7 @@ window.BPShortPlan = shortPlan;
 
 /* One verdict per stock, long OR short, judged the same way on both sides.
    Long:  strong (above a rising 200-day, RS 70+), above the 50-day, a long setup, group in the top half.
-   Short: weak (below a falling 200-day or RS 30 or lower), below the 50-day, a short setup, group in the bottom half.
+   Short: RS 50 or lower in a downtrend (below the 50 SMA, 150 EMA and 200 SMA, 50 SMA falling), a short setup, group in the bottom half.
    Size follows the market bias (see signals): full size with the bias, small against it.
    Returns {lv, v, why, plan}. lv: good (long setup), short (short setup), sw (short watch), neu (wait), bad (avoid). */
 // 1-month return as a 1-99 percentile against all stocks (cached per data load)
@@ -69,18 +89,18 @@ window.BPVerdict = s => {
   const {D, fmt, dWk, sig} = B(), G = sig() ?? {lm: 0.5, sm: 0.5};
   const g = D.rotation?.groups ?? [], n = g.length || 1, gr = g.find(x => x.g === s.ind)?.rank ?? Math.ceil(n / 2);
   const earn = s.ed != null && s.ed >= 0 && s.ed <= 7, $f = v => '$' + fmt(v, 2);
-  const rs = s.rs ?? 50, strong = s.a200 && s.u200 !== false && rs >= 50, weak = (!s.a200 && s.u200 === false) || rs <= 30;
+  const rs = s.rs ?? 50, strong = s.a200 && s.u200 !== false && rs >= 50, weak = (!s.a200 && s.u200 === false) || rs <= 30 || (rs <= SHORT_RS && downtrend(s));
   if (weak && !strong) {
-    const sp = shortPlan(s);
+    const sp = shortPlan(s), can = rs <= SHORT_RS && downtrend(s);
     if (earn) return {lv: 'neu', v: 'Wait', why: `weak, but earnings ${dWk(s.e)}: gaps make stops unreliable`};
     if (s.x50 != null && s.x50 <= -4) return {lv: 'sw', v: 'Short watch', why: `oversold (${fmt(s.x50, 1)} ATR below its 50-day): wait for a bounce into the 20 EMA, then short the failure`};
     const fl = window.BPFlush?.(s);
-    if (fl && !s.a50 && rs <= 40 && fl.state === 'ext') return {lv: 'sw', v: 'Short watch', ext: true, why: `flushed, ${fl.x10 < -2 ? `${fmt(-fl.x10, 1)} ADR below its 9 EMA` : `${fmt(-fl.x20, 1)} ADR below its 20 EMA`}: don't chase it down, set an alert at ${$f(fl.alert)}`};
-    if (fl && sp && !s.a50 && rs <= 40 && sp.entry < fl.min) return {lv: 'sw', v: 'Short watch', ext: true, why: `its breakdown price ${$f(sp.entry)} is already flushed: don't chase it down, set an alert at ${$f(fl.alert)}`};
-    if (sp && rs <= 40 && !s.a50 && gr > n / 2) return {lv: 'short', v: 'Short setup' + sizeTxt(G.sm), plan: sp,
-      why: `${sp.type.toLowerCase()} below ${$f(sp.entry)}, stop ${$f(sp.stop)} (${fmt(sp.risk, 1)}%)`};
-    if (sp && rs <= 40 && !s.a50) return {lv: 'sw', v: 'Short watch', plan: sp, why: `${sp.type.toLowerCase()} set up, but its group is not weak (#${gr} of ${n})`};
-    if (!s.a50 && rs <= 40) return {lv: 'sw', v: 'Short watch', why: 'downtrend, no entry yet: short a bounce to the 20 EMA or a break of a tight range'};
+    if (fl && can && fl.state === 'ext') return {lv: 'sw', v: 'Short watch', ext: true, why: `flushed, ${fl.x10 < -2 ? `${fmt(-fl.x10, 1)} ADR below its 9 EMA` : `${fmt(-fl.x20, 1)} ADR below its 20 EMA`}: don't chase it down, set an alert at ${$f(fl.alert)}`};
+    if (fl && sp && can && sp.entry < fl.min) return {lv: 'sw', v: 'Short watch', ext: true, why: `its breakdown price ${$f(sp.entry)} is already flushed: don't chase it down, set an alert at ${$f(fl.alert)}`};
+    if (sp && can && gr > n / 2) return {lv: 'short', v: 'Short setup' + sizeTxt(G.sm), plan: sp,
+      why: `${lcType(sp.type)} below ${$f(sp.entry)}, stop ${$f(sp.stop)} (${fmt(sp.risk, 1)}%)`};
+    if (sp && can) return {lv: 'sw', v: 'Short watch', plan: sp, why: `${lcType(sp.type)} set up, but its group is not weak (#${gr} of ${n})`};
+    if (can) return {lv: 'sw', v: 'Short watch', why: 'downtrend, no entry yet: short a bounce to the 20 EMA or a break of a tight range'};
     // strong 1-month momentum and back above the 50-day: a possible turnaround, not a short
     const m1 = m1Pct(s);
     if (s.a50 && m1 != null && m1 >= 70) return {lv: 'neu', v: 'Turnaround watch', why: `weak long term, but 1M RS ${m1} and above its 50-day${s.p200 != null ? ` (${fmt(Math.abs(s.p200), 1)}% ${s.p200 < 0 ? 'under' : 'over'} the 200-day)` : ''}: buy only once it holds above the 200-day; short only if it fails there`};

@@ -952,7 +952,10 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
     tr = pd.concat([high - low, (high - prev_c).abs(), (low - prev_c).abs()]).groupby(level=0).max().reindex(close.index)
     atr14 = tr.iloc[-14:].mean()
     hi10, lo10, lo5 = high.iloc[-10:].max(), low.iloc[-10:].min(), low.iloc[-5:].min()
-    ma20 = ema(close, 20).iloc[-1]
+    hi3, lo15 = high.iloc[-3:].max(), low.iloc[-15:].min()               # for short pullbacks: the bounce high and the low it came from
+    e20_, s50_ = ema(close, 20), close.rolling(50).mean()
+    f20, f50 = e20_.iloc[-1] < e20_.iloc[-6], s50_.iloc[-1] < s50_.iloc[-11]   # is the average falling (over 5 and 10 sessions)?
+    ma20 = e20_.iloc[-1]
     vdu = vol.iloc[-5:].mean() / vol.iloc[-50:].mean()
     vtd = vol.iloc[-1] / vol.iloc[-50:].mean()
     r2 = lambda v: None if pd.isna(v) else round(float(v), 2)  # noqa: E731
@@ -1016,7 +1019,8 @@ def compute(uni: pd.DataFrame, px: dict[str, pd.DataFrame]) -> dict:
                                 "lo5": r2(lo5[t]), "atr": r2(atr14[t]), "m20": r2(ma20[t]), "m50": r2(ma50[t]),
                                 "vdu": r2(vdu[t]), "vtd": r2(vtd[t]), "m10": r2(e9[t]),
                                 # the averages by name; m10 and m20 above are the old keys for the 9 and 20 EMA
-                                "e9": r2(e9[t]), "e20": r2(ma20[t]), "e150": r2(m150.iloc[-1][t]), "m200": r2(ma200[t])}
+                                "e9": r2(e9[t]), "e20": r2(ma20[t]), "e150": r2(m150.iloc[-1][t]), "m200": r2(ma200[t]),
+                                "hi3": r2(hi3[t]), "lo15": r2(lo15[t]), "f20": int(f20[t]), "f50": int(f50[t])}
 
     rot = views.group_scores(close, high, meta["industry"])
     try:
