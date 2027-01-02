@@ -79,11 +79,6 @@ const HERO = {
     return {lv: up > dn ? 'good' : dn > up ? 'bad' : 'neu', k: `${G.total} liquid mega caps`, big: `${up} strong, ${dn} weak`, sub: list,
       viz: split([['A+', G.ap, 'var(--up)'], ['A', G.a, 'var(--up2)'], ['B', G.b, '#d99a17'], ['C', G.c, 'light-dark(#e58a4e,#d9773a)'], ['D', G.d, 'var(--dn)']].map(([t, n, c]) => ({n, t: 'grade ' + t, c})))};
   },
-  weekly() {
-    const P = window.BPWeekSum; if (!P) return null; const sh = P.side === 'S';
-    return {lv: P.go ? (sh ? 'bad' : 'good') : 'neu', k: `This week's ${sh ? 'short' : 'long'} list`, big: `${P.go} of ${P.n} with a setup`, sub: P.go ? 'The rest are waiting for a price. A setup is a plan with a stop, not a prediction.' : 'No setup on the list today, so no trade.',
-      viz: split([{n: P.go, t: sh ? 'short setup' : 'buy setup', c: sh ? 'var(--dn)' : 'var(--up)'}, {n: P.wait, t: 'waiting', c: 'var(--neu)'}, {n: P.off, t: 'trend broken, drop', c: '#d99a17'}])};
-  },
   pullbacks() {
     const M = window.BPChaseShown && window.BPChaseMkt(window.BPChaseShown()); if (!M?.total) return null; const sh = M.side === 'short';
     return {lv: M.hot ? 'neu' : M.zone >= M.ext ? (sh ? 'bad' : 'good') : 'neu', k: sh ? 'Weak stocks back at a price worth shorting' : 'Leaders at a price worth buying', big: `${M.zone} in the zone`,

@@ -5,7 +5,6 @@
 const B = () => window.BP;
 const $ = s => document.querySelector(s);
 
-let allMkt = true;                 // opens on every name in the boxes; off = only this week's list, until the page is reloaded
 window.BPFlow = () => {
   const box = $('#wf'); if (!box) return;
   const {D, S, H, esc, fmt, sgn, sig, upcoming, dWk, tv, store} = B(), G = sig(); if (!G) return;
@@ -65,10 +64,7 @@ window.BPFlow = () => {
   const taken = new Set();
   for (const b of BOX) { for (const u of b.subs) u.stocks = u.stocks.filter(s => !taken.has(s.t)); for (const u of b.subs) for (const s of u.stocks) taken.add(s.t); }
   for (const u of BOX.at(-1).subs) u.rs = medRS(u.stocks);   // Other is what is left, so its RS comes from the names it shows
-  const nOn = m => [...m.keys()].filter(t => taken.has(t)).length;   // names on Sunday's list that are in one of the boxes
-  // every name in the boxes first; on request only the names on Sunday's list (weekly.js)
-  const W = window.BPWeek?.(), wk = !!W && !allMkt, onList = (s, sh) => !wk || W[sh ? 'S' : 'L'].has(s.t);
-  const grounds = sh => BOX.map(b => ({...b, subs: b.subs.map(u => ({...u, stocks: u.stocks.filter(s => onList(s, sh))})).filter(u => u.stocks.length).sort((x, y) => sh ? x.rs - y.rs : y.rs - x.rs)
+  const grounds = sh => BOX.map(b => ({...b, subs: b.subs.filter(u => u.stocks.length).sort((x, y) => sh ? x.rs - y.rs : y.rs - x.rs)
     .map(u => ({...u, label: u.label, full: `${b.title} · ${u.label}`, kind: `median RS ${u.rs}`}))}));
   const bL = grounds(false), bS = grounds(true);
   const flat = bx => bx.flatMap(b => b.subs.map(u => ({label: u.full, kind: u.kind, stocks: u.stocks})));
@@ -124,7 +120,7 @@ window.BPFlow = () => {
   // funnel: each count is a subset of the one before it
   const funnel = (list, sh) => { const seen = new Set(), a = []; for (const g of list) for (const s of g.stocks) if (!seen.has(s.t)) { seen.add(s.t); a.push(s); }
     const t = a.filter(s => rsOk(s, sh) && !s.a50 === sh), p = t.filter(s => (sh ? window.BPFlush(s) : window.BPChase(s))?.state !== 'ext');
-    return [[a.length, wk ? "on this week's list" : 'names watched'], [t.length, `${rsTxt(sh)}, ${sh ? 'in a downtrend' : 'above the 50-day'}`], [p.length, sh ? 'not flushed' : 'not extended'], [(sh ? sS : sL).total, `${sh ? 'short' : 'buy'} setups today`]]; };
+    return [[a.length, 'names watched'], [t.length, `${rsTxt(sh)}, ${sh ? 'in a downtrend' : 'above the 50-day'}`], [p.length, sh ? 'not flushed' : 'not extended'], [(sh ? sS : sL).total, `${sh ? 'short' : 'buy'} setups today`]]; };
 
   // ---- the six gates
   const CM = (window.BPChaseSides?.() ?? []).map(d => window.BPChaseMkt(d)).filter(M => M.total), hotM = CM.find(M => M.hot), C0 = CM[0];
@@ -160,13 +156,13 @@ window.BPFlow = () => {
   // ---- one side of the market, steps 7 to 9
   const path = sh => { const bx = sh ? bS : bL, list = sh ? gS : gL, X = sh ? sS : sL, P = priceCheck(list, sh), name = sh ? 'short zone' : 'buy zone';
     const SHOWN = 5, huRow = ({u, p}, fold) => `<div class="hu-r"><span title="${esc(u.label)}">${esc(u.label)}</span><small title="Median RS rating">RS ${u.rs}</small><div class="hu-b" aria-hidden="true"><i style="width:${u.rs}%;background:${u.rs >= 60 ? 'var(--up)' : u.rs >= 40 ? 'var(--neu)' : 'var(--dn)'}"></i></div><div class="chips">${(fold ? p.slice(0, SHOWN) : p).map(s => chip(s, sh)).join('')}${fold && p.length > SHOWN ? `<span class="hu-xs" hidden>${p.slice(SHOWN).map(s => chip(s, sh)).join('')}</span><button type="button" class="hu-x" data-xm aria-expanded="false" aria-label="Show ${p.length - SHOWN} more ${esc(u.label)} names">+${p.length - SHOWN} more</button>` : ''}</div></div>`;
-    const hunt = bx.map(b => { const rows = rowsOf(b, sh), first = b.k === 'mega' ? 5 : 6, more = rows.slice(first); return `<div class="hu"><div class="hu-h"><b>${esc(b.title)}</b>${b.href ? `<a href="${b.href}">Open →</a>` : `<small>${b.note}</small>`}</div>${rows.length ? rows.slice(0, first).map(r => huRow(r, b.k !== 'mega')).join('') + (more.length ? `<details class="hu-m"><summary>${more.length} more ${b.k === 'mega' ? (more.length > 1 ? 'industries' : 'industry') : b.k === 'other' ? (more.length > 1 ? 'sectors' : 'sector') : more.length > 1 ? 'layers' : 'layer'}</summary>${more.map(r => huRow(r, b.k !== 'mega')).join('')}</details>` : '') : `<p class="note">${wk ? "None on this week's list." : `No liquid name with ${sh ? `RS ${RS_S + DECK} or lower in a downtrend` : `RS ${RS_L - DECK}+ above its 50-day`}.`}</p>`}</div>`; }).join('');
+    const hunt = bx.map(b => { const rows = rowsOf(b, sh), first = b.k === 'mega' ? 5 : 6, more = rows.slice(first); return `<div class="hu"><div class="hu-h"><b>${esc(b.title)}</b>${b.href ? `<a href="${b.href}">Open →</a>` : `<small>${b.note}</small>`}</div>${rows.length ? rows.slice(0, first).map(r => huRow(r, b.k !== 'mega')).join('') + (more.length ? `<details class="hu-m"><summary>${more.length} more ${b.k === 'mega' ? (more.length > 1 ? 'industries' : 'industry') : b.k === 'other' ? (more.length > 1 ? 'sectors' : 'sector') : more.length > 1 ? 'layers' : 'layer'}</summary>${more.map(r => huRow(r, b.k !== 'mega')).join('')}</details>` : '') : `<p class="note">${`No liquid name with ${sh ? `RS ${RS_S + DECK} or lower in a downtrend` : `RS ${RS_L - DECK}+ above its 50-day`}.`}</p>`}</div>`; }).join('');
     const pc = (k, t, s, lv) => { const a = P[k], one = ({s: x, c}) => `<li><a href="${tv(x.t)}" target="_blank" rel="noopener" title="${esc(x.n)} · RS ${x.rs} · now ${$f(x.px)}">${esc(x.t)}</a><span>${k === 'zone' ? `${$f(c.lo)}–${fmt(c.hi, 2)}` : `alert ${$f(c.alert)}`}</span></li>`;
       return `<div class="pc ${lv}"><div class="pc-h"><b>${a.length}</b><div><strong>${t}</strong><small>${s}</small></div></div>${a.length ? `<ul>${a.slice(0, 6).map(one).join('')}</ul>${a.length > 6 ? `<details><summary>${a.length - 6} more</summary><ul>${a.slice(6).map(one).join('')}</ul></details>` : ''}` : '<p class="note">None today.</p>'}</div>`; };
     const against = side === (sh ? 'long' : 'short');
     return `${against ? `<p class="fl-warn">Against today's bias: ${sh ? sm : lm}.</p>` : ''}
       ${head(7, 'Where to hunt', `${sh ? 'Weakest' : 'Strongest'} groups first. <span class="fl-key"><i class="${sh ? 'k-sh' : 'k-up'}"></i>${sh ? 'short' : 'buy'} setup today<i class="k-dk"></i>on deck</span>`, `<span class="fl-btn"><button class="btn sm" type="button" data-tv="${sh ? 'S' : 'L'}" title="Download these names as a TradingView watchlist">TradingView ⬇</button><button class="btn sm" type="button" data-cp="${sh ? 'S' : 'L'}" title="Copy the tickers, comma-separated">Copy</button></span>`)}
-      <p class="note hu-o">${wk ? `Only names on this week's ${sh ? 'short' : 'long'} list. ` : ''}Each stock shows once, in the first box that holds it: Liquid mega caps, then AI, then Technology, then Other. Other holds any other stock priced at $${PX_MIN} or more that trades $20M+ a day and has an average daily range (ADR) of ${ADR_MIN}% or more, by sector. Names need ${rsTxt(sh)}${sh ? ' and a downtrend: below the 50 SMA, 150 EMA and 200 SMA, with the 50 SMA falling' : ''}. Greyed-out names are on deck (${deckTxt(sh)}): close, but left out of steps 8 and 9.</p>
+      <p class="note hu-o">Each stock shows once, in the first box that holds it: Liquid mega caps, then AI, then Technology, then Other. Other holds any other stock priced at $${PX_MIN} or more that trades $20M+ a day and has an average daily range (ADR) of ${ADR_MIN}% or more, by sector. Names need ${rsTxt(sh)}${sh ? ' and a downtrend: below the 50 SMA, 150 EMA and 200 SMA, with the 50 SMA falling' : ''}. Greyed-out names are on deck (${deckTxt(sh)}): close, but left out of steps 8 and 9.</p>
       <div class="hu-g">${hunt}${etfTile(sh)}</div>
       ${head(8, 'Is the price right?', `${sh ? 'Weak' : 'Strong'} names from step 7: ${rsTxt(sh)}, ${sh ? 'in a downtrend' : 'above the 50-day'}.`, '<a class="fl-btn" href="#pullbacks">Pullback watchlist →</a>')}
       <div class="pc-g">${pc('zone', `In the ${name}`, sh ? 'Short when it turns down' : 'Buy when it turns up', 'ok')}${pc('near', 'Close', 'Set the alert and wait', 'mid')}${pc('ext', sh ? 'Flushed' : 'Extended', sh ? 'Too late to short here' : "Don't chase these", 'no')}${P.under.length ? pc('under', sh ? 'Above its 20 EMA' : 'Below its 20 EMA', sh ? "Short only once it's back below" : "Buy only once it's back above", 'mid') : ''}</div>
@@ -206,13 +202,11 @@ window.BPFlow = () => {
   box.innerHTML = `<div class="ck-head"><h3>Check the market first</h3><div class="ck-sum">${['good', 'neu', 'bad'].map(l => `<span><i class="gl-${l}">${GL[l]}</i> <b>${G6.filter(g => g.lv === l).length}</b> ${GW[l]}</span>`).join('')}</div></div>
     <div class="ck fl-g">${gates}</div><div class="fl-d" id="fl-d" aria-live="polite"></div>
     <div class="fl-side"><h3>Then find the trade</h3><div class="seg" role="group" aria-label="Side"><button type="button" data-sd="L">Longs <small>${sL.total}</small></button><button type="button" data-sd="S">Shorts <small>${sS.total}</small></button></div></div>
-    ${W ? `<div class="wk-bar${wk && W.old ? ' off' : ''}"><p>${wk ? `<b>This week's list only.</b> ${nOn(W.L)} of its ${W.L.size} longs and ${nOn(W.S)} of its ${W.S.size} shorts are in the four boxes below, ${W.madeTxt}.${W.old ? ' <b>This list is from an earlier week.</b>' : ''}` : "<b>Showing every name in the four boxes.</b> Switch to this week's list for the names picked on Sunday."} <a href="#weekly">See the list →</a></p><div class="seg" role="group" aria-label="Names to use"><button type="button" data-un="1" aria-pressed="${!wk}">All names</button><button type="button" data-un="0" aria-pressed="${wk}">This week's list</button></div></div>` : ''}
     <div data-pane="L">${path(false)}</div><div data-pane="S">${path(true)}</div>
     ${head(10, 'Place it, manage it, log it', '', '<a class="fl-btn" href="#journal">Journal →</a>')}
     <ol class="ex-s"><li><b>Wait</b>30 minutes after the open. Never chase a gap.</li><li><b>Order</b>Stop order at the entry, with the stop loss shown.</li><li><b>Sell a third</b>at 2R, twice what you risked.</li><li><b>Trail</b>the rest under the 20 EMA (over it for shorts).</li><li><b>Log it</b>and review on Sunday.</li></ol>`;
   const setSide = k => { box.querySelectorAll('[data-sd]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sd === k)); box.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== k; }); };
   setSide(show.k); box.querySelectorAll('[data-sd]').forEach(b => b.onclick = () => { store.set('wf.side', {k: b.dataset.sd, for: side}); setSide(b.dataset.sd); });
-  box.querySelectorAll('[data-un]').forEach(b => b.onclick = () => { allMkt = b.dataset.un === '1'; window.BPFlow(); box.querySelector(`[data-un="${b.dataset.un}"]`)?.focus(); });
   const det = $('#fl-d'), hint = '<p class="note">Select a tile for the detail behind it.</p>'; det.innerHTML = hint;
   box.querySelector('.fl-g').onclick = e => { const b = e.target.closest('button'); if (!b) return; const on = b.getAttribute('aria-pressed') === 'true';
     box.querySelectorAll('.fl-g button').forEach(x => x.setAttribute('aria-pressed', x === b && !on)); if (on) { det.innerHTML = hint; return; }

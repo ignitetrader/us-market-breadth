@@ -89,7 +89,6 @@ const check = () => {
   add(earn ? 'bad' : 'good', 'Earnings clear?', earn ? `Reports ${esc(dWk(s.e))}.` : 'None known within a week.');
   const against = G?.side === (sh ? 'long' : 'short');
   add(against ? 'bad' : M.hot ? 'neu' : 'good', 'Market?', `${esc(G?.env?.[0] ?? '–')}${against ? `: a ${sh ? 'short' : 'long'} goes against it, so small or skip` : M.hot ? `, but the ${sh ? 'selloff' : 'rally'} is stretched` : ''}.`);
-  const wl = window.BPWeekWhy?.(s, sh); if (wl) add(wl[0], "On this week's list?", wl[1]);
   const plan = v.lv === (sh ? 'short' : 'good') ? v.plan : null, cap = t => esc(t[0].toUpperCase() + t.slice(1)) + '.';
   const ans = plan ? sh ? ['short', 'Short setup', `Short below ${$f(plan.entry)}, stop ${$f(plan.stop)}. Do not short under ${$f(window.BPMinShort(s, plan))}.`]
       : ['good', 'Buy setup', `Buy above ${$f(plan.entry)}, stop ${$f(plan.stop)}. Do not pay more than ${$f(window.BPMaxPay(s, plan))}.`]
