@@ -305,7 +305,7 @@ function indexes() {
   if (!I.length) { $('#idx-tbl').innerHTML = '<div class="empty">Index data was not available in this build.</div>'; return; }
   const yes = (b, inv) => `<span class="dot" style="background:${b !== !!inv ? 'var(--up)' : 'var(--dn)'}"></span>${b ? 'Yes' : 'No'}`;
   $('#idx-tbl').innerHTML = `<table><thead><tr><th style="cursor:default">Index</th><th class="num" style="cursor:default">Last</th><th class="num" style="cursor:default">Day</th><th class="num" style="cursor:default">1 month</th><th class="num" style="cursor:default">3 months</th><th class="num" style="cursor:default">Off high</th><th style="cursor:default">Above 50d</th><th style="cursor:default">Above 200d</th><th style="cursor:default">6 months</th></tr></thead><tbody>` +
-    I.map(i => { const v = i.sym === '^VIX', sp = i.spark.slice(i.sym === 'BTC-USD' ? -183 : -126); return `${i.sym === 'BTC-USD' ? '<tr class="idx-sep"><td colspan="9">Crypto &amp; commodities</td></tr>' : ''}<tr><td>${esc(i.name)}</td><td class="num">${esc(i.last.toLocaleString('en-US', {maximumFractionDigits: 2}))}</td>` +
+    I.map(i => { const v = i.sym === '^VIX', sp = i.spark.slice(i.sym === 'BTC-USD' ? -183 : -126); return `${i.sym === 'BTC-USD' ? '<tr class="idx-sep"><td colspan="9"><span class="pin">Crypto &amp; commodities</span></td></tr>' : ''}<tr><td>${esc(i.name)}</td><td class="num">${esc(i.last.toLocaleString('en-US', {maximumFractionDigits: 2}))}</td>` +
       ['c1', 'r20', 'r63'].map(k => `<td class="num"><span class="${v ? pctCls(-i[k]) : pctCls(i[k])}">${sgn(i[k])}%</span></td>`).join('') +
       `<td class="num">${v ? '–' : fmt(i.d52) + '%'}</td><td>${yes(i.a50, v)}</td><td>${yes(i.a200, v)}</td><td>${spark(sp, v ? sp.at(-1) <= sp[0] : sp.at(-1) >= sp[0])}</td></tr>`; }).join('') + '</tbody></table>';
   const sp = idx('^GSPC'), rsp = idx('RSP'), vix = idx('^VIX');
@@ -471,7 +471,7 @@ function etfs() {
   $('#etf-body').innerHTML = `<div class="scroll"><table class="etf"><thead><tr><th style="cursor:default">ETF</th><th class="num" style="cursor:default">Last</th>` +
     PC.map(([k, h]) => `<th class="num${k === per ? ' sortcol' : ''}" style="cursor:default"${k === per ? ' title="Rows in each group are sorted by this column"' : ''}>${h}${k === per ? ' ▼' : ''}</th>`).join('') +
     `<th class="num" style="cursor:default">vs SPY 3M</th><th style="cursor:default">Rotation</th><th style="cursor:default">Trend</th><th class="num${per === 'rs' ? ' sortcol' : ''}" style="cursor:default">RS${per === 'rs' ? ' ▼' : ''}</th><th style="cursor:default">6 months</th></tr></thead><tbody>` +
-    groups.map(g => `<tr class="gh"><td colspan="${nC + 1}">${esc(g)}</td></tr>` + E.filter(e => e.grp === g).sort((a, b) => g === 'Broad market' ? 0 : (b[per] ?? -1e9) - (a[per] ?? -1e9)).map(e =>
+    groups.map(g => `<tr class="gh"><td colspan="${nC + 1}"><span class="pin">${esc(g)}</span></td></tr>` + E.filter(e => e.grp === g).sort((a, b) => g === 'Broad market' ? 0 : (b[per] ?? -1e9) - (a[per] ?? -1e9)).map(e =>
       `<tr class="${e.sym === 'SPY' || e.sym === 'QQQ' ? 'spy' : ''}"${drill(e)}><td class="nm">${etfName(e)}<small>${esc(e.name)}</small></td><td class="num">${fmt(e.last, 2)}</td>` +
       PC.map(([k]) => `<td class="num${k === per ? ' sortcol' : ''}">${pc(e[k])}</td>`).join('') +
       `<td class="num">${pc(e.vs)}</td><td>${rot(e)}</td><td>${dots(e)}</td><td class="num${per === 'rs' ? ' sortcol' : ''}">${rsBadge(e.rs)}</td><td>${spark(e.spark, e.spark.at(-1) >= e.spark[0])}</td></tr>`).join('')).join('') + '</tbody></table></div>' +
@@ -764,8 +764,9 @@ load().then(data => {
     const a = e.target.closest('a[href^="#"]'); if (!a || a.getAttribute('href').length < 2) return;
     if (goTo(a.getAttribute('href').slice(1)) !== false) e.preventDefault();
   });
-  const fitHeader = () => document.documentElement.style.setProperty('--hh', $('.top').offsetHeight + 'px');
-  new ResizeObserver(fitHeader).observe($('.top')); fitHeader();
+  // --hh: top bar height; --sh: the menu bar under it on narrow screens (0 when the menu is a side column)
+  const fitHeader = () => { const r = document.documentElement.style; r.setProperty('--hh', $('.top').offsetHeight + 'px'); r.setProperty('--sh', (matchMedia('(max-width:900px)').matches ? $('#side').offsetHeight : 0) + 'px'); };
+  const ro = new ResizeObserver(fitHeader); ro.observe($('.top')); ro.observe($('#side')); fitHeader();
   addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h) goTo(h); });
   const h0 = location.hash.slice(1);
   if (!(h0 && goTo(h0) !== false)) setView(store.get('view', 'main'));
